@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>Habitarium Evolution — Protótipo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">✦</span><div><strong>HABITARIUM</strong><small>EVOLUTION · PROTÓTIPO 0.1</small></div></div>
+    <div id="connection" class="connection">Conectando...</div>
+  </header>
+  <main class="layout">
+    <section class="game-panel">
+      <div class="world-heading"><div><h1>Sua colônia</h1><p>Construa, colete e descubra novas espécies.</p></div><div class="level" id="level">NÍVEL 1</div></div>
+      <div class="resources" id="resources"></div>
+      <div class="canvas-wrap"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas>
+        <div class="map-help">Toque em um quadrado vazio para construir</div>
+      </div>
+      <div class="toolbar">
+        <button class="active" data-tool="select">⌖ Selecionar</button>
+        <button data-tool="casa">⌂ Casa <small>35 madeira</small></button>
+        <button data-tool="deposito">▤ Depósito <small>25 madeira</small></button>
+        <button data-tool="laboratorio">⚗ Laboratório <small>50 madeira · 3 cristais</small></button>
+        <button data-tool="torre">♜ Torre <small>30 madeira</small></button>
+      </div>
+      <div class="action-row"><button id="collect" class="primary">＋ Coleta manual bônus</button><span id="notice" role="status">Sua colônia está começando a crescer.</span></div>
+    </section>
+    <aside class="side-panel">
+      <section class="side-card"><h2>Suas criaturas <span id="creature-count">3</span></h2><div id="creatures" class="creature-list"></div></section>
+      <section class="side-card"><h2>Laboratório de fusão</h2><p class="muted">Combine duas criaturas. É necessário construir um laboratório no mapa.</p>
+        <label for="parent-a">Primeira criatura</label><select id="parent-a"></select>
+        <label for="parent-b">Segunda criatura</label><select id="parent-b"></select>
+        <button id="fuse" class="primary full">✧ Realizar fusão</button>
+        <p class="tiny">Custo: 2 cristais + 15 pólen. Combinações especiais podem gerar espécies raras.</p>
+      </section>
+      <section class="side-card"><h2>Jogadores online</h2><div id="players" class="players"><span class="muted">Aguardando jogadores...</span></div></section>
+    </aside>
+  </main>
+  <footer>Protótipo de desenvolvimento · Dados temporários no servidor · Não é a versão final</footer>
+  <script src="/game.js"></script>
+</body>
+</html>

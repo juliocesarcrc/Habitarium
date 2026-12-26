@@ -1,0 +1,13 @@
+{
+  "name": "habitarium-evolution",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Protótipo multiplayer de gerenciamento de colônia isométrica",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node server/server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
