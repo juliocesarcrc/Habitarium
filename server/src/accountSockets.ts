@@ -1,10 +1,20 @@
-﻿import { difference } from "../../shared/src/sync.js";
+import { randomUUID } from "node:crypto";
+import { difference } from "../../shared/src/sync.js";
 import { snapshotPlayer, terrainFor } from "./world.js";
 import type { WebSocket, WebSocketServer } from "ws";
 import type { z } from "zod";
 import { accountRequest } from "../../shared/src/protocol.js";
 import { send, rateWindow } from "./transport.js";
 import {
+	socialAction,
+	contacts,
+	digest,
+	communityLimit,
+	reportPlayer,
+	rankings,
+	type ChatLine,
+	marketPage,
+	tradeEggs,
 	authenticate,
 	colony,
 	revoke,
@@ -28,6 +38,7 @@ export function attachAccounts(wss: WebSocketServer) {
 	const clients = new Map<
 		WebSocket,
 		{
+			inbox: ChatLine[];
 			token: string;
 			player: Player;
 			revision: string;
@@ -35,6 +46,7 @@ export function attachAccounts(wss: WebSocketServer) {
 			incremental: boolean;
 		}
 	>();
+	let marketVersion = 0;
 	const grants = new Map<string, WebSocket>();
 	const key = (owner: string, visitor: string) => `${owner}:${visitor}`;
 	function remove(client: WebSocket) {
@@ -51,16 +63,24 @@ export function attachAccounts(wss: WebSocketServer) {
 	}
 	function world(viewer: string) {
 		const players = new Map();
+		const hidden = new Set<string>();
+		for (const { player } of clients.values())
+			if (player.id === viewer)
+				for (const item of player.social.blocked ?? []) hidden.add(item.peer);
 		for (const { player: p } of clients.values())
-			players.set(p.id, {
-				id: p.id,
-				name: p.name,
-				level: p.level,
-				creatureCount: p.creatures.length,
-				online: true,
-				canVisit: grants.has(key(p.id, viewer)),
-				allowed: grants.has(key(viewer, p.id)),
-			});
+			if (
+				!p.social.blocked?.some((b) => b.peer === viewer) &&
+				!hidden.has(p.id)
+			)
+				players.set(p.id, {
+					id: p.id,
+					name: p.name,
+					level: p.level,
+					creatureCount: p.creatures.length,
+					online: true,
+					canVisit: grants.has(key(p.id, viewer)),
+					allowed: grants.has(key(viewer, p.id)),
+				});
 		return { players: [...players.values()] };
 	}
 	function broadcast() {
@@ -69,6 +89,15 @@ export function attachAccounts(wss: WebSocketServer) {
 	}
 	wss.on("connection", (ws, req) => {
 		send(ws, { type: "mode", accounts: true });
+		const inbox: ChatLine[] = [];
+		let page: number | undefined;
+		let seen = -1;
+		async function sendMarket() {
+			if (page === undefined) return;
+			const version = marketVersion;
+			send(ws, await marketPage(page));
+			seen = version;
+		}
 		let pending = false;
 		let previous:
 			| { revision: string; player: ReturnType<typeof snapshotPlayer> }
@@ -118,8 +147,62 @@ export function attachAccounts(wss: WebSocketServer) {
 								);
 				}
 				if (!token) throw new Refusal("JOIN_REQUIRED");
+				if (
+					msg?.type === "chat" ||
+					msg?.type === "ranking" ||
+					msg?.type === "report"
+				) {
+					if (!current) throw new Refusal("JOIN_REQUIRED");
+					const id = current.player.id;
+					communityLimit(id, msg.type);
+					if (msg.type === "report") {
+						const line = inbox.find((m) => m.id === msg.messageId);
+						if (msg.messageId && !line) throw new Refusal("INVALID");
+						await reportPlayer(token, id, msg.target, msg.reason, line);
+						send(ws, {
+							type: "reported",
+							message: "Denúncia registrada para revisão.",
+						});
+						return;
+					}
+					if (
+						(await visitIdentity(token)) !== id ||
+						clients.get(ws) !== current
+					)
+						throw new Refusal("EXPIRED");
+					if (msg.type === "ranking") {
+						send(ws, { type: "ranking", items: await rankings() });
+						return;
+					}
+					const audience = await contacts(
+						id,
+						[...clients.values()].map((c) => c.token),
+					);
+					if (clients.get(ws) !== current) return;
+					const line = {
+						id: randomUUID(),
+						author: id,
+						name: current.player.name,
+						text: msg.text,
+						at: Date.now(),
+					};
+					for (const [client, peer] of clients) {
+						if (!audience.has(digest(peer.token).toString("hex"))) continue;
+						peer.inbox.push(line);
+						if (peer.inbox.length > 30) peer.inbox.shift();
+						send(client, { type: "chat", line });
+					}
+					return;
+				}
 				if (msg?.type === "permission" || msg?.type === "visit") {
 					const id = await visitIdentity(token);
+					if (msg.type === "permission" && msg.allow)
+						communityLimit(id, "permission");
+					const targets = [...clients.values()]
+						.filter((c) => c.player.id === msg.target)
+						.map((c) => c.token);
+					if (!targets.length || !(await contacts(id, targets)).size)
+						throw new Refusal("FORBIDDEN");
 					if (
 						!current ||
 						clients.get(ws) !== current ||
@@ -131,8 +214,19 @@ export function attachAccounts(wss: WebSocketServer) {
 						if (![...clients.values()].some((c) => c.player.id === msg.target))
 							throw new Refusal("FORBIDDEN");
 						const pair = key(id, msg.target);
+						const changed = grants.has(pair) !== msg.allow;
 						if (msg.allow) grants.set(pair, ws);
 						else grants.delete(pair);
+						if (changed)
+							for (const [client, peer] of clients) {
+								if (peer.player.id === msg.target)
+									send(client, {
+										type: "notice",
+										message: msg.allow
+											? `${current.player.name} permitiu sua visita.`
+											: `${current.player.name} revogou sua visita.`,
+									});
+							}
 						send(ws, {
 							type: "permission",
 							target: msg.target,
@@ -170,6 +264,78 @@ export function attachAccounts(wss: WebSocketServer) {
 					broadcast();
 					return;
 				}
+				if (msg?.type === "social") {
+					if (!current) throw new Refusal("JOIN_REQUIRED");
+					const id = current.player.id,
+						cmd = msg.command;
+					if (
+						cmd.kind === "invite" &&
+						![...clients.values()].some((c) => c.player.id === cmd.target)
+					)
+						throw new Refusal("DENIED", {
+							cause: "O jogador saiu. Tente de novo quando estiver online.",
+						});
+					if (cmd.kind === "block" || cmd.kind === "unblock")
+						communityLimit(id, "block");
+					const result = await socialAction(token, id, msg.commandId, cmd);
+					if (!result) {
+						fail("STALE", "Estado desatualizado. Confira os convites.");
+						previous = undefined;
+					} else {
+						if (cmd.kind === "remove" || cmd.kind === "block") {
+							grants.delete(key(id, cmd.target));
+							grants.delete(key(cmd.target, id));
+							broadcast();
+						}
+						send(ws, { type: "notice", message: result });
+						for (const [client, peer] of clients) {
+							if (
+								client !== ws &&
+								(peer.player.id === id ||
+									(cmd.kind !== "read" && peer.player.id === cmd.target))
+							)
+								peer.refresh();
+						}
+					}
+				}
+				if (msg?.type === "market") {
+					if (!current || (await visitIdentity(token)) !== current.player.id)
+						throw new Refusal("INVALID");
+					page = msg.page;
+					await sendMarket();
+					return;
+				}
+				if (msg?.type === "eggTrade") {
+					if (!current) throw new Refusal("INVALID");
+					const result = await tradeEggs(
+						token,
+						current.player.id,
+						msg.commandId,
+						msg.deal,
+					);
+					if (!result) {
+						fail("STALE", "Estado desatualizado. Confira seus ovos.");
+						previous = undefined;
+					} else {
+						marketVersion++;
+						const seller = msg.deal.kind === "buy" ? msg.deal.seller : null;
+						for (const [client, peer] of clients) {
+							if (
+								peer.player.id === current.player.id ||
+								peer.player.id === seller
+							) {
+								send(client, {
+									type: "notice",
+									message:
+										peer.player.id === seller
+											? "Ovo vendido. Confira o histórico."
+											: result,
+								});
+								if (client !== ws) peer.refresh();
+							}
+						}
+					}
+				}
 				const { player, message, stale, revision } = await colony(
 					token,
 					msg?.type === "action" ? msg : undefined,
@@ -177,7 +343,14 @@ export function attachAccounts(wss: WebSocketServer) {
 				if (ws.readyState !== 1) return;
 				clearTimeout(timeout);
 				if (current && clients.get(ws) !== current) return;
-				clients.set(ws, { token, player, revision, refresh, incremental });
+				clients.set(ws, {
+					inbox,
+					token,
+					player,
+					revision,
+					refresh,
+					incremental,
+				});
 				if (!current) send(ws, { type: "welcome", token });
 				if (stale) fail("STALE", message);
 				else if (message) send(ws, { type: "notice", message });
@@ -193,8 +366,11 @@ export function attachAccounts(wss: WebSocketServer) {
 					send(ws, { type: "patch", ...difference(previous, next) });
 				}
 				previous = next;
+				if (seen !== marketVersion && page !== undefined) await sendMarket();
 				if (
 					!current ||
+					JSON.stringify(current.player.social.blocked) !==
+						JSON.stringify(player.social.blocked) ||
 					player.level !== current.player.level ||
 					player.creatures.length !== current.player.creatures.length
 				)

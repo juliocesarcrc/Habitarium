@@ -1,3 +1,4 @@
+import { eggMarket } from "./reproduction.config.js";
 import type { Player } from "./game.js";
 import type { Creature } from "./creatures.js";
 import { encounters, maxRounds, fighters, skills } from "./combat.config.js";
@@ -17,7 +18,9 @@ export function fighter(c: Creature) {
 export function team(p: Player, ids: string[]) {
 	if (!ids.length || ids.length > 3 || new Set(ids).size !== ids.length)
 		return null;
-	const members = p.creatures.filter((c) => ids.includes(c.id));
+	const members = p.creatures.filter(
+		(c) => c.activity !== "nesting" && ids.includes(c.id),
+	);
 	if (members.length !== ids.length) return null;
 	return members.map(fighter);
 }
@@ -103,6 +106,7 @@ export function battle(p: Player, id: string, ids: string[]) {
 			report.won = true;
 			if (!p.combat.cleared.includes(id)) {
 				p.combat.cleared.push(id);
+				p.exchange.seals += eggMarket.firstWins[id] ?? 0;
 				report.reward = enemy.xp;
 				p.xp += report.reward;
 			}

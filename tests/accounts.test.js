@@ -61,7 +61,9 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			ws.send(
 				JSON.stringify({
 					v: 1,
-					...(msg.type === "action" ? { commandId } : {}),
+					...(msg.type === "action" || msg.type === "social"
+						? { commandId }
+						: {}),
 					...msg,
 				}),
 			);
@@ -172,6 +174,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		species,
 		level,
 	}));
+	legacy[2].role = "guerreiro";
 	await db.query(
 		"UPDATE colonies SET state=jsonb_set(state-'eggs','{creatures}',$1::jsonb) WHERE id=$2",
 		[JSON.stringify(legacy), alice.player.id],
@@ -181,9 +184,22 @@ test("contas, isolamento, revogação e persistência após reinício", {
 	const saved = await c({ ...resume, incremental: true }, "welcome");
 	assert.equal(saved.player.id, alice.player.id);
 	assert.deepEqual(saved.player.eggs, []);
+	assert.equal(saved.player.creatures[2].role, "reprodutor");
+	assert.equal(
+		(
+			await db.query(
+				"SELECT state #>> '{creatures,2,role}' AS role FROM colonies WHERE id=$1",
+				[alice.player.id],
+			)
+		).rows[0].role,
+		"reprodutor",
+	);
 	assert.equal(saved.player.terrain.length, 14);
 	assert.ok(saved.player.creatures.every((c) => c.position && c.genes));
-	assert.ok(saved.player.genetics.rules.incubationMs > 0);
+	assert.deepEqual(
+		Object.values(saved.player.genetics.rules.incubationMs),
+		[60000, 120000, 300000, 600000, 900000],
+	);
 	assert.equal(saved.player.buildings.length, 2);
 	assert.equal(saved.player.resources.madeira, 97);
 	assert.equal((await c({ ...collect, commandId: 1 })).code, "STALE");
@@ -271,7 +287,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		assert.equal(independent.player.id, other.player.id);
 		assert.equal(independent.player.buildings.length, 2);
 		assert.equal(independent.player.resources.cristal, 5);
-		const sync = await secondAlice({ type: "sync" }, "state");
+		let sync = await secondAlice({ type: "sync" }, "state");
 		assert.equal(sync.player.nextCommand, one.player.nextCommand);
 		assert.deepEqual(sync.player.buildings, two.player.buildings);
 		const target = alice.player.id;
@@ -296,6 +312,14 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		await secondAlice({ ...access, allow: false }, "permission");
 		assert.equal((await otherBob(visit)).code, "FORBIDDEN");
 		await restoredClient(access, "permission");
+		await restoredClient(
+			{
+				type: "action",
+				action: { type: "build", building: "ninho", x: 2, y: 1 },
+			},
+			"state",
+		);
+		sync = await secondAlice({ type: "sync" }, "state");
 		const [first, second, breeder] = sync.player.creatures;
 		const fuse = {
 			type: "action",
@@ -303,7 +327,13 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		};
 		const breed = {
 			type: "action",
-			action: { type: "breed", first: first.id, second: breeder.id },
+			action: {
+				type: "breed",
+				x: 2,
+				y: 1,
+				first: first.id,
+				second: breeder.id,
+			},
 		};
 		assert.equal((await otherBob(fuse)).code, "DENIED");
 		await db.query(
@@ -329,6 +359,14 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			]);
 			assert.deepEqual(race[0].player, race[1].player);
 		}
+		const pending = (await secondAlice({ type: "sync" }, "state")).player;
+		assert.equal(pending.nests.length, 1);
+		assert.equal(pending.eggs.length, 0);
+		assert.equal(pending.creatures[2].activity, "nesting");
+		await db.query(
+			"UPDATE colonies SET state=jsonb_set(state,'{nests,0,finishesAt}','1') WHERE id=$1",
+			[target],
+		);
 		const beforeRestart = (await secondAlice({ type: "sync" }, "state")).player;
 		assert.equal(beforeRestart.creatures.length, 4);
 		assert.equal(beforeRestart.eggs.length, 1);
@@ -434,18 +472,394 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		assert.equal(practice.xp, persisted.xp);
 		assert.equal(practice.combat.last.reward, 0);
 		assert.deepEqual(practice.combat.cleared, persisted.combat.cleared);
-await db.query("UPDATE colonies SET state=state-'mine' WHERE id=$1",[target]);
-const assignedMiner=(await reconnectAlice({type:"action",action:{type:"assign",creature:first.id,task:"cristal"}},"state")).player;
-assert.equal(assignedMiner.mine.stock,5);
-assert.ok(assignedMiner.sources.some(s=>s.resource==="cristal"));
-await db.query("UPDATE colonies SET produced_at=now()-interval '201 seconds' WHERE id=$1",[target]);
-const mined=(await reconnectAlice({type:"sync"},"state")).player;
-assert.ok(mined.resources.cristal>practice.resources.cristal);
-const resumedMiner=(await (await client())(restart,"welcome")).player;
-assert.deepEqual(resumedMiner.mine,mined.mine);
-assert.equal(resumedMiner.resources.cristal,mined.resources.cristal);
+		await db.query("UPDATE colonies SET state=state-'mine' WHERE id=$1", [
+			target,
+		]);
+		const assignedMiner = (
+			await reconnectAlice(
+				{
+					type: "action",
+					action: { type: "assign", creature: first.id, task: "cristal" },
+				},
+				"state",
+			)
+		).player;
+		assert.equal(assignedMiner.mine.stock, 5);
+		assert.ok(assignedMiner.sources.some((s) => s.resource === "cristal"));
+		await db.query(
+			"UPDATE colonies SET produced_at=now()-interval '201 seconds' WHERE id=$1",
+			[target],
+		);
+		const mined = (await reconnectAlice({ type: "sync" }, "state")).player;
+		assert.ok(mined.resources.cristal > practice.resources.cristal);
+		const resumedMiner = (await (await client())(restart, "welcome")).player;
+		assert.deepEqual(resumedMiner.mine, mined.mine);
+		assert.equal(resumedMiner.resources.cristal, mined.resources.cristal);
+		await testEggTrade(client, db);
+		await testFriendships(client, db);
+		await testCommunity(client, db);
 	} finally {
 		await db.query("ROLLBACK");
 		await db.query(`DROP SCHEMA ${restored} CASCADE`);
 	}
 });
+
+async function testEggTrade(client, db) {
+	async function prepare(username) {
+		const send = await client();
+		const { player: p, token } = await send(
+			{ type: "register", username, password: randomUUID() },
+			"welcome",
+		);
+		await send(
+			{
+				type: "action",
+				action: {
+					type: "build",
+					x: 1,
+					y: 2,
+					building: username === "seller" ? "ninho" : "incubadora",
+				},
+			},
+			"state",
+		);
+		const action =
+			username === "seller"
+				? {
+						type: "breed",
+						x: 1,
+						y: 2,
+						first: p.creatures[0].id,
+						second: p.creatures[2].id,
+					}
+				: {
+						type: "battle",
+						encounter: "grove",
+						team: p.creatures.map((c) => c.id),
+					};
+		let state = (await send({ type: "action", action }, "state")).player;
+		if (username === "seller") {
+			await db.query(
+				"UPDATE colonies SET state=jsonb_set(state,'{nests,0,finishesAt}','1') WHERE id=$1",
+				[p.id],
+			);
+			state = (await send({ type: "sync" }, "state")).player;
+		}
+		return { send, token, p: state };
+	}
+	const a = await prepare("seller"),
+		b = await prepare("buyer"),
+		c = await prepare("buyer2");
+	const egg = a.p.eggs[0];
+	const offer = {
+		type: "eggTrade",
+		commandId: a.p.nextCommand,
+		deal: { kind: "list", egg: egg.id, price: 2, fee: 1 },
+	};
+	assert.equal(
+		(
+			await a.send({
+				...offer,
+				deal: { ...offer.deal, egg: a.p.creatures[0].id },
+			})
+		).code,
+		"DENIED",
+	);
+	assert.equal(
+		(await a.send({ ...offer, deal: { ...offer.deal, fee: 0 } })).code,
+		"DENIED",
+	);
+	const listed = (await a.send(offer, "state")).player;
+	assert.equal(listed.exchange.seals, 0);
+	const listing = listed.exchange.listings[0];
+	assert.equal(listing.fee, 1);
+	assert.equal(
+		(
+			await a.send({
+				type: "action",
+				action: { type: "incubate", x: 1, y: 2, egg: egg.id },
+			})
+		).code,
+		"DENIED",
+	);
+	const viewer = await client();
+	await viewer({ type: "resume", token: b.token }, "welcome");
+	const market = await viewer({ type: "market", page: 0 }, "market");
+	assert.deepEqual(market.items, [
+		{
+			seller: a.p.id,
+			name: "seller",
+			listing: listing.id,
+			rarity: egg.rarity,
+			price: 2,
+		},
+	]);
+	const buy = {
+		type: "eggTrade",
+		commandId: b.p.nextCommand,
+		deal: { kind: "buy", seller: a.p.id, listing: listing.id, price: 2 },
+	};
+	assert.equal(
+		(await b.send({ ...buy, deal: { ...buy.deal, fee: 0 } })).code,
+		"INVALID",
+	);
+	assert.equal(
+		(await a.send({ ...buy, commandId: listed.nextCommand })).code,
+		"INVALID",
+	);
+	await db.query(
+		"ALTER TABLE colonies ADD CONSTRAINT trade_rollback CHECK (id <> '" +
+			[a.p.id, b.p.id].sort()[1] +
+			"' OR jsonb_array_length(state->'exchange'->'history')=0)",
+	);
+	assert.equal((await b.send(buy)).code, "UNAVAILABLE");
+	for (const side of [a, b]) {
+		const unchanged = (await side.send({ type: "sync" }, "state")).player;
+		assert.deepEqual(unchanged.eggs, side.p.eggs);
+		assert.equal(unchanged.exchange.seals, side.p.exchange.seals);
+		assert.equal(unchanged.exchange.history.length, 0);
+	}
+	await db.query("ALTER TABLE colonies DROP CONSTRAINT trade_rollback");
+	const replies = await Promise.all([b.send(buy, "race"), c.send(buy, "race")]);
+	assert.deepEqual(replies.map((r) => r.code ?? r.type).sort(), [
+		"DENIED",
+		"state",
+	]);
+	const index = replies.findIndex((r) => r.type === "state"),
+		winner = [b, c][index];
+	const swapped = replies[index].player;
+	assert.deepEqual(swapped.eggs, [egg]);
+	assert.equal(swapped.exchange.seals, 0);
+	assert.equal(swapped.exchange.history[0].price, 2);
+	assert.ok(!("fee" in swapped.exchange.history[0]));
+	const received = (await a.send(null, "state")).player;
+	assert.equal(received.eggs.length, 0);
+	assert.equal(received.exchange.listings.length, 0);
+	assert.equal(received.exchange.seals, 1);
+	assert.equal(received.exchange.history[0].fee, 1);
+	assert.equal((await winner.send(buy)).code, "STALE");
+	const back = (
+		await (
+			await client()
+		)({ type: "resume", token: winner.token }, "welcome")
+	).player;
+	assert.deepEqual(back.eggs, [egg]);
+	assert.equal(back.eggs[0].readyAt, null);
+	const started = (
+		await winner.send(
+			{ type: "action", action: { type: "incubate", x: 1, y: 2, egg: egg.id } },
+			"state",
+		)
+	).player;
+	assert.ok(started.eggs[0].readyAt > 0);
+	assert.equal(
+		(await winner.send({ ...offer, commandId: started.nextCommand })).code,
+		"DENIED",
+	);
+	await db.query(
+		"UPDATE colonies SET state=jsonb_set(state,'{eggs,0,readyAt}','1') WHERE id=$1",
+		[winner.p.id],
+	);
+	const born = (await winner.send({ type: "sync" }, "state")).player;
+	assert.equal(born.eggs.length, 0);
+	assert.equal(born.creatures[3].id, egg.id);
+	assert.deepEqual(born.creatures[3].origin.parents, egg.parents);
+}
+
+async function testFriendships(client, db) {
+	const a = await client(),
+		b = await client();
+	const signup = (username) => ({
+		type: "register",
+		username,
+		password: randomUUID(),
+	});
+	const alice = await a(signup("luna"), "welcome");
+	const bob = await b(signup("sol"), "welcome");
+	const target = bob.player.id,
+		owner = alice.player.id;
+	const invite = { type: "social", command: { kind: "invite", target } };
+	assert.equal(
+		(await a({ ...invite, command: { ...invite.command, target: owner } }))
+			.code,
+		"INVALID",
+	);
+	assert.equal(
+		(await a({ ...invite, command: { ...invite.command, from: target } })).code,
+		"INVALID",
+	);
+	await db.query(
+		"ALTER TABLE colonies ADD CONSTRAINT rollback_friend CHECK (id <> '" +
+			[owner, target].sort()[1] +
+			"' OR jsonb_array_length(state->'social'->'links')=0)",
+	);
+	assert.equal((await a(invite)).code, "UNAVAILABLE");
+	for (const send of [a, b])
+		assert.deepEqual(
+			(await send({ type: "sync" }, "state")).player.social.links,
+			[],
+		);
+	await db.query("ALTER TABLE colonies DROP CONSTRAINT rollback_friend");
+	const sent = (await a(invite, "state")).player;
+	const received = (await b(null, "state")).player;
+	const link = sent.social.links[0].id;
+	assert.equal(received.social.links[0].id, link);
+	assert.equal(received.social.links[0].status, "incoming");
+	assert.equal(received.social.notifications[0].read, false);
+	assert.ok(!("recent" in received.social));
+	assert.equal((await a({ ...invite, commandId: 1 })).code, "STALE");
+	assert.equal((await a(invite)).code, "DENIED");
+	const accept = {
+		type: "social",
+		command: { kind: "accept", target: owner, link },
+	};
+	assert.equal(
+		(await a({ ...accept, command: { ...accept.command, target } })).code,
+		"DENIED",
+	);
+	const both = (await b(accept, "state")).player;
+	assert.equal(both.social.links[0].status, "friend");
+	const sync = (await a(null, "state")).player;
+	assert.equal(sync.social.links[0].status, "friend");
+	const visit = { type: "visit", target: owner };
+	assert.equal((await b(visit)).code, "FORBIDDEN");
+	await a({ type: "permission", target, allow: true }, "permission");
+	const map = (await b(visit, "visit")).map;
+	assert.ok(!("social" in map));
+	const read = {
+		type: "social",
+		command: { kind: "read", through: both.social.notifications[0].id },
+	};
+	assert.ok(
+		(await b(read, "state")).player.social.notifications.every((n) => n.read),
+	);
+	const again = await client();
+	const recovered = (
+		await again({ type: "resume", token: bob.token }, "welcome")
+	).player;
+	assert.deepEqual(recovered.social.links, both.social.links);
+	assert.ok(recovered.social.notifications.every((n) => n.read));
+	const remove = { type: "social", command: { kind: "remove", target, link } };
+	assert.deepEqual((await a(remove, "state")).player.social.links, []);
+	for (const socket of [b, again]) {
+		assert.deepEqual((await socket(null, "state")).player.social.links, []);
+		assert.equal((await socket(visit)).code, "FORBIDDEN");
+	}
+}
+
+async function testCommunity(client, db) {
+	const a = await client(),
+		b = await client();
+	const signup = (username) => ({
+		type: "register",
+		username,
+		password: randomUUID(),
+	});
+	const chat = { type: "chat", text: "  Olá, colônia!  " };
+	assert.equal((await a(chat)).code, "JOIN_REQUIRED");
+	const alice = await a(signup("terra"), "welcome"),
+		bob = await b(signup("mar"), "welcome");
+	const actor = alice.player.id,
+		target = bob.player.id;
+	const leaders = (await a({ type: "ranking" }, "ranking")).items;
+	assert.ok(leaders.some((p) => p.name === "terra"));
+	for (const [i, p] of leaders.entries()) {
+		assert.deepEqual(Object.keys(p).sort(), ["level", "name", "xp"]);
+		if (i)
+			assert.ok(
+				leaders[i - 1].level > p.level ||
+					(leaders[i - 1].level === p.level && leaders[i - 1].xp >= p.xp),
+			);
+	}
+	assert.equal((await a({ ...chat, author: target })).code, "INVALID");
+	const line = (await a(chat, "chat")).line;
+	assert.equal(line.author, actor);
+	assert.equal(line.text, chat.text.trim());
+	assert.deepEqual((await b(null, "chat")).line, line);
+	const report = {
+		type: "report",
+		target: actor,
+		reason: "spam",
+		messageId: line.id,
+	};
+	assert.equal((await a(report)).code, "INVALID");
+	assert.equal(
+		(await b({ ...report, messageId: randomUUID() })).code,
+		"INVALID",
+	);
+	const tab = await client();
+	await tab({ type: "resume", token: bob.token }, "welcome");
+	assert.equal((await tab(report)).code, "INVALID");
+	await b(report, "reported");
+	assert.equal((await b(report)).code, "DENIED");
+	const reports = await db.query(
+		"SELECT * FROM player_reports WHERE reporter=$1",
+		[target],
+	);
+	assert.equal(reports.rowCount, 1);
+	assert.equal(reports.rows[0].message_text, line.text);
+	assert.equal(reports.rows[0].target, actor);
+	await a({ type: "permission", target, allow: true }, "permission");
+	const block = { type: "social", command: { kind: "block", target } };
+	const updated = (await a(block, "state")).player;
+	assert.equal(updated.social.blocked[0].peer, target);
+	for (const socket of [b, tab]) {
+		assert.deepEqual((await socket(null, "state")).player.social.blocked, []);
+		assert.equal(
+			(await socket({ type: "visit", target: actor })).code,
+			"FORBIDDEN",
+		);
+	}
+	assert.equal(
+		(await b({ type: "permission", target: actor, allow: true })).code,
+		"FORBIDDEN",
+	);
+	assert.equal(
+		(await b({ type: "social", command: { kind: "invite", target: actor } }))
+			.code,
+		"DENIED",
+	);
+	for (let i = 0; i < 9; i++) await a(chat, "chat");
+	const second = await client();
+	const restored = await second(
+		{ type: "resume", token: alice.token },
+		"welcome",
+	);
+	assert.deepEqual(restored.player.social.blocked, updated.social.blocked);
+	assert.equal((await second(chat)).code, "RATE_LIMIT");
+	await b(chat, "chat");
+	await tab(null, "chat");
+	assert.equal(
+		(await a({ type: "sync" }, "state")).world.players.some(
+			(p) => p.id === target,
+		),
+		false,
+	);
+	await a({ type: "social", command: { kind: "unblock", target } }, "state");
+	await b(null, "state");
+	await b(chat, "chat");
+	const delivered = (await a(null, "chat")).line;
+	assert.equal(delivered.author, target);
+	await second(null, "state");
+	await second(null, "chat");
+	const flag = { type: "report", target, reason: "ofensa" };
+	await second(flag, "reported");
+	assert.equal((await a(flag)).code, "RATE_LIMIT");
+	await second({ ...flag, messageId: delivered.id }, "reported");
+	for (let i = 0; i < 3; i++) {
+		const entry = (await b(chat, "chat")).line;
+		assert.equal((await second(null, "chat")).line.id, entry.id);
+		await second({ ...flag, messageId: entry.id }, "reported");
+	}
+	const over = (await b(chat, "chat")).line;
+	await second(null, "chat");
+	assert.equal(
+		(await second({ ...flag, messageId: over.id })).code,
+		"RATE_LIMIT",
+	);
+	assert.equal(
+		(await db.query("SELECT id FROM player_reports WHERE reporter=$1", [actor]))
+			.rowCount,
+		5,
+	);
+}

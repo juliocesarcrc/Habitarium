@@ -9,9 +9,17 @@ import {
 } from "./progression.js";
 
 import { initialCombat, battle } from "./combat.js";
+import { emptySocial } from "./social.js";
+import { emptyExchange } from "./eggExchange.js";
 import { xp } from "./progression.config.js";
 import { randomInt } from "node:crypto";
 import {
+	type NestJob,
+	sameSite,
+	occupied,
+	generationMs,
+	finishNests,
+	eggRarity,
 	drawSpecies,
 	inherit,
 	egg,
@@ -25,24 +33,28 @@ import { navigation } from "./navigation.js";
 import { simulate } from "./work.js";
 import { depositBonus, capacity, upgradeCost } from "./economy.js";
 import { costs, grant, pay } from "./economy.js";
-import {createMine, placement } from "./world.js";
+import { createMine, placement } from "./world.js";
 import { individual, housing } from "./creatures.js";
 import type { Action } from "../../shared/src/protocol.js";
 
 export function newPlayer(id: string, name: string) {
 	return {
 		id,
-		nextCommand: 1,mine:createMine([{x:6,y:6}]),
+		nextCommand: 1,
+		exchange: emptyExchange(),
+		social: emptySocial(),
+		mine: createMine([{ x: 6, y: 6 }]),
 		combat: initialCombat(),
 		progress: initialProgress(),
 		eggs: [] as Egg[],
+		nests: [] as NestJob[],
 		name: String(name || "Explorador").slice(0, 18),
 		resources: { madeira: 120, pedra: 90, agua: 80, polen: 60, cristal: 8 },
 		buildings: [{ type: "centro", x: 6, y: 6, level: 1 }],
 		creatures: [
-			individual("lumifox", "trabalhador", 0),
-			individual("mossling", "trabalhador", 1),
-			individual("aquafin", "reprodutor", 2),
+			individual("lumifox", 0),
+			individual("mossling", 1),
+			individual("aquafin", 2),
 		],
 		xp: 0,
 		level: 1,
@@ -57,7 +69,23 @@ export function act(
 	roll: Roll = randomInt,
 ) {
 	let message: string | undefined;
-	if (action.type === "battle") {
+	if (action.type === "incubate") {
+		if (
+			!p.buildings.some(
+				(b) => b.type === "incubadora" && sameSite(b, action),
+			) ||
+			occupied(p, action)
+		)
+			return reject("Selecione uma incubadora livre.");
+		const item = p.eggs.find((e) => e.id === action.egg);
+		if (!item || item.readyAt !== null)
+			return reject("Selecione um ovo guardado.");
+		if (p.exchange.listings.some((o) => o.egg === item.id))
+			return reject("Retire o anúncio antes de incubar.");
+		item.incubator = { x: action.x, y: action.y };
+		item.readyAt = now + rules.incubationMs[eggRarity(item)];
+		message = "Incubação iniciada. Este ovo não pode mais ser trocado.";
+	} else if (action.type === "battle") {
 		const result = battle(p, action.encounter, action.team);
 		if (!result) return reject("Confira a equipe e os requisitos do encontro.");
 		message = result.won
@@ -84,14 +112,17 @@ export function act(
 	} else if (action.type === "evolve") {
 		if (!evolve(p, action.creature, action.target))
 			return reject("Evolução indisponível ou recursos insuficientes.");
-		message = "Trabalhador evoluído.";
+		message = "Criatura evoluída.";
 	} else if (action.type === "assign") {
 		const worker = p.creatures.find((c) => c.id === action.creature);
 		if (worker?.role !== "trabalhador")
 			return reject("Selecione um trabalhador da sua col\u00f4nia.");
-		if(action.task==="cristal"&&!p.mine)return reject("Não há espaço para uma mina.");
-if(worker.task!==action.task)delete worker.miningTicks;
-worker.task = action.task;
+		if (worker.activity === "nesting")
+			return reject("Aguarde a conclusão do ninho.");
+		if (action.task === "cristal" && !p.mine)
+			return reject("Não há espaço para uma mina.");
+		if (worker.task !== action.task) delete worker.miningTicks;
+		worker.task = action.task;
 		if (worker.activity !== "resting")
 			worker.activity = worker.cargo
 				? "carrying"
@@ -117,6 +148,8 @@ worker.task = action.task;
 		const b = p.buildings.find((b) => b.x === action.x && b.y === action.y);
 		if (!b || !Object.hasOwn(costs, b.type))
 			return reject("Selecione uma construção fora do centro.");
+		if (occupied(p, b))
+			return reject("Aguarde o término da geração ou incubação.");
 		if (action.type === "move") {
 			const error = placement(p, { x: action.toX, y: action.toY });
 			if (error) return reject(error);
@@ -138,7 +171,7 @@ worker.task = action.task;
 				return reject("Use o estoque excedente antes de remover o depósito.");
 			if (
 				b.type === "casa" &&
-				p.creatures.length + p.eggs.length >
+				p.creatures.length + p.eggs.length + p.nests.length >
 					housing(p.buildings.filter((other) => other !== b))
 			)
 				return reject("Faltam vagas para remover esta casa.");
@@ -157,16 +190,41 @@ worker.task = action.task;
 		const b = p.creatures.find((c) => c.id === action.second);
 		if (!a || !b || a.id === b.id)
 			return reject("Selecione duas criaturas diferentes.");
-		if (p.creatures.length + p.eggs.length >= housing(p.buildings))
+		if (
+			p.creatures.length + p.eggs.length + p.nests.length >=
+			housing(p.buildings)
+		)
 			return reject("Sem vaga. Construa ou melhore uma casa.");
+		if (a.activity === "nesting" || b.activity === "nesting")
+			return reject("Reprodutor ocupado no ninho.");
 		if (action.type === "breed") {
+			const nest = p.buildings.find(
+				(v) => v.type === "ninho" && sameSite(v, action),
+			);
+			if (!nest || occupied(p, nest))
+				return reject("Selecione um ninho livre.");
 			if (rules.breeder && a.role !== rules.breeder && b.role !== rules.breeder)
 				return reject(`Escolha ao menos um ${rules.breeder}.`);
 			if (!pay(p, rules.eggCost))
 				return reject("Recursos insuficientes para o ovo.");
 			p.xp += rules.eggXp;
-			p.eggs.push(egg(a, b, now, p.nextCommand, roll));
-			message = "Ovo em desenvolvimento.";
+			const breeders = [a, b].filter((c) => c.role === rules.breeder);
+			const finishesAt = now + generationMs(a.species, b.species, nest.level);
+			const { x, y } = nest;
+			p.nests.push({
+				x,
+				y,
+				breeders: breeders.map((c) => c.id),
+				startedAt: now,
+				finishesAt,
+				egg: egg(a, b, finishesAt, p.nextCommand, roll),
+			});
+			for (const c of breeders) {
+				c.position = { x, y };
+				c.activity = "nesting";
+			}
+			message =
+				"Geração iniciada. O reprodutor ficará no ninho até o ovo ficar pronto.";
 		} else {
 			if (
 				rules.requiredBuilding &&
@@ -183,7 +241,7 @@ worker.task = action.task;
 			const species = drawSpecies(distribution, roll);
 			const { genes, mutations } = inherit(a, b, roll);
 			p.creatures.push({
-				...individual(species, rules.newbornRole, p.creatures.length),
+				...individual(species, p.creatures.length),
 				genes,
 				origin: {
 					method: "fuse",
@@ -219,9 +277,13 @@ export function settle(p: Player, from: number, now: number) {
 	if (elapsed < 0) return from;
 	const end = from + elapsed * cycleMs;
 	let cursor = end - Math.min(elapsed, maxOfflineCycles) * cycleMs;
-	// Process ticks ending at or before each birth before adding the new worker.
+	// Process ticks ending at or before each birth before adding the new creature.
 	const births = [
-		...new Set(p.eggs.map((e) => e.readyAt).filter((t) => t <= now)),
+		...new Set(
+			p.eggs
+				.map((e) => e.readyAt)
+				.filter((t): t is number => t !== null && t <= now),
+		),
 	].sort((a, b) => a - b);
 	for (const time of births) {
 		const steps = Math.floor((time - cursor) / cycleMs);
@@ -232,5 +294,6 @@ export function settle(p: Player, from: number, now: number) {
 		hatch(p, time);
 	}
 	if (end > cursor) produce(p, (end - cursor) / cycleMs);
+	finishNests(p, now);
 	return end;
 }

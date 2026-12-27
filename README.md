@@ -23,7 +23,7 @@ Para testar o multiplayer local, abra o endereço em duas abas ou em dois navega
 - Estado autoritativo do servidor para ações do protótipo.
 
 ## Como testar a progressão
-Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas abaixo do mapa. No nível 2, pesquise Logística. Selecione um trabalhador em **Suas criaturas** e use **Evoluir** em **Pesquisa e evolução**.
+Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas abaixo do mapa. No nível 2, pesquise Logística. Selecione um trabalhador ou reprodutor em **Suas criaturas** e use **Evoluir** em **Pesquisa e evolução**. Ao selecionar um reprodutor, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
 
 Para renovar cristais, atribua a coleta de água e use **Refinar**. A feira oferece uma troca por dia, renovada à meia-noite UTC. No nível 3, melhore o laboratório para pesquisar Engenharia.
 
@@ -38,13 +38,13 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 - Este é um protótipo técnico, não o jogo final.
 - Sem DATABASE_URL, a partida é de convidado e fica somente na memória. Não há transferência de convidados para contas.
 - A conexão multiplayer funciona entre clientes que acessam o mesmo servidor.
-- Uso restrito ao desenvolvimento local. Não há TLS, PvP, comércio ou visitas interativas.
+- Uso restrito ao desenvolvimento local. Não há TLS, PvP ou visitas interativas.
 - O sistema de fusão e as chances são experimentais. A tabela de receitas e o balanceamento serão revisados.
 - A arte é provisória e usa formas/emoji; não representa a arte final.
 
 ## Próximas entregas recomendadas
-1. Amigos, convites e notificações.
-2. Trocas e mercado com histórico e limites.
+1. Produzir os elementos gráficos da F10.02 com base no [guia visual Insetos da colônia](docs/guia-visual.html). Veja os [seis conceitos por classe](docs/classes.png).
+2. Integrar a arte e concluir a F10. Retomar a estabilização funcional pela F09.04 em seguida.
 
 Consulte `GDD.md` para o documento de design.
 ## Verificação local
@@ -80,7 +80,20 @@ Use + e − para ampliar até 400% ou reduzir. Toque na porcentagem para ajustar
 
 A capacidade inicial é de 200 por recurso. Cada nível de depósito adiciona 100. Não é possível remover um depósito se isso causar perda de recursos. Contas persistentes recebem até 60 ciclos completos de 10 segundos por ausência, respeitando a capacidade disponível antes da próxima ação. Os valores são provisórios.
 
+## Ranking, chat e denúncias
+
+Para atualizar uma instalação antiga, execute `npm run migrate` antes de iniciar o servidor. A migração 002 cria a tabela de denúncias. Entre com uma conta e abra o painel social.
+
+- **Ranking** mostra as 20 primeiras colônias por nível e XP atual, inclusive offline. Reabra ou use **Atualizar ranking** para consultar novamente.
+- **Chat geral** recebe mensagens públicas enquanto a conta estiver conectada. Até 200 caracteres por mensagem e 10 envios por minuto entre todas as abas. A conexão mantém as últimas 30 mensagens. Recarregar limpa essa lista.
+- **Denunciar** ao lado de uma mensagem inclui o texto original. No perfil da lista de jogadores, a denúncia registra somente o alvo e o motivo. São aceitas até cinco denúncias por hora por conta. A revisão é manual na tabela `player_reports`. Não há punição automática.
+- **Bloquear** encerra amizade, convites e visitas entre as contas. As duas deixam de ver uma à outra na lista online e de receber novas mensagens entre si. O ranking e o mercado continuam públicos. Para voltar a interagir, abra **Bloqueados** e escolha **Desbloquear**. Cada jogador controla sua própria lista.
+
 ## Multiplayer local e visitas
+
+Em **Jogadores online**, use **Adicionar amigo**. Quem recebe o convite pode aceitar ou recusar, e quem envia pode cancelar. O destinatário precisa estar online no envio. Convites pendentes, amizades e as últimas 30 notificações, inclusive de venda de ovos, ficam salvos na conta. Marcar as notificações como lidas mantém o histórico.
+
+A amizade não concede acesso à colônia. Ao remover um amigo, as duas contas perdem as permissões de visita entre si.
 
 Com PostgreSQL ativo, entre em duas contas diferentes no mesmo servidor. Em **Jogadores online**, clique em **Permitir visita** ao lado do nome do visitante. Na outra conta, clique em **Visitar** ao lado do anfitrião. A janela mostra o terreno e as construções no momento da consulta. Para atualizar, feche e abra a visita. A consulta não processa produção nem altera a colônia. Recursos, credenciais e dados das criaturas ficam fora da resposta.
 
@@ -100,6 +113,11 @@ Em **Suas criaturas**, selecione um trabalhador e escolha uma tarefa. O círculo
 | P | Pedra | (9, 6) |
 | A | Água | (5, 9) |
 | F | Pólen | (6, 3) |
+| C | Cristais | (9, 9) ou grama livre próxima |
+
+Para minerar, selecione **Cristais** na tarefa de um trabalhador. A mina guarda cinco cristais e recupera uma unidade a cada dois minutos até encher. Uma extração leva três ciclos de dez segundos no local, além do deslocamento e de eventuais descansos. O saldo aumenta apenas na entrega. Abaixo do seletor aparecem as coordenadas e a reserva da mina.
+
+Ajuste os valores em `server/src/mining.config.ts`. A posição preferida vale para minas novas. Em mapas antigos, o servidor preserva as construções e grava a posição da mina ao carregar a colônia.
 
 O trabalhador busca a fonte e leva a carga até uma célula ao lado do centro ou de um depósito. Um depósito bem colocado pode encurtar a viagem. Ao mudar de tarefa ou escolher **Descansar**, o trabalhador entrega primeiro a carga pendente. Se o estoque estiver cheio, gaste o recurso ou amplie o depósito. Se aparecer **Sem caminho**, libere a rota movendo construções. Uma construção antiga sobre uma fonte também precisa ser movida para liberar a coleta.
 
@@ -115,13 +133,17 @@ Edite [server/src/reproduction.config.ts](server/src/reproduction.config.ts) e r
 | --- | --- |
 | `mutationPercent` | Chance por gene. Use 1 para 1% ou 0.5 para 0,5%. |
 | `firstParentGenePercent` | Chance de cada gene vir do primeiro progenitor. |
-| `egg.incubationSeconds` | Duração em segundos para novos ovos. |
+| `egg.generationSeconds` | Tempo de geração por raridade dos pais. Usa a média dos dois tempos. |
+| `egg.nestDiscountPercent` | Desconto percentual do ninho nos níveis 1, 2 e 3. |
+| `egg.nestCost` e `egg.incubatorCost` | Custos de construção do ninho e da incubadora. |
+| `fixedRoles` | Classe obrigatória de cada espécie, inclusive para criaturas salvas, ovos antigos e fusões. |
+| `egg.incubationSeconds` | Duração em segundos por raridade para novos ovos, em ordem crescente. |
 | `egg.firstParentSpeciesPercent` | Chance de herdar a espécie do primeiro progenitor. |
 | `egg.cost` e `fusion.cost` | Recursos cobrados em cada ação. Use inteiros não negativos. |
-| `egg.requiredRole` e `fusion.requiredBuilding` | Requisitos de profissão e construção. Use `null` para dispensar. |
+| `egg.requiredRole` e `fusion.requiredBuilding` | Um reprodutor é obrigatório para gerar ovos. O requisito de edifício da fusão pode ser `null`. |
 | `fusion.recipes` | Pares em ordem alfabética e chances de resultado. Cada linha soma 100%. |
 | `egg.xp` e `fusion.xp` | XP concedido na confirmação. |
-| `newbornRole` e `spawn` | Profissão inicial e posição preferencial de nascimento. |
+| `spawn` | Posição preferencial de nascimento. |
 | `population`, `laboratoryCost` e `founderGenes` | Vagas, custo do laboratório e genes iniciais. |
 
 Use ponto decimal e até duas casas nas porcentagens. Ovos já criados mantêm o prazo, custo e resultado registrados. Os testes de balanceamento incluem valores esperados para a configuração padrão.
@@ -132,8 +154,28 @@ Se o mapa abrir com aviso de versão anterior, encerre o processo antigo no term
 
 Em **Reprodução e fusão**, escolha dois indivíduos diferentes pelos números da lista. A colônia inicial tem uma vaga livre. Para testar os dois modos na mesma partida, construa uma casa.
 
-- **Ovo** — selecione o Aquafin reprodutor e um trabalhador. Incubar custa 10 de água e 10 de pólen. O ovo reserva uma vaga por 60 segundos e nasce automaticamente na primeira atualização do servidor após o prazo, inclusive ao retornar à partida.
+1. Construa um **Ninho** com 20 madeiras e 10 pedras. Clique nele e em **Escolher pais** ou selecione o ninho em **Reprodução e fusão**.
+2. Escolha o Aquafin reprodutor e um trabalhador. **Gerar ovo** custa 10 de água e 10 de pólen e reserva uma vaga. Os reprodutores escolhidos ficam no ninho até o fim. Cada geração simultânea exige outro ninho, um reprodutor livre e uma vaga.
+3. O ovo pronto fica guardado. Você pode vendê-lo ou construir uma **Incubadora** com 20 madeiras e 15 pedras. No modo **Selecionar**, clique na incubadora, escolha um ovo guardado e clique em **Iniciar incubação**. Cada incubadora recebe um ovo de cada vez. O ovo fica intransferível.
+4. A espécie determina a classe. Lumifox e Musguito são trabalhadores, Aquafin e Cristalume são reprodutores, Brasecub e Estelisco são guerreiros. Geração e incubação continuam offline.
+
+Para obter outro reprodutor, combine Aquafin com um trabalhador. Na configuração padrão há 50% de chance de nascer um Aquafin. Dois Aquafin distintos geram sempre outro Aquafin.
+
+Dois pais comuns geram um ovo em 60 segundos no ninho N1, 51 no N2 e 42 no N3. Esses tempos antecedem a incubação. Estruturas ocupadas ficam bloqueadas para mudança, remoção e melhoria.
+
 - **Fusão** — construa um laboratório e selecione Lumifox e Musguito. Confira as chances exibidas antes de gastar 2 cristais e 15 de pólen. O resultado é imediato. O estoque de cristais ainda é limitado nesta etapa.
 - **Bestiário** — expanda o painel para conferir espécies descobertas, genes, pais, custos e mutações dos descendentes. Os pais permanecem na colônia.
+
+### Raridade e mercado de ovos
+
+O ovo recebe a raridade da espécie sorteada na criação do ovo. A previsão de nascimento aparece no painel. Ovos comuns levam 1 minuto, incomuns 2, raros 5 e lendários 15. A faixa épica de 10 minutos fica reservada para futuras espécies. Com os três indivíduos iniciais, todos os ovos são comuns. Para obter outras raridades, use na reprodução um indivíduo de outra raridade obtido por fusão ou por eclosão.
+
+Ovos guardados não têm prazo de eclosão. No **Mercado de ovos**, abra **Vender um ovo**, selecione o ovo e defina o preço total em Selos de Expedição. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
+
+Cada primeira vitória rende selos uma única vez por colônia. Bosque rende 2, Pântano 3, Serra 5 e Defesa 4. Vitórias anteriores contam. Os selos não se regeneram e treinos não rendem moedas. Também é possível receber selos vendendo ovos.
+
+A compra requer uma conta, saldo e vaga livre. Só o preço total é mostrado ao comprador. O vendedor pode estar offline. Anunciar e retirar são gratuitos. A taxa padrão de 10% é arredondada para cima e descontada apenas na venda. O vendedor precisa receber pelo menos um selo. Por exemplo, ao anunciar por 11, a taxa é 2 e o líquido é 9. O histórico guarda as últimas 20 negociações.
+
+Ajuste `eggMarket.feePercent`, `firstWins`, `maxPrice` e `maxListings` em `server/src/reproduction.config.ts`. Reinicie após alterar. Anúncios existentes preservam a taxa confirmada na publicação.
 
 Consulte a seção 19 do [GDD](GDD.md) para ver a tabela de probabilidades e os limites atuais.

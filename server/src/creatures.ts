@@ -1,4 +1,4 @@
-import { population } from "./reproduction.config.js";
+import { fixedRoles, population } from "./reproduction.config.js";
 import { SPECIES, type Genome, type Species } from "./catalog.js";
 import { randomUUID } from "node:crypto";
 
@@ -12,9 +12,17 @@ export const traits = {
 };
 
 export type Role = "trabalhador" | "reprodutor" | "guerreiro";
-type Resource = "madeira" | "pedra" | "agua" | "polen"|"cristal";
+type Resource = "madeira" | "pedra" | "agua" | "polen" | "cristal";
 type Activity =
-	"mining"|"depleted"|"idle" | "walking" | "carrying" | "blocked" | "resting" | "full";
+	| "nesting"
+	| "mining"
+	| "depleted"
+	| "idle"
+	| "walking"
+	| "carrying"
+	| "blocked"
+	| "resting"
+	| "full";
 export type Creature = {
 	id: string;
 	species: Species;
@@ -32,7 +40,8 @@ export type Creature = {
 	role: Role;
 	level: number;
 	position: { x: number; y: number };
-	miningTicks?:number;task: Resource | null;
+	miningTicks?: number;
+	task: Resource | null;
 	energy: number;
 	activity: Activity;
 	cargo: { resource: Resource; amount: number } | null;
@@ -40,10 +49,10 @@ export type Creature = {
 
 export function individual(
 	species: Species,
-	role: Role,
 	index: number,
 	id: string = randomUUID(),
 ): Creature {
+	const role = fixedRoles[species];
 	const worker = role === "trabalhador";
 	return {
 		id,
@@ -68,8 +77,15 @@ export function individual(
 export function restoreCreatures(creatures: Creature[]) {
 	let changed = false;
 	for (const [index, c] of creatures.entries()) {
+		if (c.role !== fixedRoles[c.species]) {
+			c.role = fixedRoles[c.species];
+			c.task = null;
+			delete c.miningTicks;
+			if (c.activity !== "nesting") c.activity = c.cargo ? "carrying" : "idle";
+			changed = true;
+		}
 		if (c.position && c.genes) continue;
-		creatures[index] = { ...individual(c.species, c.role, index, c.id), ...c };
+		creatures[index] = { ...individual(c.species, index, c.id), ...c };
 		changed = true;
 	}
 	return changed;

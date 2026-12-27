@@ -1,4 +1,4 @@
-import { laboratoryCost } from "./reproduction.config.js";
+import { reproduction, laboratoryCost } from "./reproduction.config.js";
 import { bonuses } from "./progression.config.js";
 export function depositBonus(p: Player) {
 	return (
@@ -14,6 +14,8 @@ export const costs = {
 	deposito: { madeira: 25, pedra: 25 },
 	laboratorio: laboratoryCost,
 	torre: { madeira: 30, pedra: 40 },
+	ninho: reproduction.egg.nestCost,
+	incubadora: reproduction.egg.incubatorCost,
 };
 export function capacity(p: Player) {
 	return p.buildings.reduce(
@@ -54,7 +56,12 @@ export function grant(p: Player, reward: Amount) {
 export const storageBonus = 100;
 export const maxLevel = 3;
 export function upgradeCost(b: Player["buildings"][number]): Amount | null {
-	if (!Object.hasOwn(costs, b.type) || b.level >= maxLevel) return null;
+	if (
+		b.type === "incubadora" ||
+		!Object.hasOwn(costs, b.type) ||
+		b.level >= maxLevel
+	)
+		return null;
 	return Object.fromEntries(
 		Object.entries(costs[b.type as keyof typeof costs]).map(([key, amount]) => [
 			key,

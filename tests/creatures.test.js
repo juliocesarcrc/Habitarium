@@ -37,7 +37,8 @@ test("somente trabalhadores da colonia aceitam tarefas sem valores de recompensa
 	for (const c of [p.creatures[2], other.creatures[0]])
 		assert.equal(act(p, { ...job, creature: c.id }).ok, false);
 	for (const action of [
-		{ ...job, task: "ouro" },{...job,task:"cristal",stock:10},
+		{ ...job, task: "ouro" },
+		{ ...job, task: "cristal", stock: 10 },
 		{ ...job, amount: 9 },
 	])
 		assert.equal(
@@ -166,46 +167,52 @@ test("um deposito perto da fonte encurta a entrega de pedra", () => {
 	assert.equal(p.resources.pedra, 73);
 });
 
-test("mina reservada, extração lenta e entrega após mudança de tarefa",()=>{
-const p=newPlayer("1","Ana"), c=p.creatures[0];
-const {x,y}=p.mine;
-assert.ok(!act(p,{type:"build",building:"casa",x,y}).ok);
-c.position={x,y};
-c.level=3;
-p.progress.research.push("logistics");
-assert.ok(act(p,{type:"assign",creature:c.id,task:"cristal"}).ok);
-simulate(p,2);
-assert.equal(c.cargo,null);
-assert.equal(p.mine.stock,5);
-simulate(p,1);
-assert.equal(p.mine.stock,4);
-assert.equal(p.resources.cristal,8);
-assert.deepEqual(c.cargo,{resource:"cristal",amount:1});
-assert.ok(act(p,{type:"assign",creature:c.id,task:null}).ok);
-simulate(p,3);
-assert.equal(p.resources.cristal,9);
-assert.equal(c.cargo,null);
-simulate(p,8);
-assert.equal(p.mine.stock,4);
-simulate(p,1);
-assert.equal(p.mine.stock,5);
+test("mina reservada, extração lenta e entrega após mudança de tarefa", () => {
+	const p = newPlayer("1", "Ana"),
+		c = p.creatures[0];
+	const { x, y } = p.mine;
+	assert.ok(!act(p, { type: "build", building: "casa", x, y }).ok);
+	c.position = { x, y };
+	c.level = 3;
+	p.progress.research.push("logistics");
+	assert.ok(act(p, { type: "assign", creature: c.id, task: "cristal" }).ok);
+	simulate(p, 2);
+	assert.equal(c.cargo, null);
+	assert.equal(p.mine.stock, 5);
+	simulate(p, 1);
+	assert.equal(p.mine.stock, 4);
+	assert.equal(p.resources.cristal, 8);
+	assert.deepEqual(c.cargo, { resource: "cristal", amount: 1 });
+	assert.ok(act(p, { type: "assign", creature: c.id, task: null }).ok);
+	simulate(p, 3);
+	assert.equal(p.resources.cristal, 9);
+	assert.equal(c.cargo, null);
+	simulate(p, 8);
+	assert.equal(p.mine.stock, 4);
+	simulate(p, 1);
+	assert.equal(p.mine.stock, 5);
 });
-test("dois mineiros disputam a última unidade, sem duplicar carga ou regeneração offline",()=>{
-const p=newPlayer("1","Ana");
-p.mine.stock=1;
-for(const c of p.creatures.slice(0,2)){
-c.position={x:p.mine.x,y:p.mine.y};
-act(p,{type:"assign",creature:c.id,task:"cristal"});
-}
-simulate(p,3);
-assert.equal(p.mine.stock,0);
-assert.equal(p.creatures[1].activity,"depleted");
-assert.equal(p.creatures.filter(c=>c.cargo).length,1);
-const online=structuredClone(p);
-for(let i=0;i<60;i++)simulate(online,1);
-const end=settle(p,0,600000);
-assert.deepEqual(p,online);
-settle(p,end,600000);
-assert.deepEqual(p,online);
-assert.equal(p.resources.cristal+p.mine.stock+p.creatures.filter(c=>c.cargo).length,14);
+test("dois mineiros disputam a última unidade, sem duplicar carga ou regeneração offline", () => {
+	const p = newPlayer("1", "Ana");
+	p.mine.stock = 1;
+	for (const c of p.creatures.slice(0, 2)) {
+		c.position = { x: p.mine.x, y: p.mine.y };
+		act(p, { type: "assign", creature: c.id, task: "cristal" });
+	}
+	simulate(p, 3);
+	assert.equal(p.mine.stock, 0);
+	assert.equal(p.creatures[1].activity, "depleted");
+	assert.equal(p.creatures.filter((c) => c.cargo).length, 1);
+	const online = structuredClone(p);
+	for (let i = 0; i < 60; i++) simulate(online, 1);
+	const end = settle(p, 0, 600000);
+	assert.deepEqual(p, online);
+	settle(p, end, 600000);
+	assert.deepEqual(p, online);
+	assert.equal(
+		p.resources.cristal +
+			p.mine.stock +
+			p.creatures.filter((c) => c.cargo).length,
+		14,
+	);
 });

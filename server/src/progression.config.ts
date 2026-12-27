@@ -54,6 +54,10 @@ export const research = {
 		xp: 30,
 	},
 };
+export const evolutionRoles: import("./creatures.js").Role[] = [
+	"trabalhador",
+	"reprodutor",
+];
 export const evolution = [
 	{ level: 2, lab: 1, cost: { agua: 15, polen: 12, cristal: 1 }, xp: 20 },
 	{ level: 3, lab: 2, cost: { agua: 30, polen: 24, cristal: 2 }, xp: 35 },

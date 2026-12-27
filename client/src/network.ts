@@ -1,6 +1,6 @@
 import { merge } from "../../shared/src/sync.js";
 import { version as v } from "../../shared/src/version.js";
-import type { Action } from "../../shared/src/protocol.js";
+import type { SocialCommand, Deal, Action } from "../../shared/src/protocol.js";
 function element<T extends HTMLElement>(selector: string) {
 	const el = document.querySelector<T>(selector);
 	if (!el) throw Error(selector);
@@ -138,6 +138,27 @@ export function connect(receive: (data: unknown) => void) {
 	}
 	open();
 	return {
+		ranking() {
+			if (ready && accounts) send({ type: "ranking" });
+		},
+		chat(text: string) {
+			if (ready && accounts) send({ type: "chat", text });
+		},
+		report(target: string, reason: string, messageId?: string) {
+			if (ready && accounts)
+				send({ type: "report", target, reason, messageId });
+		},
+		social(command: SocialCommand) {
+			if (ready && accounts) send({ type: "social", command, commandId });
+			else receive({ message: "Conecte uma conta para gerenciar amizades." });
+		},
+		market(page: number) {
+			if (ready && accounts) send({ type: "market", page });
+		},
+		eggTrade(deal: Deal) {
+			if (ready && accounts) send({ type: "eggTrade", deal, commandId });
+			else receive({ message: "Conecte uma conta para trocar ovos." });
+		},
 		visit(target: string) {
 			if (ready && accounts) send({ type: "visit", target });
 		},

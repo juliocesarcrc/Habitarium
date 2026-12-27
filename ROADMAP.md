@@ -105,7 +105,12 @@ Dependências: F03–F04.
 ### F06 — Reprodução, genética e fusão (P2)
 Dependências: F05.
 - [x] F06.01 Definir catálogo de espécies, genes, compatibilidades e regras de herança em dados versionados.
-- [x] F06.02 Implementar reprodução, ovos, incubação e nascimento.
+- [x] F06.02 Separar criação, armazenamento, incubação manual e eclosão dos ovos.
+  - [x] Usar um ninho por geração, reservar vaga, manter os reprodutores no local e calcular a duração pela raridade dos dois pais e pelo desconto do nível do ninho.
+  - [x] Sortear a espécie no servidor e revelar a raridade ao concluir a geração. O ovo guardado mantém a vaga e pode permanecer sem prazo, inclusive offline.
+  - [x] Selecionar um ovo guardado ao clicar em uma incubadora livre e aplicar na eclosão a classe fixa da espécie, inclusive em ovos anteriores à v6.
+  - [x] Iniciar a contagem da incubação apenas por comando do dono. Após o início, bloquear a negociação e impedir que outro comando reinicie a contagem. Preservar os prazos dos ovos antigos.
+  - [x] Aplicar os tempos de `egg.incubationSeconds` em [reproduction.config.ts](server/src/reproduction.config.ts). Comum leva 1 minuto, incomum 2, rara 5 e lendária 15. A faixa épica de 10 minutos fica reservada para futuras espécies.
 - [x] F06.03 Implementar fusão híbrida: receitas predefinidas mais herança genética e mutações.
 - [x] F06.04 Definir probabilidades configuráveis de raridade; validar normalização e combinações impossíveis.
 - [x] F06.05 Executar sorteios exclusivamente no servidor; usar RNG injetável em testes e fonte segura em produção.
@@ -117,8 +122,9 @@ Dependências: F05.
 ### F07 — Progressão e economia avançada (P2)
 Dependências: F06.
 - [x] F07.01 Implementar XP, níveis, objetivos e desbloqueios.
-- [x] F07.02 Implementar pesquisa, evolução e melhorias de edifícios.
+- [x] F07.02 Implementar pesquisa, evolução de trabalhadores e reprodutores e melhorias de edifícios.
 - [x] F07.03 Definir fontes, sumidouros e limites dos recursos.
+  - [x] Distinguir cristais renováveis da mina e Selos de Expedição sem regeneração. A primeira vitória em cada encontro concede selos uma única vez por colônia, inclusive para vitórias anteriores. Bosque concede 2, Pântano 3, Serra 5 e Defesa 4. Treinos não rendem selos.
 - [x] F07.04 Implementar missões e eventos configuráveis.
 - [x] F07.05 Simular progressão e ajustar custos, taxas e gargalos.
 
@@ -136,19 +142,35 @@ Dependências: F07.
 
 ### F09 — Social, comércio e estabilização funcional (P3)
 Dependências: F04, F07, F08.
-- [ ] F09.01 Implementar amigos, convites, visitas e notificações.
-- [ ] F09.02 Implementar trocas e mercado com transações atômicas, histórico e limites.
-- [ ] F09.03 Implementar ranking, chat, bloqueio, denúncia e controles de abuso.
+- [x] F09.01 Implementar amigos, convites, visitas e notificações.
+  - [x] Persistir convites, amizades, notificações e leitura. Validar destinatário, versão do vínculo e limites de envio no servidor.
+  - [x] Exibir amigos online e offline. Manter visitas temporárias com autorização explícita e encerrar o acesso nos dois sentidos ao remover a amizade.
+- [x] F09.02 Implementar o mercado de ovos guardados por Selos de Expedição, em substituição à troca direta entre jogadores.
+  - [x] Permitir que o vendedor defina o preço inteiro, publique até 10 anúncios e os retire sem custo. Os anúncios continuam ativos com o vendedor offline. Para incubar um ovo anunciado, o dono precisa retirar o anúncio.
+  - [x] Excluir ovos em incubação, trabalhadores, reprodutores e guerreiros. O comprador precisa de saldo e vaga livre e recebe o ovo guardado, com identidade e genética preservadas.
+  - [x] Mostrar ao comprador apenas o preço cheio. Antes de publicar, mostrar ao vendedor a taxa e o valor líquido. Fixar a taxa no anúncio e descontá-la somente na venda. O padrão de `eggMarket.feePercent` é 10%, com dedução arredondada para cima e líquido mínimo de 1 selo.
+  - [x] Transferir o ovo, debitar o comprador, creditar o líquido ao vendedor, retirar o anúncio e registrar a operação na mesma transação. Exibir 12 anúncios por página e manter as últimas 20 negociações de cada conta.
+- [x] F09.03 Implementar ranking, chat, bloqueio, denúncia e controles de abuso.
+  - [x] Consultar as 20 primeiras colônias por nível e XP, incluindo contas offline.
+  - [x] Entregar mensagens de chat ao vivo a sessões válidas, com limites por conta e bloqueios persistentes.
+  - [x] Registrar denúncias de jogadores e mensagens com validação de autoria e entrega, sem punição automática.
 - [ ] F09.04 Executar testes ponta a ponta, carga, segurança, recuperação e compatibilidade mobile.
 - [ ] F09.05 Corrigir falhas críticas e balancear economia, genética e combate.
+  - [ ] Avaliar se a retirada de selos pelas taxas reduz demais o volume de compras, especialmente nos anúncios de baixo valor e após as quatro primeiras vitórias.
 - [ ] F09.06 Consolidar contratos de assets, dimensões, pontos de ancoragem e estados de animação.
 
-**Aceite (v0.8):** jogo funcional completo com gráficos temporários; nenhuma falha crítica conhecida; fluxos centrais cobertos por testes. Este é o portão obrigatório antes da arte final.
+**Aceite do mercado** — Se duas contas tentarem comprar o mesmo ovo, apenas uma compra pode ser concluída. Uma falha de gravação deve preservar o anúncio, o ovo e os saldos originais. Após reconectar, cada participante deve ver o resultado correto e o comprador deve poder iniciar a incubação manualmente.
 
-### F10 — Arte final, áudio e polimento (P4 — adiado deliberadamente)
-Dependências: F09 concluída.
-- [ ] F10.01 Definir direção artística e guia visual original.
+**Aceite (v0.8):** jogo funcional completo com gráficos temporários; nenhuma falha crítica conhecida; fluxos centrais cobertos por testes. A pedido do usuário, a F10 foi antecipada. O aceite da v0.8 continua pendente e será retomado pela F09.04 após a F10.
+
+### F10 — Arte final, áudio e polimento (prioridade atual)
+Ordem excepcional solicitada pelo usuário em 27/12/2026. Executar F10 antes de retomar F09.04–06. As dimensões e âncoras usadas nos estudos são referências provisórias até a consolidação na F09.06.
+- [x] F10.01 Definir direção artística e guia visual original.
+  - [x] Estudo anterior [Jardim de orvalho](docs/jardim-de-orvalho.html) com [prévia em PNG](docs/prancha.png), paleta, luz, cena isométrica, seis espécies e cinco categorias de ovo.
+  - [x] Revisar a direção com as duas referências do usuário e criar [seis conceitos de insetos por classe](docs/classes.png).
 - [ ] F10.02 Produzir terrenos, edifícios, criaturas, spritesheets e ícones.
+  - [x] Fixar uma classe por espécie na criação, eclosão, fusão e restauração de colônias existentes.
+  - [ ] Preparar sprites individuais e catálogo de aparências exclusivas por classe, com suporte a variantes por raridade.
 - [ ] F10.03 Substituir placeholders sem alterar regras do jogo.
 - [ ] F10.04 Implementar animações, efeitos, áudio e música original ou licenciada.
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
@@ -184,9 +206,10 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 ## 8. Registro de progresso (manter atualizado)
 
-- Fase atual: F09
-- Última tarefa concluída: F08.05
-- Próxima tarefa: F09.01
+- Fase atual: F10 (antecipada pelo usuário)
+- Última tarefa concluída: F10.01
+- Próxima tarefa: F10.02
+- Retomada após F10: F09.04, F09.05 e F09.06 antes da F11.
 
 ### Histórico de execução
 
@@ -342,6 +365,69 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 #### 27/12/2026 — Correção de inicialização antes da F09
 - A instância antiga ocupava 127.0.0.1:3000 e entregava o cliente recompilado com regras antigas em memória. Confirmados processo, porta e modo de contas antes de substituir apenas essa instância. HTTP 200, cabeçalho de funcionalidades, WebSocket em modo de contas e reconexão local confirmados.
 - Mensagem de porta ocupada e aviso de compatibilidade explicam como encerrar a versão antiga. Lint, tipos, build, reprodução do conflito e git diff --check passaram. Edge com banco isolado confirmou o aviso oculto e painéis de progressão e exploração ativos. Sem acesso à conta pessoal ou nova execução da suíte completa nesta correção. F09.01 continua pendente.
+
+#### 27/12/2026 — Mina de cristais solicitada antes da F09
+- [x] Fonte C, tarefa Cristais e reserva por colônia com parâmetros em server/src/mining.config.ts. Capacidade de cinco, extração de uma unidade em três ciclos e reposição de uma em doze ciclos. Servidor controla carga, espera e entrega. Mapas anteriores recebem uma posição livre sem mover edifícios. README e GDD §20 atualizados.
+- [x] Mina gravada na colônia de Newalle em (9, 9) com 5/5. Transação preservou os outros campos de jogo. Confirmados acesso dos seis trabalhadores e caminho de entrega. Servidor local atualizado, HTTP 200 e modo de contas ativo.
+- Lint, tipos, build e 43/43 testes passaram com PostgreSQL temporário, incluindo concorrência pela última unidade, entrega após troca de tarefa, retomada e limite offline. No Edge em 390×844 com conta isolada, a reserva caiu para 4 e o inventário passou de 8 para 9 após avançar apenas o relógio de produção do teste e recarregar. Sem alterar as tarefas da conta real. F09.01 continua pendente.
+
+#### 27/12/2026 — Raridade dos ovos solicitada antes da F09.01
+- [x] A regra v2 usa a espécie sorteada na criação. O painel mostra raridade e previsão de eclosão. Ovos anteriores mantêm o prazo. Tempos crescentes em reproduction.config.ts, com faixa épica reservada. Lint, tipos, build e 10/10 testes de genética passaram.
+
+#### 27/12/2026 — Troca direta de ovos (versão anterior, substituída pelo mercado)
+- [x] Antecipada parte da F09.02. Proposta a outra conta online, escolha de raridade desejada, aceite, recusa e cancelamento. Somente ovos antes da eclosão. Prazos, identidade e linhagem são preservados. Limites de uma oferta enviada, cinco recebidas e histórico das últimas vinte trocas. A transação bloqueia as duas colônias em ordem e registra a troca em JSONB. Sem migração SQL.
+- Lint, tipos, build, git diff --check e 45/45 testes passaram após substituir a expectativa de um tempo único pela tabela de tempos no teste de contas. Cobertura de recusa de indivíduos de todas as profissões, expiração, raridade incorreta, repetição, reconexão, rollback forçado na segunda gravação e nascimento na colônia de destino. Os erros de operação e socket nos testes são intencionais.
+- Edge em 390×844 e 1280×844 confirmou proposta persistente, aceite, histórico e eclosão acelerada em banco temporário. Servidor local reiniciado, HTTP 200 e WebSocket em modo de contas. README e GDD §19 atualizados. Mercado geral continua pendente e a próxima tarefa segue F09.01.
+
+#### 27/12/2026 — Incubação manual e mercado de ovos por solicitação do usuário
+- [x] Ovos novos ficam guardados até o dono iniciar a incubação. Ovos antigos preservam a data de nascimento. Propostas da versão anterior são desativadas sem converter consentimento em anúncio. O histórico anterior permanece. Ovos anunciados exigem retirada antes de incubar. Ovos em incubação e criaturas não entram no mercado.
+- [x] F09.02 antecipada para o escopo autorizado de ovos. O mercado substitui a troca direta. O vendedor escolhe o preço, vê a dedução e o líquido antes de publicar. A taxa de 10% configurável em eggMarket é arredondada para cima, fixada no anúncio e cobrada na venda. Apenas o preço total aparece ao comprador. Saldo, anúncio, ovo e histórico são atualizados atomicamente em JSONB. Há paginação, limite de anúncios e histórico das últimas 20 operações. Selos vêm de primeiras vitórias, inclusive antigas, e de vendas. Sem regeneração. Avaliar a redução da circulação pelas taxas na F09.05.
+- Lint, tipos, build, git diff --check e 46/46 testes passaram. Cobertura de ovo guardado por um dia, recusa de incubação duplicada, anúncio durante incubação, saldo, vagas, taxa adulterada, reversão forçada, duas compras simultâneas, repetição, sessão restaurada e nascimento após compra. Edge com contas separadas em 390×844 e 1280×844 confirmou prévia, compra, histórico, incubação manual e eclosão acelerada no esquema temporário. Servidor local reiniciado, HTTP 200 e WebSocket em modo de contas. README e GDD §19 atualizados. Próxima tarefa mantida em F09.01.
+
+#### 27/12/2026 — Consolidação do roadmap
+- Regras atuais registradas em F06.02, F07.03 e F09.02. A avaliação da circulação dos selos permanece em F09.05. Revisão documental baseada nas configurações e nos testes registrados acima. A próxima tarefa continua sendo F09.01.
+
+#### 27/12/2026 — Seleção e evolução de reprodutores
+- [x] A seleção da criatura foi separada da atribuição de tarefas. O reprodutor pode evoluir até N3 com os requisitos e custos existentes. A interface desabilita a tarefa e o servidor continua rejeitando atribuições de coleta para reprodutores. Mantidas profissão, reprodução e missão específica dos trabalhadores.
+- Lint, tipos, build e 47/47 testes passaram. Edge em 390×844 com PostgreSQL temporário confirmou seleção do Aquafin, evolução até N2, retorno à tarefa de madeira do trabalhador e persistência após recarregar. README e GDD atualizados. Servidor local reiniciado e verificado em 127.0.0.1:3000. Próxima tarefa mantida em F09.01.
+
+#### 27/12/2026 — Ninhos, incubadoras e profissão ao nascer
+- [x] Ajuste solicitado na F06.02 antes da F09.01. A versão 4 de reproduction.config.ts define custos, tempos de geração por raridade, descontos de 0%, 15% e 30% e sorteio de profissão na eclosão (70% trabalhador, 20% reprodutor, 10% guerreiro). Ovos anteriores preservam profissão e prazos já definidos.
+- [x] Cada ninho reserva uma vaga e mantém os reprodutores envolvidos no local até concluir. A incubadora oferece seleção de um ovo guardado por vez. Servidor bloqueia uso duplicado de reprodutores, alterações de edifícios ocupados e negociação durante incubação. Geração e incubação persistem em JSONB, sem migração SQL.
+- Lint, tipos, build, git diff --check e 49/49 testes passaram com PostgreSQL temporário. Foram verificados dois ninhos simultâneos, tempo de geração, exclusividade das estruturas, reserva de vagas, retomada, compra e incubação de ovo, além de 10.000 bilhetes do sorteio de profissão. Edge em 390×844 confirmou construção, melhoria para N2, prazo de 51 s, reconexão, seleção da incubadora e nascimento de um reprodutor com prazos acelerados apenas na conta de teste. README e GDD atualizados. Servidor local reiniciado com HTTP 200 e modo de contas ativo. F09.01 continua pendente.
+
+#### 27/12/2026 — F09.01 Amizades, convites, visitas e notificações
+
+- O servidor grava as mudanças nas duas contas na mesma transação, com bloqueio por ordem de identificador. O campo social usa o JSONB existente e inicia vazio nas contas antigas, sem migração de tabelas. O histórico privado de envios fica fora das respostas.
+- O painel permite convidar jogadores online, aceitar, recusar, cancelar e remover amigos. Os limites são 100 amigos, 20 pendências por direção, 10 envios por 10 minutos e um minuto entre convites ao mesmo jogador. A conta guarda os 30 avisos mais recentes, incluindo vendas de ovos. README e GDD atualizados.
+- Lint, tipos, build e 51/51 testes passaram com PostgreSQL isolado. Corrigidas duas atribuições em expressões apontadas pelo lint. Os testes de contas e de regras sociais cobrem reversão da transação, comandos adulterados, convites cruzados, leitura concorrente e revogação de visitas em várias sessões.
+- Edge em 390×844 e 1280×844 com duas contas temporárias confirmou convite após recarga, aceite, visita autorizada, leitura persistente e encerramento da visita ao remover a amizade. Servidor local reiniciado com HTTP 200, painel disponível e WebSocket em modo de contas. Testes de carga e em dispositivo físico ficam para F09.04. Próxima tarefa F09.03.
+
+#### 27/12/2026 — F09.03 Ranking, chat, bloqueios e denúncias
+
+- O ranking usa nível e XP atual, com desempate por criação e identificador. O chat geral mantém 30 mensagens por conexão e limita cada conta a 10 envios por minuto. As mensagens usam texto simples e têm até 200 caracteres. Contratos e validações atualizados em shared, servidor e cliente.
+- Bloquear encerra visitas e vínculos nos dois sentidos e impede novos convites e mensagens entre as contas. A lista privada fica no JSONB da colônia. O ranking e o mercado permanecem públicos. Desbloquear não restaura permissões.
+- A migração 002 adiciona player_reports. O servidor confirma a autoria e a entrega da mensagem antes de persistir a evidência. Aceita até cinco denúncias por conta por hora entre todas as abas. Revisão manual, sem punição automática. Política de retenção e operação de moderação pendentes para F11.03. README e GDD §23 atualizados.
+- A primeira checagem de tipos apontou acesso ao campo de vínculo em comandos de bloqueio. Corrigido com verificação explícita. Lint, tipos, build e 53/53 testes passaram em PostgreSQL isolado, incluindo limites entre sessões, recusa de evidência inventada, persistência de bloqueios e isolamento de visitas e chat.
+- Edge em 390×844 e 1280×844 confirmou ranking, texto literal, denúncia, bloqueio, recarga e desbloqueio sem rolagem horizontal da página. Migração local aplicada uma vez e repetida sem alterações. Servidor local reiniciado, HTTP 200 e WebSocket em modo de contas. F09.04 é a próxima tarefa, incluindo carga, recuperação, segurança e compatibilidade em dispositivos físicos.
+
+#### 27/12/2026 — F10.01 Direção de arte antecipada
+
+- O usuário solicitou avançar para F10 e voltar à F09.04 depois. A exceção altera a sequência de execução. F09.04, F09.05, F09.06 e aceite da v0.8 seguem pendentes.
+- Criados docs/guia-visual.html e docs/prancha.png. O estudo original usa SVG local, sem dependências externas, e explora escala, silhuetas, materiais e raridade com símbolos distintos. README e GDD §24 atualizados. A versão jogável continua com gráficos provisórios.
+- Edge em 390 e 1280 px verificou 25 células, seis espécies, cinco ovos, referências SVG, controles de escala e tons de cinza e ausência de rolagem horizontal. Inspeção da prancha levou ao reposicionamento das flores e à variação da grama. Verificações repetidas com sucesso. Lint, tipos, build e 53/53 testes passaram com PostgreSQL isolado. Sem teste em aparelho físico. Próxima tarefa F10.02.
+
+#### 27/12/2026 — Revisão da F10.01 e início da F10.02
+
+- A pedido do usuário, o [guia](docs/guia-visual.html) passou a explorar insetos de fantasia com materiais realistas. Duas propostas por classe em docs/classes.png, geradas a partir das referências fornecidas. Estudo vetorial anterior arquivado. As variantes serão cosméticas para preservar a genética. Faltam os sprites e a integração ao mapa.
+- Regra v5 em reproduction.config.ts, catálogo, eclosão, fusão e aviso na incubadora. Novos Musguitos são trabalhadores. Preservados indivíduos e ovos de versões anteriores, inclusive anúncios. Sem migração. A frequência global de guerreiros e reprodutores diminui quando há Musguitos entre os descendentes.
+- Lint, tipos, build e 54/54 testes passaram em PostgreSQL temporário. Edge em 390 e 1280 px confirmou a prancha, três classes, link do arquivo e largura da página. Servidor local antigo preservado por conexão ativa. Reiniciar para aplicar a v5. F10.02 continua em andamento.
+
+#### 27/12/2026 — Classe única por espécie na F10.02
+
+- Por solicitação do usuário, a v6 substitui o sorteio de profissão e a exceção da v5. Em fixedRoles, Lumifox e Musguito trabalham, Aquafin e Cristalume reproduzem, Brasecub e Estelisco são guerreiros. A escolha mantém a equipe inicial e permite obter guerreiros pela fusão de Lumifox com Musguito. Mantidas as probabilidades das espécies.
+- A restauração transacional corrige indivíduos e remove profissões antigas dos ovos, inclusive no ninho. Preserva identidade, nível, genes, carga e prazos. Tarefas incompatíveis terminam e o ninho ocupado permanece reservado. O cliente mostra as classes nas probabilidades e no bestiário. README e GDD atualizados.
+- PostgreSQL isolado com 55/55 testes, incluindo classes das seis espécies, eclosão legada, persistência, entrega e bloqueio no ninho. Após ajuste de estilo, lint, tipos, build e 16/16 testes de genética passaram. Servidor local reiniciado e verificado por HTTP e WebSocket. Banco Habitarium confirmado com cinco trabalhadores e dois reprodutores após corrigir um Aquafin. Sem teste visual do painel neste incremento. A F10.02 continua com sprites e variantes pendentes.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

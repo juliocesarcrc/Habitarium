@@ -38,7 +38,7 @@ const server = createServer((req, res) => {
 				"Content-Type": `${mime}; charset=utf-8`,
 				"X-Content-Type-Options": "nosniff",
 				"Cache-Control": "no-store",
-				"X-Habitarium-Features": "progression,expedition",
+				"X-Habitarium-Features": "progression,expedition,mining,egg-market",
 			})
 			.end(data);
 	});
@@ -187,9 +187,15 @@ setInterval(() => {
 			continue;
 		}
 		if (!s.socket) continue;
+		const nests = s.player.nests.length;
 		const eggCount = s.player.eggs.length;
 		const updated = settle(s.player, s.producedAt, Date.now());
-		if (eggCount === s.player.eggs.length && updated === s.producedAt) continue;
+		if (
+			nests === s.player.nests.length &&
+			eggCount === s.player.eggs.length &&
+			updated === s.producedAt
+		)
+			continue;
 		s.producedAt = updated;
 		snapshot(s);
 	}

@@ -1,0 +1,137 @@
+import { randomUUID } from "node:crypto";
+import type { Deal, Rarity } from "../../shared/src/protocol.js";
+import { eggRarity, type Egg } from "./breeding.js";
+import { housing } from "./creatures.js";
+import { eggMarket } from "./reproduction.config.js";
+
+type Listing = {
+	id: string;
+	egg: string;
+	rarity: Rarity;
+	price: number;
+	fee: number;
+	listedAt: number;
+};
+type Receipt = {
+	other: string;
+	at: number;
+	sent: Rarity | null;
+	received: Rarity | null;
+	listing?: string;
+	price?: number;
+	fee?: number;
+	seals?: number;
+};
+export function emptyExchange() {
+	return { seals: 0, listings: [] as Listing[], history: [] as Receipt[] };
+}
+type Book = ReturnType<typeof emptyExchange>;
+export function restoreExchange(book?: Book, cleared: string[] = []): Book {
+	if (book?.listings) return book;
+	// Propostas anteriores não autorizam uma venda. Preserve o histórico e as vitórias.
+	const restored = emptyExchange();
+	restored.history = book?.history ?? [];
+	if (book?.seals !== undefined) restored.seals = book.seals;
+	else
+		for (const id of new Set(cleared))
+			restored.seals += eggMarket.firstWins[id] ?? 0;
+	return restored;
+}
+type Side = {
+	id: string;
+	name: string;
+	eggs: Egg[];
+	exchange: Book;
+	buildings: Parameters<typeof housing>[0];
+	creatures: unknown[];
+	nests: unknown[];
+};
+function record(book: Book, receipt: Receipt) {
+	book.seals += receipt.seals ?? 0;
+	book.history.unshift(receipt);
+	book.history = book.history.slice(0, 20);
+}
+export function exchangeEggs(
+	actor: Side,
+	seller: Side | undefined,
+	deal: Deal,
+	now: number,
+) {
+	const book = actor.exchange;
+	if (deal.kind === "list") {
+		const egg = actor.eggs.find((e) => e.id === deal.egg && e.readyAt === null);
+		const fee = Math.ceil((deal.price * eggMarket.feePercent) / 100);
+		if (
+			!egg ||
+			!Number.isSafeInteger(deal.price) ||
+			deal.price <= fee ||
+			deal.price > eggMarket.maxPrice ||
+			fee !== deal.fee ||
+			book.listings.length >= eggMarket.maxListings ||
+			book.listings.some((o) => o.egg === egg.id)
+		)
+			return null;
+		book.listings.push({
+			id: randomUUID(),
+			egg: egg.id,
+			rarity: eggRarity(egg),
+			price: deal.price,
+			fee,
+			listedAt: now,
+		});
+		return "Ovo anunciado.";
+	}
+	if (deal.kind === "cancel") {
+		const i = book.listings.findIndex((l) => l.id === deal.listing);
+		if (i < 0) return null;
+		book.listings.splice(i, 1);
+		return "Anúncio retirado sem custo.";
+	}
+	if (!seller || seller.id !== deal.seller || actor.id === seller.id)
+		return null;
+	const sale = seller.exchange;
+	const listing = sale.listings.find((l) => l.id === deal.listing);
+	if (
+		!listing ||
+		listing.price !== deal.price ||
+		book.seals < listing.price ||
+		actor.creatures.length + actor.eggs.length + actor.nests.length >=
+			housing(actor.buildings)
+	)
+		return null;
+	const egg = seller.eggs.find(
+		(e) => e.id === listing.egg && e.readyAt === null,
+	);
+	const { price, fee, rarity, id } = listing;
+	const net = price - fee;
+	if (
+		!egg ||
+		eggRarity(egg) !== rarity ||
+		net <= 0 ||
+		!Number.isSafeInteger(sale.seals + net)
+	)
+		return null;
+	sale.listings.splice(sale.listings.indexOf(listing), 1);
+	seller.eggs.splice(seller.eggs.indexOf(egg), 1);
+	actor.eggs.push(egg);
+	record(book, {
+		listing: id,
+		at: now,
+		other: seller.name,
+		price,
+		sent: null,
+		received: rarity,
+		seals: -price,
+	});
+	record(sale, {
+		listing: id,
+		at: now,
+		other: actor.name,
+		price,
+		fee,
+		sent: rarity,
+		received: null,
+		seals: net,
+	});
+	return "Compra concluída. Ovo guardado.";
+}

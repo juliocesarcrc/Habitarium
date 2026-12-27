@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jardim de orvalho · Habitarium Evolution</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f9f6eb;color:#193f39;font:16px/1.5 system-ui,sans-serif}
+main,header{width:min(1120px,92%);margin:auto}
+header,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid #c8d2be}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800}
+small,.tag{font:bold 12px/1.6 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#446753}
+.hero{display:grid;grid-template-columns:40fr 60fr;align-items:center;background:radial-gradient(ellipse at 70% 65%,#ebf4c5,transparent 56%);padding:24px 0}
+h1,h2,h3,p{margin:0}
+h1,h2{font:normal clamp(48px,6vw,84px)/.98 Georgia,serif;letter-spacing:-.05em}
+h1{margin:18px 0 24px}
+em{color:#33735e}
+h2{font-size:clamp(30px,4vw,46px);margin:6px 0 12px}
+h3{font-size:17px}
+p{max-width:65ch;color:#40594e}
+button{background:transparent;color:inherit;padding:10px 14px;border:1px solid #658673;border-radius:22px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}
+button[aria-pressed=true]{background:#193f39;color:white}
+button:focus-visible{outline:3px solid #9f4b32;outline-offset:2px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}
+#island{width:100%;display:block}
+section{padding:34px 0;border-top:1px solid #c8d2be}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:22px 0}
+figure{margin:0;text-align:center;background:#fffdf6;border-radius:16px;padding:16px 6px}
+figure svg{width:100%;height:94px;display:block;margin:auto}
+.actual #species svg{width:32px;height:32px;margin:31px auto}
+.actual #island{max-width:384px;margin:auto}
+.gray .art{filter:grayscale(1)}
+figcaption{font-size:14px;font-weight:700}
+figcaption span{display:block;font-weight:400;font-size:13px}
+#eggs{grid-template-columns:repeat(5,1fr)}
+#eggs svg{height:65px}
+.swatch{height:50px;border-radius:10px;margin:0 4px 10px}
+.cols{display:grid;grid-template-columns:repeat(2,1fr);gap:20px 40px;margin-top:26px}
+.cols article{border-left:3px solid #afcc8a;padding-left:16px}
+footer{padding:30px 0 50px}
+@media(max-width:850px){.hero,.cols{grid-template-columns:1fr}.grid{grid-template-columns:repeat(3,1fr)}#eggs{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.grid,#eggs{grid-template-columns:repeat(2,1fr)}header{gap:4px}h1{font-size:48px}.hero{gap:16px}}
+</style>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<g id="leaf"><path d="M0 0Q-18-2-17-19Q1-19 0 0" fill="#85bf62"/><path d="M0 0Q-2-15 15-17Q14 0 0 0" fill="#4f9660"/><path d="M0 2L-10-12M0 2L9-10" stroke="#326b4f" stroke-width="2" fill="none"/></g>
+<path id="star" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" fill="#fff5ab"/>
+<g id="eyes" fill="#193f39"><ellipse cx="-6" cy="1" rx="2" ry="3"/><ellipse cx="6" cy="1" rx="2" ry="3"/><path d="M-2 4Q0 6 2 4" fill="none" stroke="#193f39" stroke-width="1.4"/></g>
+<g id="lumifox">
+<path d="M7 10Q19 12 16-6Q32 9 11 15" fill="#d8823e"/>
+<path d="M16-6L22 1L17 4Z" fill="#fff5df"/>
+<path d="M-13-2L-16-16L-5-8Q0-10 5-8L16-16L13-2Q20 14 0 15Q-20 14-13-2" fill="#f5c85b"/>
+<path d="M-14 1Q-5 0 0 6Q6 0 14 1Q12 13 0 13Q-12 13-14 1" fill="#fff3ce"/>
+<use href="#eyes"/></g>
+<g id="mossling">
+<path d="M-15 2Q-16-10-3-9Q12-14 15 0Q22 10 12 13Q8 18 0 14Q-9 19-13 13Q-22 12-15 2" fill="#478359"/>
+<ellipse cy="1" rx="15" ry="12" fill="#78bd79"/>
+<use href="#leaf" transform="translate(0 -7) scale(.65)"/><use href="#eyes"/></g>
+<g id="aquafin">
+<path d="M-10 9Q-24 10-22-6L-15-2L-12-12L-7-4M10 9Q24 10 22-6L15-2L12-12L7-4" fill="#2687a0"/>
+<path d="M-5-8Q0-19 10-17L6-8" fill="#65b9dc"/>
+<ellipse rx="14" ry="13" cy="2" fill="#65b9dc"/><path d="M-12 6Q0 1 12 6Q0 22-12 6" fill="#cef6ed"/><use href="#eyes"/></g>
+<g id="embercub">
+<circle cx="-11" cy="-6" r="7" fill="#ac523e"/><circle cx="11" cy="-6" r="7" fill="#ac523e"/>
+<path d="M-15 9L-16-2Q-13-11 0-10Q13-11 16-2L15 9Q0 20-15 9" fill="#ed8658"/>
+<path d="M-6-6Q-8-11-2-19L1-13L6-16L5-6" fill="#ffca52"/>
+<ellipse cy="5" rx="6" ry="5" fill="#ffe2a5"/><use href="#eyes"/></g>
+<g id="crystowl">
+<path d="M0 18L-17 6L-14-14L0-7L14-14L17 6Z" fill="#8363a3"/>
+<path d="M-14-3L0-12L14-3L11 9L0 15L-11 9Z" fill="#b69be8"/>
+<circle cx="-6" r="6" fill="#fff9e8"/><circle cx="6" r="6" fill="#fff9e8"/>
+<use href="#eyes"/><path d="M-3 3H3L0 8Z" fill="#e6a844"/><path d="M0-18L4-11L0-5L-4-11Z" fill="#e5ecff"/></g>
+<g id="starwhisp">
+<path d="M0-20L7-8L20-4L10 5L12 16L0 11L-12 16L-10 5L-20-4L-7-8Z" fill="#937cb6"/>
+<path d="M0-16L6-6L16-3L8 4L9 12L0 9L-9 12L-8 4L-16-3L-6-6Z" fill="#f3e7ff"/>
+<use href="#eyes"/><use href="#star" transform="translate(15 -12) scale(.48)"/></g>
+</defs></svg>
+<header><div class="brand"><svg width="34" height="30" viewBox="-20 -24 40 30"><use href="#leaf"/></svg>Habitarium Evolution</div><small>Guia visual · 01</small></header>
+<main>
+<div class="hero"><div><div class="tag">Direção de arte / F10.01</div>
+<h1>Jardim de<br><em>orvalho</em></h1>
+<p>Uma colônia em miniatura, entre folhas largas e poças de água clara. A luz vem do alto à esquerda. Madeira quente marca as casas e cristais frios apontam onde coletar.</p>
+<div class="controls"><button id="scale" aria-pressed="false">Escala do mapa</button><button id="gray" aria-pressed="false">Tons de cinza</button></div></div>
+<svg id="island" class="art" viewBox="-192 -135 384 258" role="img" aria-label="Estudo de cinco por cinco casas da grade com lago, cristais, casa e três criaturas">
+<defs>
+<g id="tuft" fill="#5e9c62"><path d="M0 0Q-6 0-7-5Q-2-5 0 0Q-3-8 1-9L2-1Q4-6 8-5Q6 0 0 0"/></g>
+<g id="boulder"><path d="M-18 0L-12-13L2-18L16-11L19 0L1 8Z" fill="#779393"/><path d="M-18 0L-12-13L2-18L8-14L2-4Z" fill="#c2d0bd"/><path d="M2-4L16-11L19 0L1 8Z" fill="#4d7272"/></g>
+<g id="bud"><path d="M0 0V-12" stroke="#387455" stroke-width="2"/><use href="#tuft"/><circle cy="-12" r="4" fill="#fff6d8"/><circle cy="-12" r="2" fill="#ffae44"/></g>
+<g id="gem"><path d="M-8-4L-9-24L0-36L9-25L7-4L0 1Z" fill="#8661ab"/><path d="M-9-24L0-36L-2-21L0 1L-8-4Z" fill="#d5c0f6"/><path d="M-2-21L9-25L7-4L0 1Z" fill="#a086d6"/></g>
+<g id="home">
+<ellipse rx="29" ry="12" fill="#335840" opacity=".22" cx="4"/>
+<path d="M-21-29H21V-1Q0 13-21-1Z" fill="#ca8552"/>
+<path d="M-21-28H7V5Q-10 6-21-1Z" fill="#ffdc94"/>
+<path d="M-11 3V-10A7 7 0 0 1 3-10V5Z" fill="#734936"/>
+<circle cx="-1" cy="-5" r="1.5" fill="#ffd672"/>
+<circle cx="13" cy="-11" r="5" stroke="#934d35" stroke-width="2" fill="#fff4b0"/>
+<path d="M-29-26Q-22-44 0-55Q22-44 29-26Q26-17 14-21Q0-14-12-20Q-25-18-29-26" fill="#a95237"/>
+<path d="M-29-29Q-20-48 0-56Q18-49 29-29Q28-21 15-25Q0-17-13-24Q-24-21-29-29" fill="#da7047"/>
+<path d="M-29-29Q-20-48 0-56Q-12-37-13-24Q-24-21-29-29M-10-26Q-7-43 0-56Q9-42 11-25Q1-21-10-26" fill="#f49757"/>
+<use href="#leaf" transform="translate(0 -53) scale(.76)"/>
+</g></defs>
+<ellipse cy="36" rx="139" ry="59" fill="#385e43" opacity=".09"/>
+<path d="M-160 0H160V17L0 97L-160 17Z" fill="#995f42"/>
+<path d="M-160 0L0 80V97L-160 17Z" fill="#c38957"/>
+<path d="M-160 0H160V7L0 87L-160 7Z" fill="#5f935a"/>
+<g id="terrain"></g>
+<use href="#boulder" x="32" y="-48"/><use href="#boulder" x="64" y="-32"/>
+<use href="#home" x="-32" y="-16"/>
+<g transform="translate(96 16)"><use href="#gem" transform="translate(8) rotate(26) scale(.7)"/><use href="#gem"/><use href="#gem" transform="translate(-8) rotate(-24) scale(.56)"/><use href="#star" x="-9" y="-27"/></g>
+<use href="#bud" x="-76" y="-30"/><use href="#bud" x="-59" y="-24"/><use href="#bud" x="-68" y="-23"/>
+<g id="inhabitants"></g>
+</svg></div>
+<section><small>01 / Habitantes</small><h2>Uma silhueta por espécie</h2>
+<p>Orelhas, caudas, folhas e nadadeiras identificam a espécie. Mantenha os olhos escuros e um único detalhe dominante no topo ou nas laterais.</p>
+<div class="grid art" id="species"></div>
+<p>O indicador de profissão fica ao lado do nome. Use uma ferramenta para trabalhadores, dois brotos para reprodutores e um escudo para guerreiros. Preserve o contorno do corpo ao mudar a profissão.</p></section>
+<section><small>02 / Reprodução</small><h2>Casca e raridade</h2>
+<p>Repita o desenho da casca no inventário, na incubadora e no mercado. Mostre sempre a raridade por escrito. A textura permanece a mesma durante a incubação.</p>
+<div id="eggs" class="grid art"></div>
+<p>O ovo épico é uma referência para a categoria prevista no protocolo. O catálogo atual ainda não tem uma espécie épica.</p></section>
+<section><small>03 / Cor e material</small><h2>Manhã na colônia</h2>
+<div class="grid art" id="palette"></div>
+<div class="cols"><article><h3>Terreno e coleta</h3><p>Grama com tufos esparsos, água com dois reflexos e rocha com uma face clara. Madeira usa um tronco cortado, pedra usa lascas, água usa uma gota e pólen usa uma flor. A mina vazia conserva a base e perde o brilho e as pontas.</p></article>
+<article><h3>Construções</h3><p>O centro tem copa alta. Casa tem telhado de pétalas, depósito tem barris, laboratório tem frasco e torre tem ameias. Separe o ninho aberto de fibras da incubadora fechada de vidro. Cada nível acrescenta uma faixa na base.</p></article>
+<article><h3>Seleção e estados</h3><p>Delimite a célula ativa com losango marfim e borda escura. Use marca de verificação para posição válida e X para posição inválida. Ampulheta indica estrutura ocupada. O painel informa a ação e o tempo restante em texto.</p></article>
+<article><h3>Composição</h3><p>Use três valores de luz por material. Reserve o contraste maior para o rosto, o item coletável e a seleção. A sombra curta aponta para baixo e à direita. Evite detalhes menores que um pixel na escala do mapa.</p></article></div></section>
+<footer><small>Estudo de direção · F10.01</small><p>Recorte de 5 × 5 células. Referências de escala para a grade de 14 × 14 do jogo. O modo de escala reduz a prancha até o tamanho nativo ou até a largura disponível.</p></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+for(const [id,mode] of [["gray","gray"],["scale","actual"]]){
+ el(id).onclick=()=>el(id).setAttribute("aria-pressed",document.body.classList.toggle(mode));
+}
+const creatures=[
+ ["lumifox","Lumifox","Cauda de pincel"],["mossling","Musguito","Folhas gêmeas"],["aquafin","Aquafin","Leque lateral"],
+ ["embercub","Brasecub","Tufo de fogo"],["crystowl","Cristalume","Crista facetada"],["starwhisp","Estelisco","Cinco pontas"]
+];
+const card=(art,title,sub)=>`<figure>${art}<figcaption>${title}<span>${sub}</span></figcaption></figure>`;
+const drawing=content=>`<svg viewBox="-24 -24 48 48" aria-hidden="true">${content}</svg>`;
+el("species").innerHTML=creatures.map(([id,name,shape])=>card(drawing(`<ellipse rx="16" ry="4" cy="15" fill="#193f39" opacity=".1"/><use href="#${id}"/>`),name,shape)).join("");
+let tiles="";
+for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+ const x=32*(i-j),y=16*(i+j-4);
+ const water=j>=3&&i<2;
+ const color=water?"#70c4ce":(i+j)%2?"#b1d785":"#a4ce79";
+ const detail=water?'<path d="M-12 0q4 2 8 0t8 0M4 5h8" fill="none" stroke="#dbfff2" stroke-width="1.6"/>':(i*3+j)%4<2?'<use href="#tuft" transform="translate(6 3) scale(.76)"/>':'<use href="#tuft" transform="translate(-10 2) scale(.6)"/><circle cx="8" cy="4" r="1.4" fill="#e3ee9c"/>';
+ tiles+=`<g transform="translate(${x} ${y})"><path d="M0-16L32 0L0 16L-32 0Z" fill="${color}" stroke="${color}" stroke-width=".65"/>${detail}</g>`;
+}
+el("terrain").innerHTML=tiles;
+el("inhabitants").innerHTML=[["lumifox",0,32],["aquafin",-65,31],["mossling",34,0]].map(([id,x,y])=>`<g transform="translate(${x} ${y})"><ellipse rx="13" ry="5" fill="#193f39" opacity=".18"/><use href="#${id}" transform="translate(0 -10) scale(.666667)"/></g>`).join("");
+const eggs=[
+ ["Comum","Ponto","#5c7969",'<circle r="4"/>'],
+ ["Incomum","Duas faixas","#327453",'<path d="M-10-3H10M-11 4H11" fill="none" stroke="currentColor" stroke-width="3"/>'],
+ ["Rara","Losango","#297a9d",'<path d="M0-8L7 0L0 8L-7 0Z"/>'],
+ ["Épica","Coroa","#805ba0",'<path d="M-9-4L-4 0L0-7L4 0L9-4L7 6H-7Z"/>'],
+ ["Lendária","Estrela","#aa6220",'<path d="M0-10L3-3L10-2L5 3L6 10L0 6L-6 10L-5 3L-10-2L-3-3Z"/>']
+];
+el("eggs").innerHTML=eggs.map(([name,shape,color,mark])=>card(drawing(`<path d="M0-20C13-20 26 20 0 20S-13-20 0-20Z" fill="#fff3ce" stroke="${color}" stroke-width="2"/><g fill="${color}" color="${color}">${mark}</g>`),name,shape)).join("");
+el("palette").innerHTML=[["Tinta","#193F39"],["Marfim","#FFF3CE"],["Folha","#A4CE79"],["Lago","#70C4CE"],["Pétala","#DA7047"],["Geodo","#8661AB"]].map(([name,color])=>card(`<div class="swatch" style="background:${color}"></div>`,name,color)).join("");
+</script>
+</html>

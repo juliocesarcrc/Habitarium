@@ -40,13 +40,25 @@
         <button data-tool="casa">⌂ Casa <small>35 madeira</small></button>
         <button data-tool="deposito">▤ Depósito <small>25 madeira</small></button>
         <button data-tool="laboratorio">⚗ Laboratório <small></small></button>
-        <button data-tool="torre">♜ Torre <small>30 madeira</small></button>
+        <button data-tool="ninho">◉ Ninho <small></small></button>
+<button data-tool="incubadora">◇ Incubadora <small></small></button>
+<button data-tool="torre">♜ Torre <small>30 madeira</small></button>
       </div>
       <div id="building-actions" class="toolbar" hidden>
 <button id="move">Mover</button>
 <button id="upgrade">Melhorar</button>
 <button id="remove">Remover</button>
 </div>
+<section id="facility" hidden>
+<strong id="facility-title"></strong>
+<p id="facility-status"></p>
+<button class="primary" id="choose-parents" hidden>Escolher pais</button>
+<div id="incubation" hidden>
+<label for="stored-egg">Escolha um ovo guardado</label>
+<select id="stored-egg"></select>
+<button id="incubate" class="primary">Iniciar incubação</button>
+<p class="muted">A incubação impede a venda do ovo.</p></div>
+</section>
 <div class="action-row"><button id="collect" class="primary">＋ Coleta manual bônus</button><span id="notice" role="status">Sua colônia está começando a crescer.</span></div>
       <section id="progression" hidden>
         <h2>Progresso da colônia</h2>
@@ -73,12 +85,57 @@
         <label for="parent-a">Primeira criatura</label><select id="parent-a"></select>
         <label for="parent-b">Segunda criatura</label><select id="parent-b"></select>
         <p id="odds" class="muted"></p>
-<button id="breed" class="primary full">Incubar ovo</button>
+<label for="nest">Ninho para geração</label><select id="nest"></select>
+<p id="generation" class="muted"></p>
+<button id="breed" class="primary full">Gerar ovo</button>
 <button id="fuse" class="primary full">✧ Realizar fusão</button>
-        <p id="egg-status" class="muted" role="status"></p>
+        <div id="egg-status" class="muted" role="status"></div>
       </section>
+      <section class="side-card" id="egg-trades" hidden>
+<h2>Mercado de ovos</h2>
+<strong id="seals"></strong>
+<p class="muted">Ganhe selos na primeira vitória de cada encontro. Treinos não rendem selos.</p>
+<div id="market-list"></div>
+<div class="market-nav"><button id="market-prev">Anterior</button><button id="market-reload">Atualizar</button><button id="market-next">Próxima</button></div>
+<details id="sell-panel"><summary>Vender um ovo</summary>
+<label for="trade-egg">Ovo guardado</label><select id="trade-egg"></select>
+<label for="egg-price">Preço em selos</label><input type="number" id="egg-price" min="1" step="1" value="2">
+<p id="sale-preview" aria-live="polite"></p>
+<button id="trade-send" class="primary full">Anunciar</button>
+</details>
+<div id="trade-offers"></div>
+<details><summary>Últimas negociações</summary><ol id="trade-history"></ol></details>
+</section>
       <details class="side-card"><summary id="discovery-count">Bestiário</summary><div id="bestiary"></div></details>
-      <section class="side-card"><h2>Jogadores online</h2><div id="players" class="players"><span class="muted">Aguardando jogadores...</span></div></section>
+      <section class="side-card" id="social-panel" hidden>
+<details id="ranking"><summary>Ranking · 20 melhores colônias</summary>
+<p class="muted">Por nível e XP no nível atual</p>
+<ol id="leaders"></ol><button type="button" class="primary" id="reload-ranking">Atualizar ranking</button></details>
+<details id="chat-room"><summary>Chat geral</summary>
+<p class="muted">Mensagens públicas ao vivo · até 10 por minuto. Evite compartilhar dados pessoais.</p>
+<div id="chat-lines" role="log" class="players"></div>
+<form id="chat-form"><label for="chat-text">Mensagem · até 200 caracteres</label>
+<input id="chat-text" maxlength="200" required autocomplete="off"><button class="primary">Enviar</button></form></details>
+<details><summary id="blocked-count">Bloqueados</summary><div class="players" id="blocked"></div></details>
+<p role="status" id="community-status"></p>
+<dialog id="report-dialog"><form method="dialog">
+<h2 id="report-name">Denunciar jogador</h2>
+<label for="report-reason">Motivo</label>
+<select id="report-reason"><option value="spam">Spam</option><option value="assedio">Assédio</option><option value="ofensa">Ofensa</option><option value="outro">Outro</option></select>
+<p id="evidence"></p>
+<button value="cancel">Cancelar</button> <button value="send" class="primary">Enviar denúncia</button>
+</form></dialog>
+<h2>Amigos <span id="friend-count"></span></h2>
+<p class="muted">Adicione jogadores na lista online. Para receber uma visita, permita o acesso separadamente.</p>
+<div id="invites" class="players" aria-live="polite"></div>
+<div id="friends" class="players"></div>
+<details id="notifications">
+<summary id="notification-count" aria-live="polite">Notificações</summary>
+<button id="read-alerts" class="primary">Marcar como lidas</button>
+<ol id="alerts"></ol>
+</details>
+</section>
+<section class="side-card"><h2>Jogadores online</h2><div id="players" class="players"><span class="muted">Aguardando jogadores...</span></div></section>
     </aside>
   </main>
   <dialog id="visit" aria-labelledby="visit-title">

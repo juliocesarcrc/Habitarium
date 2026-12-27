@@ -46,7 +46,7 @@ test("pesquisa, evolução e capacidade com engenharia", () => {
 	const before = structuredClone(p);
 	for (const a of [
 		project,
-		{ ...evolve, creature: p.creatures[2].id },
+		{ ...evolve, creature: p.creatures[2].id, target: 3 },
 		{ ...evolve, creature: "foreign" },
 		{ ...evolve, target: 3 },
 	])
@@ -141,13 +141,21 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 	assert.equal(p.level, 2);
 	const [a, b, c] = p.creatures;
 	run({ type: "research", project: "logistics" });
-	run({ type: "breed", first: a.id, second: c.id });
+	for (let n = 0; n < 3; n++) {
+		now += 2000;
+		run({ type: "collect" });
+	}
+	run({ type: "build", building: "ninho", x: 2, y: 0 });
+	run({ type: "build", building: "incubadora", x: 3, y: 0 });
+	run({ type: "breed", x: 2, y: 0, first: a.id, second: c.id });
 	run({ type: "fuse", first: a.id, second: b.id });
 	claim("fusion");
 	run({ type: "evolve", creature: a.id, target: 2 });
 	claim("evolution");
 	assert.ok(!act(p, { type: "claim", goal: "birth" }, now).ok);
-	const start = now;
+	const start = settle(p, now, p.nests[0].finishesAt);
+	now = start;
+	run({ type: "incubate", x: 3, y: 0, egg: p.eggs[0].id });
 	now = p.eggs[0].readyAt;
 	settle(p, start, now);
 	claim("birth");
@@ -162,4 +170,51 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 	run({ type: "research", project: "engineering" });
 	assert.equal(p.resources.cristal, 1);
 	assert.equal(p.level, 3);
+});
+
+test("reprodutor evolui até N3 sem receber tarefas nem mudar de profissão", () => {
+	const p = newPlayer("1", "Ana");
+	const c = p.creatures[2];
+	const evolve = { type: "evolve", creature: c.id, target: 2 };
+	const assign = { type: "assign", creature: c.id, task: "agua" };
+	assert.ok(snapshotPlayer(p).progression.evolutionRoles.includes(c.role));
+	assert.ok(!act(p, assign).ok);
+	assert.ok(act(p, { type: "build", building: "laboratorio", x: 1, y: 0 }).ok);
+	p.level = 2;
+	assert.ok(!act(p, evolve).ok);
+	assert.ok(act(p, { type: "research", project: "logistics" }).ok);
+	const before = structuredClone(p.resources);
+	assert.ok(act(p, evolve).ok);
+	assert.deepEqual(p.resources, {
+		...before,
+		agua: before.agua - 15,
+		polen: before.polen - 12,
+		cristal: before.cristal - 1,
+	});
+	assert.equal(c.level, 2);
+	assert.equal(p.creatures[0].level, 1);
+	assert.ok(!act(p, evolve).ok);
+	assert.ok(!act(p, { ...evolve, target: 3 }).ok);
+	p.level = 3;
+	assert.ok(!act(p, { ...evolve, target: 3 }).ok);
+	assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }).ok);
+	assert.ok(act(p, { type: "refine" }).ok);
+	assert.ok(act(p, { ...evolve, target: 3 }).ok);
+	assert.equal(c.level, 3);
+	assert.equal(c.role, "reprodutor");
+	assert.ok(!act(p, assign).ok);
+	assert.equal(c.task, null);
+	assert.ok(!act(p, { ...evolve, target: 4 }).ok);
+	assert.ok(act(p, { type: "collect" }).ok);
+	assert.ok(act(p, { type: "collect" }).ok);
+	assert.ok(
+		act(p, { type: "build", building: "ninho", x: 0, y: 0 }).ok &&
+			act(p, {
+				type: "breed",
+				x: 0,
+				y: 0,
+				first: c.id,
+				second: p.creatures[0].id,
+			}).ok,
+	);
 });

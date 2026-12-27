@@ -1,10 +1,11 @@
-﻿import {
+import {
+	fixedRoles,
 	founderGenes,
 	reproduction,
 	laboratoryCost,
 	population,
 } from "./reproduction.config.js";
-import { size } from "../../shared/src/protocol.js";
+import { rarities, size, type Rarity } from "../../shared/src/protocol.js";
 export const SPECIES = {
 	lumifox: {
 		name: "Lumifox",
@@ -45,6 +46,7 @@ export const SPECIES = {
 } as const;
 
 export type Species = keyof typeof SPECIES;
+
 export type Genome = [string, string];
 export function toWeight(percent: number) {
 	const units = Math.round(percent * 100);
@@ -66,13 +68,19 @@ export const rules = {
 	mutation: toWeight(reproduction.mutationPercent),
 	firstSpecies: toWeight(egg.firstParentSpeciesPercent),
 	breeder: egg.requiredRole,
-	incubationMs: egg.incubationSeconds * 1000,
+	generationSeconds: egg.generationSeconds,
+	nestDiscountPercent: egg.nestDiscountPercent,
+	fixedRoles,
+
+	incubationMs: Object.fromEntries(
+		rarities.map((r) => [r, egg.incubationSeconds[r] * 1000]),
+	) as Record<Rarity, number>,
 	eggCost: egg.cost,
 	eggXp: egg.xp,
 	fusionCost: fusion.cost,
 	fusionXp: fusion.xp,
 	requiredBuilding: fusion.requiredBuilding,
-	newbornRole: reproduction.newbornRole,
+
 	spawn: reproduction.spawn,
 };
 export const alleles = rules.loci.map((_, i) => [
@@ -101,9 +109,15 @@ export function validateCatalog(
 	if (
 		!Number.isSafeInteger(config.version) ||
 		config.version < 1 ||
-		!Number.isSafeInteger(config.incubationMs) ||
-		config.incubationMs < 1 ||
-		config.incubationMs > Number.MAX_SAFE_INTEGER - Date.now()
+		rarities.some((r, i) => {
+			const ms = config.incubationMs[r];
+			return (
+				!Number.isSafeInteger(ms) ||
+				ms < 1 ||
+				ms > Number.MAX_SAFE_INTEGER - Date.now() ||
+				(i > 0 && ms <= config.incubationMs[rarities[i - 1]])
+			);
+		})
 	)
 		throw Error("Versão ou tempo de incubação inválido");
 	if (
@@ -112,7 +126,41 @@ export function validateCatalog(
 		)
 	)
 		throw Error("Capacidade de moradia inválida");
-	for (const cost of [config.eggCost, config.fusionCost, laboratoryCost]) {
+	if (
+		rarities.some((r, i) => {
+			const s = config.generationSeconds[r];
+			return (
+				!Number.isSafeInteger(s) ||
+				s <= 0 ||
+				s > 31536000 ||
+				(i > 0 && s <= config.generationSeconds[rarities[i - 1]])
+			);
+		}) ||
+		config.nestDiscountPercent.length !== 3 ||
+		config.nestDiscountPercent.some(
+			(n, i) =>
+				!Number.isFinite(n) ||
+				n < 0 ||
+				n >= 100 ||
+				(i > 0 && n <= config.nestDiscountPercent[i - 1]),
+		)
+	)
+		throw Error("Tempo de geração ou desconto do ninho inválido");
+	for (const species of Object.keys(SPECIES) as Species[]) {
+		if (
+			!["trabalhador", "reprodutor", "guerreiro"].includes(
+				config.fixedRoles[species],
+			)
+		)
+			throw Error(`Classe inválida ou ausente para ${species}`);
+	}
+	for (const cost of [
+		config.eggCost,
+		config.fusionCost,
+		laboratoryCost,
+		egg.nestCost,
+		egg.incubatorCost,
+	]) {
 		for (const [resource, value] of Object.entries(cost)) {
 			if (
 				!["madeira", "pedra", "agua", "polen", "cristal"].includes(resource) ||

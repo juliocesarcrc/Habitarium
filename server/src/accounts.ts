@@ -1,4 +1,7 @@
-import {createMine} from "./world.js";
+import { restoreExchange, exchangeEggs } from "./eggExchange.js";
+import { emptySocial, changeSocial, notify } from "./social.js";
+import type { SocialCommand, Deal } from "../../shared/src/protocol.js";
+import { createMine } from "./world.js";
 import { initialCombat } from "./combat.js";
 import { initialProgress } from "./progression.js";
 import { navigation } from "./navigation.js";
@@ -169,10 +172,14 @@ FOR UPDATE OF s,c`,
 		if (balances.rowCount !== 5) throw Error("Incomplete inventory");
 		const { lastCollect = 0, ...data } = row.state;
 		const player: Player = {
+			social: emptySocial(),
 			nextCommand: 1,
 			eggs: [],
+			nests: [],
 			...data,
-			mine:data.mine??createMine(data.buildings),combat: { ...initialCombat(), ...data.combat },
+			exchange: restoreExchange(data.exchange, data.combat?.cleared),
+			mine: data.mine ?? createMine(data.buildings),
+			combat: { ...initialCombat(), ...data.combat },
 			progress: { ...initialProgress(), ...data.progress },
 			id: row.id,
 			name: row.name,
@@ -181,10 +188,17 @@ FOR UPDATE OF s,c`,
 			),
 		};
 		const upgraded = restoreCreatures(player.creatures);
+		let legacyEgg = false;
+		for (const egg of [...player.eggs, ...player.nests.map((n) => n.egg)]) {
+			if (egg.role === undefined) continue;
+			delete egg.role;
+			legacyEgg = true;
+		}
 		if (upgraded) {
 			const nav = navigation(player);
 			for (const c of player.creatures)
-				c.position = nav.spawn(c.position) ?? c.position;
+				if (c.activity !== "nesting")
+					c.position = nav.spawn(c.position) ?? c.position;
 		}
 		let revision: string = row.revision;
 		if (command && command.commandId !== player.nextCommand)
@@ -196,7 +210,9 @@ FOR UPDATE OF s,c`,
 			};
 		const action = command?.action;
 		const now = row.current_time_db.getTime();
+
 		const previous = row.produced_at.getTime();
+		const nestCount = player.nests.length;
 		const eggCount = player.eggs.length;
 		const producedAt = settle(player, previous, now);
 		let message: string | undefined;
@@ -208,7 +224,11 @@ FOR UPDATE OF s,c`,
 			message = result.message;
 		}
 		if (
-			(!data.mine&&player.mine)||eggCount !== player.eggs.length ||
+			data.exchange?.listings === undefined ||
+			(!data.mine && player.mine) ||
+			nestCount !== player.nests.length ||
+			eggCount !== player.eggs.length ||
+			legacyEgg ||
 			upgraded ||
 			producedAt !== previous ||
 			action
@@ -261,4 +281,236 @@ WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp(
 			({ type, x, y, level }) => ({ type, x, y, level }),
 		),
 	};
+}
+
+type ColonyRow = {
+	id: string;
+	name: string;
+	account_id: string;
+	state: Omit<Player, "id" | "name" | "resources">;
+};
+async function pairedCommand(
+	token: string,
+	actor: string,
+	commandId: number,
+	target: string | undefined,
+	apply: (
+		actor: ColonyRow,
+		other: ColonyRow | undefined,
+		now: number,
+	) => string,
+) {
+	if (target === actor) throw new Refusal("INVALID");
+	return transaction(async (db) => {
+		const session = await db.query(
+			"SELECT account_id FROM sessions WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE",
+			[digest(token)],
+		);
+		if (!session.rowCount) throw new Refusal("EXPIRED");
+		// Ordem única de bloqueio para propostas simultâneas nas duas direções.
+		const { rows } = await db.query<ColonyRow>(
+			"SELECT id,name,account_id,state FROM colonies WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE",
+			[target ? [actor, target] : [actor]],
+		);
+		const a = rows.find((r) => r.id === actor),
+			b = rows.find((r) => r.id === target);
+		if (
+			(target && (rows.length !== 2 || !b)) ||
+			!a ||
+			a.account_id !== session.rows[0].account_id
+		)
+			throw new Refusal("INVALID");
+		if (commandId !== (a.state.nextCommand ?? 1)) return null;
+		const now = (
+			await db.query("SELECT clock_timestamp() AS instant")
+		).rows[0].instant.getTime();
+		for (const row of rows) row.state.social ??= emptySocial();
+		const message = apply(a, b, now);
+		a.state.nextCommand = commandId + 1;
+		for (const row of rows)
+			await db.query(
+				"UPDATE colonies SET state=$2,revision=revision+1,updated_at=now() WHERE id=$1",
+				[row.id, row.state],
+			);
+		return message;
+	});
+}
+
+// Só os campos públicos de cada anúncio saem do banco.
+export async function marketPage(page: number) {
+	if (!pool) throw Error();
+	const limit = 12;
+	const result = await pool.query(
+		`SELECT c.id seller,c.name,l->>'id' listing,l->>'rarity' rarity,(l->>'price')::int price
+FROM colonies c CROSS JOIN LATERAL jsonb_array_elements(c.state->'exchange'->'listings') l
+ORDER BY price,(l->>'listedAt')::bigint,l->>'id'
+LIMIT $1 OFFSET $2`,
+		[limit + 1, page * limit],
+	);
+	return {
+		type: "market",
+		page,
+		more: result.rows.length > limit,
+		items: result.rows.slice(0, limit),
+	};
+}
+
+export function tradeEggs(
+	token: string,
+	actor: string,
+	commandId: number,
+	deal: Deal,
+) {
+	return pairedCommand(
+		token,
+		actor,
+		commandId,
+		deal.kind === "buy" ? deal.seller : undefined,
+		(a, b, now) => {
+			function side(row: ColonyRow) {
+				row.state.exchange = restoreExchange(
+					row.state.exchange,
+					row.state.combat?.cleared,
+				);
+				return {
+					id: row.id,
+					name: row.name,
+					nests: row.state.nests ?? [],
+					eggs: row.state.eggs ?? [],
+					buildings: row.state.buildings,
+					creatures: row.state.creatures,
+					exchange: row.state.exchange,
+				};
+			}
+			const message = exchangeEggs(side(a), b ? side(b) : undefined, deal, now);
+			if (!message)
+				throw new Refusal("DENIED", {
+					cause:
+						"Confira o anúncio, o saldo, as vagas e os ovos guardados. Ovos em incubação não podem ser negociados.",
+				});
+			if (b)
+				notify(
+					b.state.social,
+					`Ovo vendido para ${a.name}. Confira o histórico do mercado.`,
+					now,
+				);
+			return message;
+		},
+	);
+}
+export function socialAction(
+	token: string,
+	actor: string,
+	commandId: number,
+	command: SocialCommand,
+) {
+	return pairedCommand(
+		token,
+		actor,
+		commandId,
+		command.kind === "read" ? undefined : command.target,
+		(a, b, now) => {
+			const side = (row: ColonyRow) => ({
+				id: row.id,
+				name: row.name,
+				social: row.state.social,
+			});
+			const result = changeSocial(
+				side(a),
+				b ? side(b) : undefined,
+				command,
+				now,
+			);
+			if (!result)
+				throw new Refusal("DENIED", {
+					cause:
+						"Ação indisponível. Confira os convites e os limites de amizade.",
+				});
+			return result;
+		},
+	);
+}
+
+export async function rankings() {
+	if (!pool) throw Error();
+	return (
+		await pool.query(`SELECT name,(state->>'level')::int AS level,(state->>'xp')::bigint::float8 AS xp
+ FROM colonies ORDER BY level DESC,xp DESC,created_at,id LIMIT 20`)
+	).rows;
+}
+
+export type ChatLine = {
+	id: string;
+	author: string;
+	name: string;
+	text: string;
+	at: number;
+};
+export function reportPlayer(
+	token: string,
+	actor: string,
+	target: string,
+	reason: string,
+	line?: ChatLine,
+) {
+	if (actor === target || (line && line.author !== target))
+		throw new Refusal("INVALID");
+	return transaction(async (db) => {
+		// Serialize submissions across all sessions of this account.
+		const identity = await db.query(
+			`SELECT c.id FROM sessions s JOIN colonies c ON c.account_id=s.account_id
+ WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp() AND c.id=$2 FOR UPDATE OF s,c`,
+			[digest(token), actor],
+		);
+		if (!identity.rowCount) throw new Refusal("EXPIRED");
+		const recent = await db.query(
+			`SELECT target,message_id FROM player_reports WHERE reporter=$1 AND created_at>clock_timestamp()-interval '1 hour' LIMIT 5`,
+			[actor],
+		);
+		if (
+			recent.rows.length >= 5 ||
+			(!line && recent.rows.some((r) => r.target === target && !r.message_id))
+		)
+			throw new Refusal("RATE_LIMIT", {
+				cause: "Limite de denúncias por hora ou denúncia repetida.",
+			});
+		const result = await db.query(
+			`INSERT INTO player_reports(reporter,target,reason,message_id,message_text,sent_at)
+ SELECT $1,id,$3,$4,$5,$6 FROM colonies WHERE id=$2 ON CONFLICT DO NOTHING RETURNING id`,
+			[
+				actor,
+				target,
+				reason,
+				line?.id,
+				line?.text,
+				line ? new Date(line.at) : null,
+			],
+		);
+		if (!result.rowCount)
+			throw new Refusal("DENIED", {
+				cause: "Denúncia repetida ou jogador indisponível.",
+			});
+	});
+}
+
+export function communityLimit(
+	actor: string,
+	kind: "ranking" | "chat" | "report" | "block" | "permission",
+) {
+	limit(
+		`${kind}:${actor}`,
+		kind === "chat" ? 10 : kind === "ranking" ? 12 : 20,
+	);
+}
+
+export async function contacts(actor: string, tokens: string[]) {
+	if (!pool) throw Error();
+	const result = await pool.query(
+		`SELECT encode(s.token_hash,'hex') AS hash FROM colonies a, colonies b JOIN sessions s ON b.account_id=s.account_id
+ WHERE a.id=$1 AND s.token_hash=ANY($2::bytea[]) AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
+ AND NOT coalesce(a.state->'social'->'blocked','[]'::jsonb) @> jsonb_build_array(jsonb_build_object('peer',b.id))
+ AND NOT coalesce(b.state->'social'->'blocked','[]'::jsonb) @> jsonb_build_array(jsonb_build_object('peer',a.id))`,
+		[actor, tokens.map(digest)],
+	);
+	return new Set<string>(result.rows.map((r) => r.hash));
 }

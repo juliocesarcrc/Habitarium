@@ -1,11 +1,25 @@
 import { z } from "zod";
 import { version } from "./version.js";
+export const rarities = [
+	"Comum",
+	"Incomum",
+	"Rara",
+	"Épica",
+	"Lendária",
+] as const;
+export type Rarity = (typeof rarities)[number];
 export const size = 14;
 const coordinate = z
 	.int()
 	.min(0)
 	.max(size - 1);
 const action = z.discriminatedUnion("type", [
+	z.strictObject({
+		type: z.literal("incubate"),
+		egg: z.uuid(),
+		x: coordinate,
+		y: coordinate,
+	}),
 	z.strictObject({
 		type: z.literal("battle"),
 		encounter: z.string().regex(/^[a-z]{1,24}$/),
@@ -27,7 +41,7 @@ const action = z.discriminatedUnion("type", [
 	z.strictObject({
 		type: z.literal("assign"),
 		creature: z.uuid(),
-		task: z.enum(["madeira", "pedra", "agua", "polen","cristal"]).nullable(),
+		task: z.enum(["madeira", "pedra", "agua", "polen", "cristal"]).nullable(),
 	}),
 	z.strictObject({ type: z.literal("trade"), day: z.int().nonnegative() }),
 	z.strictObject({ type: z.literal("refine") }),
@@ -43,12 +57,26 @@ const action = z.discriminatedUnion("type", [
 	z.strictObject({ type: z.literal("remove"), x: coordinate, y: coordinate }),
 	z.strictObject({
 		type: z.literal("build"),
-		building: z.enum(["casa", "deposito", "laboratorio", "torre"]),
+		building: z.enum([
+			"casa",
+			"deposito",
+			"laboratorio",
+			"torre",
+			"ninho",
+			"incubadora",
+		]),
 		x: coordinate,
 		y: coordinate,
 	}),
 	z.strictObject({
-		type: z.enum(["fuse", "breed"]),
+		type: z.literal("breed"),
+		x: coordinate,
+		y: coordinate,
+		first: z.uuid(),
+		second: z.uuid(),
+	}),
+	z.strictObject({
+		type: z.literal("fuse"),
 		first: z.uuid(),
 		second: z.uuid(),
 	}),
@@ -70,7 +98,73 @@ export const request = z.discriminatedUnion("type", [
 	}),
 ]);
 
+const deal = z.discriminatedUnion("kind", [
+	z.strictObject({
+		kind: z.literal("list"),
+		egg: z.uuid(),
+		price: z.int().positive(),
+		fee: z.int().nonnegative(),
+	}),
+	z.strictObject({
+		kind: z.literal("buy"),
+		seller: z.uuid(),
+		listing: z.uuid(),
+		price: z.int().positive(),
+	}),
+	z.strictObject({ kind: z.literal("cancel"), listing: z.uuid() }),
+]);
+export type Deal = z.infer<typeof deal>;
+const socialCommand = z.discriminatedUnion("kind", [
+	z.strictObject({
+		kind: z.enum(["block", "unblock"]),
+		target: z.uuid().toLowerCase(),
+	}),
+	z.strictObject({ kind: z.literal("invite"), target: z.uuid() }),
+	z.strictObject({
+		kind: z.enum(["accept", "decline", "cancel", "remove"]),
+		target: z.uuid(),
+		link: z.uuid(),
+	}),
+	z.strictObject({ kind: z.literal("read"), through: z.uuid() }),
+]);
+export type SocialCommand = z.infer<typeof socialCommand>;
 export const accountRequest = z.discriminatedUnion("type", [
+	z.strictObject({ v, type: z.literal("ranking") }),
+	z.strictObject({
+		v,
+		type: z.literal("chat"),
+		text: z
+			.string()
+			.trim()
+			.min(1)
+			.max(200)
+			.regex(/^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u)
+			.regex(/[^\s\p{M}]/u),
+	}),
+	z.strictObject({
+		v,
+		type: z.literal("report"),
+		target: z.uuid().toLowerCase(),
+		messageId: z.uuid().optional(),
+		reason: z.enum(["spam", "assedio", "ofensa", "outro"]),
+	}),
+	z.strictObject({
+		v,
+		type: z.literal("social"),
+		commandId: z.int().positive(),
+		command: socialCommand,
+	}),
+	z.strictObject({
+		v,
+		type: z.literal("market"),
+		page: z.int().min(0).max(1000000),
+	}),
+	z.strictObject({
+		v,
+		type: z.literal("eggTrade"),
+		commandId: z.int().positive(),
+		deal,
+	}),
 	z.strictObject({
 		v,
 		type: z.literal("permission"),

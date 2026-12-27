@@ -6,6 +6,7 @@ import {
 	missions,
 	fairs,
 	research,
+	evolutionRoles,
 	evolution,
 	goals,
 	unlocks,
@@ -79,7 +80,9 @@ export function evolve(p: Player, id: string, target: number) {
 	const c = p.creatures.find((c) => c.id === id);
 	const r = stages(p).find((t) => t.target === target);
 	if (
-		c?.role !== "trabalhador" ||
+		!c ||
+		c.activity === "nesting" ||
+		!evolutionRoles.includes(c.role) ||
 		c.level + 1 !== target ||
 		!r?.available ||
 		!pay(p, r.cost)
@@ -126,6 +129,7 @@ export function progressionView(p: Player, now = Date.now()) {
 		fair: fair(p, now),
 		refining: refinery(p),
 		projects: projects(p),
+		evolutionRoles,
 		stages: stages(p),
 		requiredXp: p.level * xp.level,
 		objectives: objectives(p),

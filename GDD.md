@@ -81,7 +81,7 @@ Obrigatório desde a arquitetura inicial:
 - Colônia individual persistida no servidor.
 - Presença online e lista de jogadores.
 - Sincronização de ações e estado.
-- Visitas autorizadas em modo de leitura entre contas online. Amizades, comércio, ranking e duelos entre jogadores ficam para fases futuras.
+- Amizades persistentes, convites e notificações entre contas. Visitas em modo de leitura exigem permissão temporária. Ranking e chat geral disponíveis para contas. Duelos dependem de aprovação.
 
 O servidor será autoritativo para recursos, inventário, construção, reprodução, fusão e combate. Isso reduz trapaças e inconsistências.
 
@@ -104,8 +104,8 @@ Incluído:
 
 Fora do primeiro MVP:
 - Combate completo.
-- Mercado e trocas.
-- Chat e amizades.
+- Comércio de outros itens além de ovos.
+- Chat privado e grupos de amigos.
 - Visita interativa a colônias.
 - Sistema completo de missões, biomas e eventos.
 
@@ -162,11 +162,31 @@ Lotação provisória de quatro indivíduos mais dois por nível de casa. A fus�
 
 ## 19. Reprodução e genética do protótipo 0.6
 
-As predefinições v1 estão em server/src/reproduction.config.ts. O catálogo em server/src/catalog.ts valida as regras. Os valores abaixo descrevem a configuração padrão provisória. Cada ação exige dois indivíduos distintos da mesma colônia e uma vaga. O servidor preserva os pais. Os novos indivíduos começam como trabalhadores de nível 1.
+As predefinições v1 estão em server/src/reproduction.config.ts. O catálogo em server/src/catalog.ts valida as regras. Os valores abaixo descrevem a configuração padrão provisória. Cada ação exige dois indivíduos distintos da mesma colônia e uma vaga. O servidor preserva os pais. Os novos indivíduos começam no nível 1.
 
 ### Reprodução
 
-Ao menos um dos pais precisa ser reprodutor. A incubação custa 10 de água e 10 de pólen e reserva uma vaga por 60 segundos. A remoção de casas respeita essa reserva. A espécie vem de um dos dois pais com chances iguais. Pais da mesma espécie sempre geram essa espécie. O servidor sorteia uma única vez na criação do ovo e mantém o resultado privado até o nascimento. A simulação offline processa os ciclos anteriores ao nascimento antes de incluir o novo trabalhador.
+Ao menos um dos pais precisa ser reprodutor. A criação do ovo custa 10 de água e 10 de pólen. O ovo ocupa uma vaga enquanto pertencer à colônia. A incubação exige um comando explícito do dono. A remoção de casas respeita essa reserva. A espécie vem de um dos dois pais com chances iguais. Pais da mesma espécie sempre geram essa espécie. O servidor sorteia a espécie uma única vez ao iniciar a geração e divulga a raridade quando o ovo fica pronto. A espécie e os genes não são enviados diretamente antes da eclosão. Quando uma raridade tem apenas uma espécie, é possível deduzir o resultado. A simulação offline processa os ciclos anteriores ao nascimento antes de incluir o filhote.
+
+### Geração no ninho e profissão
+
+Na versão 4, o custo e a vaga são reservados ao iniciar a geração. Cada ninho mantém um processo independente. Os tempos base são 60, 120, 240, 480 e 720 segundos de comum a lendária. Usa-se a média dos tempos dos dois pais, com redução de 0%, 15% ou 30% conforme o nível do ninho. Esse cálculo considera ambos os pais sem revelar a espécie do ovo antes da conclusão.
+
+Todos os reprodutores envolvidos permanecem no ninho, indisponíveis para outra geração, fusão, evolução e combate. Ao terminar, recuperam a liberdade de uso e o ovo vai para o estoque. A incubação requer uma incubadora livre selecionada pelo dono, com uma vaga por unidade. Estruturas ocupadas não podem ser movidas, melhoradas ou removidas.
+
+Na v6, cada espécie tem uma classe obrigatória em `fixedRoles`. Lumifox e Musguito são trabalhadores, Aquafin e Cristalume são reprodutores, Brasecub e Estelisco são guerreiros. O servidor sorteia a espécie conforme a herança ou a receita de fusão. A classe decorre desse resultado. A colônia inicial continua com dois trabalhadores e um reprodutor.
+
+O carregamento corrige as classes antigas e encerra tarefas incompatíveis. A carga já coletada pode ser entregue. Reservas de ninhos seguem até o prazo original. Ovos existentes, inclusive em anúncios e incubadoras, conservam espécie, genes, raridade e prazos e seguem a classe atual da espécie ao eclodir.
+
+### Incubação manual e mercado de ovos
+
+A versão 3 separa criação e incubação. O ovo guardado mantém a raridade sem iniciar o relógio. Ao iniciar a incubação, o servidor fixa o prazo e bloqueia o comércio permanentemente. Comum, incomum, rara, épica e lendária levam 60, 120, 300, 600 e 900 segundos. A faixa épica ainda não tem espécie. Ovos que já tinham prazo continuam incubando. Propostas antigas deixam de valer sem criar anúncios.
+
+Cada primeira vitória concede Selos de Expedição uma vez, inclusive para colônias com vitórias anteriores. Não há geração periódica. A oferta de moeda por colônia é limitada a 14 selos nas quatro primeiras vitórias atuais. As taxas retiram moeda de circulação. O efeito dessa redução sobre o volume de vendas deve ser acompanhado no balanceamento.
+
+O vendedor define o preço em selos inteiros e vê taxa e líquido antes da publicação. A taxa de 10% é arredondada para cima, com líquido mínimo de 1. O servidor confere a prévia e preserva a taxa acordada. O anúncio permanece até venda ou retirada, inclusive offline. A listagem pública mostra raridade, vendedor e preço cheio. O comprador confirma a operação sem entregar outro ovo. Apenas o vendedor vê a dedução no histórico.
+
+O servidor bloqueia as colônias em ordem de ID e valida sessão, comando, propriedade, preço, saldo e vaga. O comprador recebe o ovo guardado com identidade e genes preservados. O vendedor recebe o valor líquido na mesma transação. Os limites iniciais são 10 anúncios por conta, 12 por página e 20 registros de histórico por participante.
 
 ### Fusão
 
@@ -196,13 +216,21 @@ Cada nível exige 100 XP vezes o nível atual e preserva o excedente. Casa e lab
 | Pedra | Trabalho e coleta manual | Construções, melhorias, Engenharia, refino e feira |
 | Água | Trabalho | Ovos, pesquisas, evolução e refino |
 | Pólen | Trabalho e coleta manual | Ovos, fusão, Logística, evolução e refino |
-| Cristal | Estoque inicial, feira e refino | Laboratório, fusão e evolução |
+| Cristal | Estoque inicial, mineração, feira e refino | Laboratório, fusão e evolução |
 
 O limite por recurso começa em 200. Cada nível de depósito acrescenta 100, ou 150 com Engenharia. O laboratório N1 dá acesso à Logística no nível 2 da colônia. O bônus de uma unidade por viagem se soma a duas por nível adicional do trabalhador. A carga em trânsito permanece igual. Laboratório N2 e colônia N3 liberam Engenharia e a segunda evolução após Logística.
 
+Trabalhadores e reprodutores evoluem até N3 com os mesmos custos e pré-requisitos. A evolução preserva a profissão. O reprodutor ganha os atributos de combate do novo nível e mantém as regras de reprodução. A coleta e a missão de evoluir um trabalhador continuam exclusivas dos trabalhadores.
+
 O refino consome 15 pedras, 10 águas e 8 pólens por lote. Produz um cristal, ou dois a partir do nível 3. A feira alterna madeira e pedra por dia UTC e paga um cristal e 10 XP. O servidor recusa a operação inteira se faltar espaço. O último dia resgatado, as pesquisas e as metas ficam no estado persistente da colônia.
 
-Os valores são provisórios. A simulação em tests/progression.test.js cobre uma rota até Engenharia com sete coletas manuais, um nascimento, uma fusão e uma evolução, sem depender da feira.
+Os valores são provisórios. A simulação em tests/progression.test.js cobre uma rota até Engenharia com dez coletas manuais, um nascimento, uma fusão e uma evolução, sem depender da feira.
+
+### Mineração de cristais
+
+Cada colônia possui uma reserva de até cinco cristais compartilhada entre seus trabalhadores. A regeneração começa quando há espaço e repõe uma unidade a cada 12 ciclos, com o mesmo teto de 60 ciclos offline da produção. A extração exige três ciclos no local. Trocar de tarefa cancela a extração incompleta e preserva cargas já retiradas. A espera pela regeneração não consome energia.
+
+O servidor desconta a unidade da mina ao criar a carga e credita o inventário na entrega. O limite de uma unidade por viagem independe de Logística e evolução para manter o cristal escasso. Posição, reserva, regeneração e trabalho parcial persistem junto da colônia.
 
 ## 21. Regras de combate contra o ambiente
 
@@ -224,3 +252,25 @@ PvP desativado. Visitar uma colônia não dá permissão para combater. A única
 - Um convite pendente por conta, até três por hora e um duelo por par por dia UTC. Bloqueio e denúncia devem estar disponíveis antes da abertura.
 - O servidor valida as equipes de até três criaturas, congela a composição no início e registra o resultado uma única vez. Depois do início, desconectar não anula o duelo.
 - Apenas histórico privado dos participantes. Sem saque, alteração de estoque, XP, ranking, morte ou dano permanente. Isso limita incentivos à criação de contas para transferir vantagens. Conflitos com perdas exigiriam outra avaliação e autorização.
+
+## 22. Amizades e notificações
+
+- O jogador convida uma conta pela lista online. O convite persiste após desconexão e só o destinatário pode aceitá-lo ou recusá-lo. O remetente pode cancelar. Há apenas um convite por dupla para evitar pedidos cruzados.
+- Cada conta comporta 100 amigos, 20 convites recebidos e 20 enviados pendentes. Para limitar insistência, o servidor aceita até 10 envios por 10 minutos e exige intervalo de um minuto para o mesmo destinatário.
+- Amizade e visita são independentes para preservar a privacidade. A remoção encerra as visitas nos dois sentidos. Novas visitas exigem nova autorização.
+- A conta conserva as 30 notificações mais recentes, incluindo vendas de ovos. A leitura alcança apenas a notificação indicada e as anteriores, preservando avisos recebidos durante a ação. O limite do histórico não cancela convites pendentes.
+
+## 23. Ranking, chat geral e moderação
+
+- O ranking considera as 20 colônias com maior nível e, dentro do nível, maior XP. Empates seguem a ordem de criação e o identificador. A consulta inclui contas offline para que a posição não dependa de manter uma aba aberta. Não há prêmios.
+- Para reduzir a retenção de conversas, cada conexão mantém em memória até 30 mensagens ao vivo. A única cópia persistente de texto é a evidência de uma denúncia de mensagem. O servidor verifica autoria e entrega. A lista de motivos é fechada e o limite de cinco denúncias por hora é compartilhado entre sessões.
+- O chat admite 200 caracteres e 10 envios por minuto por conta. A lista privada de bloqueados comporta até 200 jogadores. Bloquear interrompe contato nos dois sentidos e remove o vínculo. Desbloquear não restaura convites, amizades ou visitas.
+- Ranking e mercado permanecem públicos para evitar distorções de posição e de preços. A equipe precisa definir retenção de denúncias e procedimentos de análise antes do beta. Uma denúncia isolada não gera sanção automática.
+
+## 24. Direção de arte da F10
+
+[Insetos da colônia](docs/guia-visual.html) é a direção atual. A [prancha](docs/classes.png) explora quitina, asas translúcidas e equipamentos com peso e textura. A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo identifica guerreiros. A proposta é oferecer várias aparências por classe e raridade, sem criar receitas ou alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. A escolha de variantes ainda está pendente.
+
+O estudo anterior [Jardim de orvalho](docs/jardim-de-orvalho.html) apresenta a colônia como um jardim em miniatura. Os estudos vetoriais usam massas de cor e poucos detalhes para preservar a leitura no mapa. A silhueta distingue a espécie, um ícone separado identifica a profissão e uma marca na casca indica a raridade junto do rótulo. Consulte também a [prancha estática](docs/prancha.png).
+
+O recorte ilustrado usa losangos de 64 × 32 e centros de célula em (0, 16) a partir do vértice superior. A grade real permanece em 14 × 14. Os estudos de criatura ocupam uma caixa de 32 × 32, com os pés perto da base. Ancoragem definitiva, limites e estados de animação continuam sujeitos à F09.06. O guia usa SVG para permitir ajustes de escala. A F10.02 poderá exportar imagens rasterizadas conforme a necessidade do Canvas. A F10.03 fará a integração sem modificar a simulação.

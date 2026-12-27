@@ -1,6 +1,13 @@
 import type { Distribution } from "./catalog.js";
 import { randomInt, randomUUID } from "node:crypto";
-import { alleles, rules, type Genome, type Species } from "./catalog.js";
+import type { Rarity } from "../../shared/src/protocol.js";
+import {
+	SPECIES,
+	alleles,
+	rules,
+	type Genome,
+	type Species,
+} from "./catalog.js";
 import { individual, type Creature } from "./creatures.js";
 import type { Player } from "./game.js";
 import { navigation } from "./navigation.js";
@@ -10,11 +17,13 @@ export type Egg = {
 	id: string;
 	version: number;
 	cost: Record<string, number>;
-	role: Creature["role"];
+	role?: Creature["role"];
+	incubator?: Site;
 	parents: [string, string];
 	createdAt: number;
-	readyAt: number;
+	readyAt: number | null;
 	species: Species;
+	rarity?: Rarity;
 	genes: Genome;
 	mutations: number[];
 	commandId: number;
@@ -39,32 +48,71 @@ export function egg(
 	commandId: number,
 	roll: Roll = randomInt,
 ): Egg {
+	const species =
+		roll(rules.scale) < rules.firstSpecies ? a.species : b.species;
+	const rarity = SPECIES[species].rarity;
 	return {
 		id: randomUUID(),
 		version: rules.version,
 		cost: { ...rules.eggCost },
-		role: rules.newbornRole,
+
 		parents: [a.id, b.id],
 		createdAt: now,
-		readyAt: now + rules.incubationMs,
-		species: roll(rules.scale) < rules.firstSpecies ? a.species : b.species,
+		readyAt: null,
+		species,
+		rarity,
 		...inherit(a, b, roll),
 		commandId,
 	};
 }
+export function eggRarity(e: Egg) {
+	return e.rarity ?? SPECIES[e.species].rarity;
+}
+export type Site = { x: number; y: number };
+export type NestJob = Site & {
+	breeders: string[];
+	startedAt: number;
+	finishesAt: number;
+	egg: Egg;
+};
+export function sameSite(a: Site, b: Site) {
+	return a.x === b.x && a.y === b.y;
+}
+export function occupied(p: Player, site: Site) {
+	return (
+		p.nests.some((n) => sameSite(n, site)) ||
+		p.eggs.some((e) => e.incubator && sameSite(e.incubator, site))
+	);
+}
+export function generationMs(a: Species, b: Species, level: number) {
+	const seconds =
+		(rules.generationSeconds[SPECIES[a].rarity] +
+			rules.generationSeconds[SPECIES[b].rarity]) /
+		2;
+	return Math.ceil(seconds * (100 - rules.nestDiscountPercent[level - 1]) * 10);
+}
+export function finishNests(p: Player, now: number) {
+	if (!p.nests.some((job) => job.finishesAt <= now)) return;
+	const nav = navigation(p);
+	p.nests = p.nests.filter((job) => {
+		if (job.finishesAt > now) return true;
+		for (const c of p.creatures) {
+			if (!job.breeders.includes(c.id)) continue;
+			c.activity = "idle";
+			c.position = nav.spawn({ x: job.x, y: job.y }) ?? c.position;
+		}
+		p.eggs.push(job.egg);
+		return false;
+	});
+}
 export function hatch(p: Player, now: number) {
-	if (!p.eggs.some((e) => e.readyAt <= now)) return;
+	if (!p.eggs.some((e) => e.readyAt !== null && e.readyAt <= now)) return;
 	const position = navigation(p).spawn(rules.spawn);
 	if (!position) return;
 	p.eggs = p.eggs.filter((e) => {
-		if (e.readyAt > now) return true;
+		if (e.readyAt === null || e.readyAt > now) return true;
 		p.creatures.push({
-			...individual(
-				e.species,
-				e.role ?? rules.newbornRole,
-				p.creatures.length,
-				e.id,
-			),
+			...individual(e.species, p.creatures.length, e.id),
 			genes: e.genes,
 			origin: {
 				method: "breed",
