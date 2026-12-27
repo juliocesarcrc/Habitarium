@@ -2,43 +2,91 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Habitarium Evolution — Protótipo</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><div><strong>HABITARIUM</strong><small>EVOLUTION · PROTÓTIPO 0.1</small></div></div>
+    <div class="brand"><span class="brand-mark">✦</span><div><strong>HABITARIUM</strong><small>EVOLUTION · PROTÓTIPO 0.7</small></div></div>
     <div id="connection" class="connection">Conectando...</div>
   </header>
-  <main class="layout">
+  <button id="logout" hidden>Sair</button>
+<form id="auth" class="side-card" hidden>
+<h2>Minha conta</h2>
+<label>Usu&aacute;rio <input name="username" autocomplete="username" required pattern="[a-zA-Z0-9_]{3,32}" placeholder="3 a 32 letras, n&uacute;meros ou _"></label>
+<label>Senha <input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="12 a 128 caracteres"></label>
+<button class="primary" value="login">Entrar</button>
+<button class="primary" value="register">Criar conta</button>
+<p id="feedback" role="status"></p>
+</form>
+<main class="layout" hidden>
     <section class="game-panel">
       <div class="world-heading"><div><h1>Sua colônia</h1><p>Construa, colete e descubra novas espécies.</p></div><div class="level" id="level">NÍVEL 1</div></div>
+      <p id="compatibility" role="alert" hidden>Servidor de uma versão anterior. Encerre o servidor antigo antes de executar npm start. Quando o endereço aparecer no terminal, recarregue esta página.</p>
+      <progress id="level-progress" hidden aria-label="Progresso do nível"></progress>
       <div class="resources" id="resources"></div>
-      <div class="canvas-wrap"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas>
-        <div class="map-help">Toque em um quadrado vazio para construir</div>
+      <div class="toolbar camera">
+<button id="out" aria-label="Reduzir zoom">−</button>
+<button id="reset">100%</button>
+<button id="in" aria-label="Ampliar mapa">+</button>
+<span id="tile" role="status">Grama livre · Água e rocha bloqueadas</span>
+</div>
+<div class="canvas-wrap" tabindex="0" aria-label="Mapa com rolagem"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas>
+
       </div>
       <div class="toolbar">
         <button class="active" data-tool="select">⌖ Selecionar</button>
         <button data-tool="casa">⌂ Casa <small>35 madeira</small></button>
         <button data-tool="deposito">▤ Depósito <small>25 madeira</small></button>
-        <button data-tool="laboratorio">⚗ Laboratório <small>50 madeira · 3 cristais</small></button>
+        <button data-tool="laboratorio">⚗ Laboratório <small></small></button>
         <button data-tool="torre">♜ Torre <small>30 madeira</small></button>
       </div>
-      <div class="action-row"><button id="collect" class="primary">＋ Coleta manual bônus</button><span id="notice" role="status">Sua colônia está começando a crescer.</span></div>
+      <div id="building-actions" class="toolbar" hidden>
+<button id="move">Mover</button>
+<button id="upgrade">Melhorar</button>
+<button id="remove">Remover</button>
+</div>
+<div class="action-row"><button id="collect" class="primary">＋ Coleta manual bônus</button><span id="notice" role="status">Sua colônia está começando a crescer.</span></div>
+      <section id="progression" hidden>
+        <h2>Progresso da colônia</h2>
+        <p id="unlocks" class="muted"></p>
+        <div class="goals" id="goals"></div>
+        <h2>Pesquisa e evolução</h2><div class="goals" id="projects"></div>
+      </section>
+      <section id="expedition" hidden>
+        <h2>Exploração e defesa</h2>
+        <p>Escolha até três criaturas. A primeira da lista recebe os ataques. Derrotas não causam perdas.</p>
+        <fieldset id="squad"></fieldset>
+        <p id="treasures"></p>
+        <div class="goals" id="paths"></div>
+        <details id="battle-log" hidden><summary></summary><ol></ol></details>
+      </section>
     </section>
     <aside class="side-panel">
-      <section class="side-card"><h2>Suas criaturas <span id="creature-count">3</span></h2><div id="creatures" class="creature-list"></div></section>
-      <section class="side-card"><h2>Laboratório de fusão</h2><p class="muted">Combine duas criaturas. É necessário construir um laboratório no mapa.</p>
+      <section id="worker-panel" class="side-card"><h2>Suas criaturas <span id="creature-count">3</span></h2><div id="creatures" class="creature-list"></div>
+<label for="task" id="task-label">Selecione um trabalhador</label>
+<select id="task" disabled>
+<option value="">Descansar</option><option value="madeira">Madeira</option><option value="pedra">Pedra</option><option value="agua">&Aacute;gua</option><option value="polen">P&oacute;len</option><option value="cristal" disabled>Cristais</option>
+</select><p id="mine-info" class="muted" hidden></p></section>
+      <section id="breeding-panel" class="side-card"><h2>Reprodução e fusão</h2><p class="muted">Escolha dois indivíduos. Confira as chances e os requisitos antes de confirmar.</p>
         <label for="parent-a">Primeira criatura</label><select id="parent-a"></select>
         <label for="parent-b">Segunda criatura</label><select id="parent-b"></select>
-        <button id="fuse" class="primary full">✧ Realizar fusão</button>
-        <p class="tiny">Custo: 2 cristais + 15 pólen. Combinações especiais podem gerar espécies raras.</p>
+        <p id="odds" class="muted"></p>
+<button id="breed" class="primary full">Incubar ovo</button>
+<button id="fuse" class="primary full">✧ Realizar fusão</button>
+        <p id="egg-status" class="muted" role="status"></p>
       </section>
+      <details class="side-card"><summary id="discovery-count">Bestiário</summary><div id="bestiary"></div></details>
       <section class="side-card"><h2>Jogadores online</h2><div id="players" class="players"><span class="muted">Aguardando jogadores...</span></div></section>
     </aside>
   </main>
-  <footer>Protótipo de desenvolvimento · Dados temporários no servidor · Não é a versão final</footer>
-  <script src="/game.js"></script>
+  <dialog id="visit" aria-labelledby="visit-title">
+    <h2 id="visit-title"></h2>
+    <canvas id="visit-map" width="960" height="650" aria-label="Mapa da visita"></canvas>
+    <form method="dialog"><button class="primary">Voltar</button></form>
+  </dialog>
+  <footer>Protótipo de desenvolvimento · Desenvolvimento local · Não é a versão final</footer>
+  <script type="module" src="/game.js"></script>
 </body>
 </html>

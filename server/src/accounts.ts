@@ -1,0 +1,264 @@
+import {createMine} from "./world.js";
+import { initialCombat } from "./combat.js";
+import { initialProgress } from "./progression.js";
+import { navigation } from "./navigation.js";
+import { restoreCreatures } from "./creatures.js";
+import {
+	createHash,
+	randomBytes,
+	randomUUID,
+	scrypt,
+	timingSafeEqual,
+} from "node:crypto";
+import { Pool, type PoolClient } from "pg";
+import { act, newPlayer, settle, type Player } from "./game.js";
+import type { Action } from "../../shared/src/protocol.js";
+
+export const pool = process.env.DATABASE_URL
+	? new Pool({
+			connectionString: process.env.DATABASE_URL,
+			connectionTimeoutMillis: 4000,
+		})
+	: undefined;
+pool?.on("error", () => console.error("database_connection_error"));
+export class Refusal extends Error {}
+async function transaction<T>(fn: (db: PoolClient) => Promise<T>) {
+	if (!pool) throw Error("Database unavailable");
+	const db = await pool.connect();
+	try {
+		await db.query("BEGIN");
+		const result = await fn(db);
+		await db.query("COMMIT");
+		return result;
+	} catch (error) {
+		await db.query("ROLLBACK");
+		throw error;
+	} finally {
+		db.release();
+	}
+}
+function derive(password: string, salt: string) {
+	return new Promise<Buffer>((resolve, reject) =>
+		scrypt(
+			password,
+			salt,
+			64,
+			{ N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024 },
+			(err, key) => (err ? reject(err) : resolve(key)),
+		),
+	);
+}
+const attempts = new Map<string, number[]>();
+let hashing = 0;
+function limit(key: string, max: number) {
+	const now = Date.now();
+	const recent = (attempts.get(key) ?? []).filter((time) => time > now - 60000);
+	if (recent.length >= max) throw new Refusal("RATE_LIMIT");
+	attempts.set(key, [...recent, now]);
+}
+setInterval(() => {
+	for (const [key, times] of attempts)
+		if (times[times.length - 1] < Date.now() - 60000) attempts.delete(key);
+}, 60000).unref();
+export function digest(token: string) {
+	return createHash("sha256").update(token).digest();
+}
+export async function authenticate(
+	type: "register" | "login",
+	username: string,
+	password: string,
+	ip: string,
+) {
+	if (!pool) throw Error();
+	limit(`ip:${ip}`, 30);
+	limit(`user:${username}`, 6);
+	if (hashing >= 2) throw new Refusal("RATE_LIMIT");
+	hashing++;
+	try {
+		const account =
+			type === "login"
+				? (
+						await pool.query(
+							"SELECT id,password_hash FROM accounts WHERE username=$1",
+							[username],
+						)
+					).rows[0]
+				: undefined;
+		const [, storedSalt, storedKey] = account?.password_hash.split("$") ?? [];
+		const salt = storedSalt ?? randomBytes(16).toString("hex");
+		const key = await derive(password, salt);
+		if (type === "login") {
+			const expected = Buffer.from(storedKey ?? "", "hex");
+			if (
+				!account ||
+				expected.length !== key.length ||
+				!timingSafeEqual(expected, key)
+			)
+				throw new Refusal("AUTH_FAILED");
+		}
+		return await transaction(async (db) => {
+			let id = account?.id;
+			if (type === "register") {
+				const created = await db.query(
+					"INSERT INTO accounts(username,password_hash) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",
+					[username, ["scrypt-v1", salt, key.toString("hex")].join("$")],
+				);
+				if (!created.rowCount) throw new Refusal("AUTH_FAILED");
+				id = created.rows[0].id;
+				const {
+					id: cid,
+					name,
+					resources,
+					...state
+				} = newPlayer(randomUUID(), username);
+				await db.query(
+					"INSERT INTO colonies(id,account_id,name,state) VALUES($1,$2,$3,$4)",
+					[cid, id, name, state],
+				);
+				await saveResources(db, cid, resources);
+			}
+			const token = randomBytes(32).toString("hex");
+			await db.query(
+				"INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '12 hours')",
+				[digest(token), id],
+			);
+			return token;
+		});
+	} finally {
+		hashing--;
+	}
+}
+async function saveResources(
+	db: PoolClient,
+	id: string,
+	resources: Player["resources"],
+) {
+	await db.query(
+		`INSERT INTO inventory(colony_id,resource,quantity)
+SELECT $1,key,value::int FROM jsonb_each_text($2::jsonb)
+ON CONFLICT(colony_id,resource) DO UPDATE SET quantity=excluded.quantity`,
+		[id, resources],
+	);
+}
+export async function revoke(token: string) {
+	if (!pool) throw Error();
+	await pool.query(
+		"UPDATE sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL",
+		[digest(token)],
+	);
+}
+export async function colony(
+	token: string,
+	command?: { action: Action; commandId: number },
+) {
+	return transaction(async (db) => {
+		const row = (
+			await db.query(
+				`SELECT c.*,clock_timestamp() AS current_time_db FROM sessions s
+JOIN colonies c ON c.account_id=s.account_id
+WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
+FOR UPDATE OF s,c`,
+				[digest(token)],
+			)
+		).rows[0];
+		if (!row) throw new Refusal("EXPIRED");
+		const balances = await db.query(
+			"SELECT resource,quantity FROM inventory WHERE colony_id=$1",
+			[row.id],
+		);
+		if (balances.rowCount !== 5) throw Error("Incomplete inventory");
+		const { lastCollect = 0, ...data } = row.state;
+		const player: Player = {
+			nextCommand: 1,
+			eggs: [],
+			...data,
+			mine:data.mine??createMine(data.buildings),combat: { ...initialCombat(), ...data.combat },
+			progress: { ...initialProgress(), ...data.progress },
+			id: row.id,
+			name: row.name,
+			resources: Object.fromEntries(
+				balances.rows.map((r) => [r.resource, r.quantity]),
+			),
+		};
+		const upgraded = restoreCreatures(player.creatures);
+		if (upgraded) {
+			const nav = navigation(player);
+			for (const c of player.creatures)
+				c.position = nav.spawn(c.position) ?? c.position;
+		}
+		let revision: string = row.revision;
+		if (command && command.commandId !== player.nextCommand)
+			return {
+				player,
+				message: "Comando antigo ou fora de ordem. Estado atualizado.",
+				stale: true,
+				revision,
+			};
+		const action = command?.action;
+		const now = row.current_time_db.getTime();
+		const previous = row.produced_at.getTime();
+		const eggCount = player.eggs.length;
+		const producedAt = settle(player, previous, now);
+		let message: string | undefined;
+		if (action) {
+			if (action.type === "collect" && now - lastCollect < 1000)
+				throw new Refusal("WAIT");
+			const result = act(player, action, now);
+			if (!result.ok) throw new Refusal("DENIED", { cause: result.message });
+			message = result.message;
+		}
+		if (
+			(!data.mine&&player.mine)||eggCount !== player.eggs.length ||
+			upgraded ||
+			producedAt !== previous ||
+			action
+		) {
+			const { id, name, resources, ...state } = player;
+			const updated = await db.query(
+				`UPDATE colonies SET state=$2,revision=revision+1,updated_at=now(),
+produced_at=GREATEST(produced_at,$3::timestamptz) WHERE id=$1 RETURNING revision`,
+				[
+					id,
+					{
+						...state,
+						lastCollect: action?.type === "collect" ? now : lastCollect,
+					},
+					new Date(producedAt),
+				],
+			);
+			revision = updated.rows[0].revision;
+			await saveResources(db, id, resources);
+		}
+		return { player, message, revision };
+	});
+}
+
+// A visit must not settle production or update either colony.
+export async function visitIdentity(token: string) {
+	if (!pool) throw Error();
+	const result = await pool.query(
+		`SELECT c.id FROM sessions s JOIN colonies c ON c.account_id=s.account_id
+WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()`,
+		[digest(token)],
+	);
+	if (!result.rowCount) throw new Refusal("EXPIRED");
+	return result.rows[0].id as string;
+}
+export async function readMap(ownerToken: string) {
+	if (!pool) throw Error();
+	const result = await pool.query(
+		`SELECT c.id,c.name,c.state->'buildings' AS buildings
+FROM sessions s JOIN colonies c ON c.account_id=s.account_id
+WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()`,
+		[digest(ownerToken)],
+	);
+	if (!result.rowCount) throw new Refusal("FORBIDDEN");
+	const { id, name, buildings } = result.rows[0];
+	return {
+		id,
+		name,
+		buildings: (buildings as Player["buildings"]).map(
+			({ type, x, y, level }) => ({ type, x, y, level }),
+		),
+	};
+}

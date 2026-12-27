@@ -1,0 +1,120 @@
+﻿import { settle } from "../dist/server/src/game.js";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { newPlayer, act } from "../dist/server/src/game.js";
+import { snapshotPlayer, placement } from "../dist/server/src/world.js";
+
+test("limites, terreno e colisões não alteram saldos, XP ou ocupação", () => {
+	const p = newPlayer("1", "Ana");
+	const before = structuredClone(p);
+	const build = { type: "build", building: "casa" };
+	for (const [x, y] of [
+		[-1, 2],
+		[0, -1],
+		[14, 0],
+		[0, 14],
+		[0.5, 0],
+		[NaN, 0],
+		[3, 10],
+		[10, 2],
+		[6, 6],
+	]) {
+		assert.equal(act(p, { ...build, x, y }).ok, false);
+		assert.deepEqual(p, before);
+	}
+	const { terrain, sources } = snapshotPlayer(p);
+	assert.equal(terrain.length, 14);
+	for (let y = 0; y < 14; y++) {
+		assert.equal(terrain[y].length, 14);
+		for (let x = 0; x < 14; x++) {
+			assert.equal(
+				!placement(p, { x, y }),
+				terrain[y][x] === "grass" &&
+					![
+						...p.buildings,
+						...sources,
+						...p.creatures.map((c) => c.position),
+					].some((pos) => pos.x === x && pos.y === y),
+			);
+		}
+	}
+	assert.ok(act(p, { ...build, x: 13, y: 13 }).ok);
+	assert.equal(act(p, { ...build, x: 13, y: 13 }).ok, false);
+});
+test("construção antiga sobre lago não modifica o terreno de outras colônias", () => {
+	const p = newPlayer("1", "Ana");
+	p.buildings.push({ type: "casa", level: 1, x: 3, y: 10 });
+	assert.equal(snapshotPlayer(p).terrain[10][3], "grass");
+	assert.equal(snapshotPlayer(newPlayer("2", "Bia")).terrain[10][3], "water");
+});
+
+test("capacidade, recompensa parcial, legado e saldo insuficiente", () => {
+	const p = newPlayer("1", "Ana");
+	p.resources.madeira = 230;
+	p.resources.pedra = 199;
+	p.resources.polen = 200;
+	assert.ok(act(p, { type: "collect" }).ok);
+	assert.equal(p.resources.madeira, 230);
+	assert.equal(p.resources.pedra, 200);
+	assert.equal(act(p, { type: "collect" }).ok, false);
+	assert.equal(p.xp, 2);
+	assert.ok(act(p, { type: "build", building: "deposito", x: 0, y: 0 }).ok);
+	assert.equal(snapshotPlayer(p).capacity, 300);
+	assert.ok(act(p, { type: "collect" }).ok);
+	assert.equal(p.resources.madeira, 217);
+	p.resources.cristal = 1;
+	const before = structuredClone(p);
+	assert.equal(
+		act(p, { type: "build", building: "laboratorio", x: 1, y: 0 }).ok,
+		false,
+	);
+	assert.deepEqual(p, before);
+});
+
+test("mover, melhorar e remover respeita estoque, terreno e centro", () => {
+	const p = newPlayer("1", "A");
+	const pos = { x: 1, y: 1 };
+	assert.ok(act(p, { ...pos, type: "build", building: "deposito" }).ok);
+	for (const type of ["move", "remove", "upgrade"])
+		assert.equal(act(p, { type, x: 6, y: 6, toX: 0, toY: 0 }).ok, false);
+	for (const [toX, toY] of [
+		[6, 6],
+		[3, 10],
+		[14, 0],
+	])
+		assert.equal(act(p, { type: "move", ...pos, toX, toY }).ok, false);
+	assert.ok(act(p, { type: "upgrade", ...pos }).ok);
+	assert.equal(snapshotPlayer(p).capacity, 400);
+	assert.equal(p.resources.pedra, 40);
+	assert.equal(act(p, { type: "upgrade", ...pos }).ok, false);
+	p.resources.pedra = 50;
+	assert.ok(act(p, { type: "upgrade", ...pos }).ok);
+	assert.equal(p.resources.pedra, 0);
+	assert.equal(act(p, { type: "upgrade", ...pos }).ok, false);
+	assert.ok(act(p, { type: "move", ...pos, toX: 0, toY: 0 }).ok);
+	assert.equal(placement(p, pos), undefined);
+	p.resources.agua = 201;
+	const remove = { type: "remove", x: 0, y: 0 };
+	assert.equal(act(p, remove).ok, false);
+	p.resources.agua = 200;
+	assert.ok(act(p, remove).ok);
+	assert.equal(p.buildings.length, 1);
+	assert.equal(p.resources.pedra, 0);
+});
+
+test("offline preserva fracao, limita tempo, nao duplica nem guarda excesso", () => {
+	const p = newPlayer("1", "A");
+	assert.equal(settle(p, 100, 99), 100);
+	assert.equal(settle(p, 100, 10099), 100);
+	const last = settle(p, 100, 25600);
+	assert.equal(last, 20100);
+	assert.equal(p.resources.madeira, 126);
+	const now = last + 900000;
+	assert.equal(settle(p, last, now), now);
+	assert.equal(p.resources.madeira, 200);
+	// 12 viagens de quatro ciclos com pausas de quatro ciclos a cada 16 de trabalho.
+	assert.equal(p.resources.pedra, 90 + 12 * 8);
+	p.resources.madeira = 10;
+	assert.equal(settle(p, now, now), now);
+	assert.equal(p.resources.madeira, 10);
+});

@@ -4,10 +4,28 @@
   "private": true,
   "description": "Protótipo multiplayer de gerenciamento de colônia isométrica",
   "scripts": {
-    "start": "node server/server.js",
-    "dev": "node server/server.js"
+    "build": "tsc",
+    "start": "npm run build && node --env-file-if-exists=.env dist/server/src/server.js",
+    "dev": "npm start",
+    "lint": "biome lint server/src shared/src client/src tests",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.js",
+    "migrate": "npm run build && node --env-file-if-exists=.env dist/server/src/migrate.js"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "pg": "^8.23.1",
+    "ws": "^8.18.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "typescript": "5.9"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
   }
 }
