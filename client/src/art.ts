@@ -238,3 +238,9 @@ export function mapEffects(project: (x: number, y: number) => Tile) {
 		},
 	};
 }
+
+export function workCountdown(remainingMs: number) {
+	if (remainingMs <= 0) return "";
+	if (remainingMs >= 1000) return `${Math.ceil(remainingMs / 1000)} s`;
+	return `0,${Math.min(9, Math.ceil(remainingMs / 100))} s`;
+}

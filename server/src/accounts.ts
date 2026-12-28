@@ -1,7 +1,7 @@
 import { restoreExchange, exchangeEggs } from "./eggExchange.js";
 import { emptySocial, changeSocial, notify } from "./social.js";
 import type { SocialCommand, Deal } from "../../shared/src/protocol.js";
-import { createMine } from "./world.js";
+import { createMine, generateLandscape, sources } from "./world.js";
 import { initialCombat } from "./combat.js";
 import { initialProgress } from "./progression.js";
 import { navigation } from "./navigation.js";
@@ -178,8 +178,11 @@ FOR UPDATE OF s,c`,
 			eggs: [],
 			nests: [],
 			...data,
+			sites: data.sites ?? sources,
 			exchange: restoreExchange(data.exchange, data.combat?.cleared),
-			mine: data.mine ?? createMine(data.buildings),
+			mine:
+				data.mine ??
+				createMine(data.buildings, generateLandscape(row.id), data.sites),
 			combat: { ...initialCombat(), ...data.combat },
 			progress: { ...initialProgress(), ...data.progress },
 			id: row.id,
@@ -234,7 +237,10 @@ FOR UPDATE OF s,c`,
 			legacyEgg ||
 			upgraded ||
 			(producedAt !== previous &&
-				(producedAt - previous + (data.workPhase ?? 0) * motionMs >= cycleMs ||
+				(producedAt -
+					previous +
+					(((data.workPhase ?? 0) * motionMs) % cycleMs) >=
+					cycleMs ||
 					beforeMotion !== JSON.stringify(player.creatures))) ||
 			action
 		) {
@@ -277,16 +283,18 @@ WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp(
 export async function readMap(ownerToken: string) {
 	if (!pool) throw Error();
 	const result = await pool.query(
-		`SELECT c.id,c.name,c.state->'buildings' AS buildings
+		`SELECT c.id,c.name,c.state->'buildings' AS buildings,c.state->'mine' AS mine,c.state->'sites' AS sites
 FROM sessions s JOIN colonies c ON c.account_id=s.account_id
 WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()`,
 		[digest(ownerToken)],
 	);
 	if (!result.rowCount) throw new Refusal("FORBIDDEN");
-	const { id, name, buildings } = result.rows[0];
+	const { id, name, buildings, mine, sites } = result.rows[0];
 	return {
 		id,
 		name,
+		mine,
+		sites,
 		buildings: (buildings as Player["buildings"]).map(
 			({ type, x, y, level }) => ({ type, x, y, level }),
 		),

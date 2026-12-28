@@ -1,6 +1,5 @@
-import type { Player } from "./game.js";
 import { size } from "../../shared/src/protocol.js";
-import { terrainFor } from "./world.js";
+import { terrainFor, type Landscape } from "./world.js";
 
 type Point = { x: number; y: number };
 const index = ({ x, y }: Point) => y * size + x;
@@ -13,7 +12,7 @@ export function neighbors({ x, y }: Point) {
 	].filter((p) => p.x >= 0 && p.y >= 0 && p.x < size && p.y < size);
 }
 
-export function navigation(p: Player) {
+export function navigation(p: Landscape) {
 	const terrain = terrainFor(p);
 	const occupied = new Set(p.buildings.map(index));
 	const free = (point: Point) =>
@@ -54,5 +53,5 @@ export function navigation(p: Player) {
 			Math.abs(pos.x - origin.x) + Math.abs(pos.y - origin.y);
 		return available.sort((a, b) => distance(a) - distance(b))[0] ?? null;
 	}
-	return { route, spawn };
+	return { route, spawn, terrain };
 }

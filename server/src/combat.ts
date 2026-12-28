@@ -1,7 +1,12 @@
-import { eggMarket } from "./reproduction.config.js";
+import { eggMarket } from "./config/reproduction.config.js";
 import type { Player } from "./game.js";
 import type { Creature } from "./creatures.js";
-import { encounters, maxRounds, fighters, skills } from "./combat.config.js";
+import {
+	encounters,
+	maxRounds,
+	fighters,
+	skills,
+} from "./config/combat.config.js";
 
 export function fighter(c: Creature) {
 	const base = fighters[c.species];

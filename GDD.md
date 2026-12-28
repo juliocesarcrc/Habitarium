@@ -143,6 +143,8 @@ A base 0.1 usa Canvas e ws com colônias em memória. Reproduza com Node 26.15.1
 ## 16. Mundo e economia do protótipo 0.3
 A grade fixa tem 14 × 14 células. Coordenadas inteiras começam em zero. A água e as rochas impedem a construção. Cada edifício ocupa uma célula. A colônia inicial mantém o centro em (6, 6).
 
+Na criação da colônia, o servidor usa o identificador aleatório do mapa para sortear a árvore, a flor, o ponto de pedra e a mina de cristais. Cada fonte ocupa uma célula de grama acessível, fora da área inicial e das margens de coleta. A nascente permanece em (5, 9). As posições ficam salvas na colônia e também aparecem nas visitas. A regeneração da mina altera apenas a reserva. Colônias antigas preservam a distribuição anterior.
+
 O custo de melhoria é o custo de construção multiplicado pelo nível atual, até o nível 3. O depósito amplia cada recurso em 100 unidades por nível acima da base de 200. Os demais efeitos de nível ficam para a progressão. Mover é gratuito e remover não reembolsa materiais. A produção offline usa o tempo do servidor, até 10 minutos por ausência. Esses parâmetros são provisórios para testes.
 
 ## 17. Sincronização e visitas do protótipo 0.4
@@ -158,35 +160,41 @@ Os trabalhadores percorrem a grade em quatro direções. A busca em largura calc
 
 O servidor recebe apenas a identidade e a célula pretendida no comando `walk`. A fonte determina a tarefa de um trabalhador. Um destino em grama interrompe a tarefa após a entrega de eventual carga. O movimento manual não consome energia de trabalho. A simulação recalcula rotas a cada segundo e salva a posição, o destino e o progresso econômico no estado da colônia. Um obstáculo que interrompe o único caminho cancela o destino manual.
 
-Os passos automáticos são percorridos em um segundo por grupo de células, conforme a velocidade da espécie. Cada grupo continua custando um ciclo de trabalho de dez segundos. A criatura pode aguardar na fonte ou no depósito até concluir o trabalho. A animação usa o trajeto confirmado e a [folha de 18 quadros](client/assets/walking.png). As visitas continuam sem exibir criaturas privadas.
+Os passos automáticos são percorridos em um segundo por grupo de células, conforme a velocidade da espécie. Para criaturas comuns, o ciclo de coleta dura 10 s no nível 1, 8 s no nível 2 e 6 s no nível 3. A colônia sincroniza os ciclos por nível, então uma tarefa pode começar com o ciclo já em andamento. A descarga em um depósito secundário leva dois segundos após a chegada. Se a célula também for vizinha ao centro, prevalece o prazo do centro. Ao chegar à grama vizinha ao centro, a criatura descarrega no passo seguinte, um segundo depois, sem esperar o próximo ciclo. O servidor desconta a energia pendente do retorno e preserva eventual custo restante. A criatura pode aguardar na fonte ou no depósito até concluir o trabalho. A animação usa o trajeto confirmado e a [folha de 63 quadros](client/assets/walking.png). As visitas continuam sem exibir criaturas privadas.
 
-Na própria colônia, a carga acompanha o trabalhador. Os ganhos líquidos de estoque aparecem no centro da colônia por 1,35 s. Construções, melhorias, evolução, conclusão do ninho, início de incubação, nascimento e fusão exibem avisos nas células correspondentes. O cliente compara estados confirmados e limita os avisos a 12 por vez. A primeira sincronização, as abas ocultas e o modo de movimento reduzido não geram esses efeitos.
+Na própria colônia, a carga acompanha o trabalhador. O servidor informa o tempo restante da coleta, mineração ou descarga. A interface atualiza a estimativa entre mensagens e só altera o saldo quando o servidor confirma a entrega. Os ganhos líquidos de estoque aparecem no centro da colônia por 1,35 s. Construções, melhorias, evolução, conclusão do ninho, início de incubação, nascimento e fusão exibem avisos nas células correspondentes. O cliente compara estados confirmados e limita os avisos a 12 por vez. A primeira sincronização, as abas ocultas e o modo de movimento reduzido não geram esses efeitos.
 
-Cada ciclo de trabalho consome uma unidade de energia. O descanso recupera quatro por ciclo até a capacidade da espécie. A carga só vira saldo ao chegar ao centro ou a um depósito, respeitando o espaço disponível. O excedente permanece com o indivíduo. A coleta manual permanece como bônus separado. A simulação usa o mesmo código online e offline, sem aplicar a antiga renda passiva por número de trabalhadores.
+Cada ciclo de trabalho consome uma unidade de energia. O descanso recupera quatro por ciclo até a capacidade da espécie. Só a descarga no centro gera saldo disponível. Para cargas recém-coletadas, o servidor descarta o excedente da entrega e também a carga em trânsito cujo estoque já encheu. Uma nova ordem válida tem prioridade. Ao atingir o limite, o trabalhador ativo passa a buscar o recurso comum acessível de menor saldo. Cristais são a última opção e exigem reserva na mina. Sem alternativa, aguarda espaço e reavalia a coleta. A troca mantém o custo do deslocamento e respeita a pausa manual. A coleta manual permanece como bônus separado. A simulação usa o mesmo código online e offline, sem aplicar a antiga renda passiva por número de trabalhadores.
 
 Lotação provisória de quatro indivíduos mais dois por nível de casa. A fusão verifica as vagas antes do pagamento. Remover uma casa exige que todas as criaturas continuem alojadas.
 
+### Transporte e raridade
+
+Os depósitos guardam materiais até a retirada. O carregador nasce com a tarefa de transporte e leva até 12 unidades em 3, 2 ou 1 s de carregamento por nível. Um trabalhador designado leva até 6 em 10, 8 ou 6 s. Só o centro credita o saldo. Nenhuma das duas classes pode assumir a outra.
+
+Sobre os tempos de coleta, mineração, carregamento e geração de ovos aplicam-se reduções de 0%, 10%, 20%, 30% e 40% conforme a raridade. A simulação admite décimos de segundo. Descarga, regeneração, incubação e combate permanecem independentes.
+
 ## 19. Reprodução e genética do protótipo 0.6
 
-As predefinições v1 estão em server/src/reproduction.config.ts. O catálogo em server/src/catalog.ts valida as regras. Os valores abaixo descrevem a configuração padrão provisória. Cada ação exige dois indivíduos distintos da mesma colônia e uma vaga. O servidor preserva os pais. Os novos indivíduos começam no nível 1.
+As predefinições v1 estão em server/src/config/reproduction.config.ts. O catálogo em server/src/catalog.ts valida as regras. Os valores abaixo descrevem a configuração padrão provisória. Cada ação exige dois indivíduos distintos da mesma colônia e uma vaga. O servidor preserva os pais. Os novos indivíduos começam no nível 1.
 
 ### Reprodução
 
-Ao menos um dos pais precisa ser reprodutor. A criação do ovo custa 10 de água e 10 de pólen. O ovo ocupa uma vaga enquanto pertencer à colônia. A incubação exige um comando explícito do dono. A remoção de casas respeita essa reserva. A espécie vem de um dos dois pais com chances iguais. Pais da mesma espécie sempre geram essa espécie. O servidor sorteia a espécie uma única vez ao iniciar a geração e divulga a raridade quando o ovo fica pronto. A espécie e os genes não são enviados diretamente antes da eclosão. Quando uma raridade tem apenas uma espécie, é possível deduzir o resultado. A simulação offline processa os ciclos anteriores ao nascimento antes de incluir o filhote.
+Ao menos um dos pais precisa ser reprodutor. A criação do ovo custa 10 de água e 10 de pólen. O ovo ocupa uma vaga enquanto pertencer à colônia. A incubação exige um comando explícito do dono. A remoção de casas respeita essa reserva. Na v9, dois progenitores comuns geram 83,98% de ovos comuns, 10% de incomuns, 5% de raros, 1% de épicos e 0,02% de lendários. Em cada raridade acima de comum, há uma espécie de cada classe e as quatro têm chances iguais. O arquivo server/src/config/egg-probabilities.config.ts define as chances e o bônus relativo de 10% por nível acima de comum, somado para os dois pais. A parcela comum é o restante. Um ovo comum herda a espécie de um dos pais comuns. Se nenhum pai for comum, cada espécie comum é igualmente provável. O servidor sorteia a espécie uma única vez ao iniciar a geração e divulga a raridade quando o ovo fica pronto. A espécie e os genes não são enviados diretamente antes da eclosão. A simulação offline processa os ciclos anteriores ao nascimento antes de incluir o filhote.
 
 ### Geração no ninho e profissão
 
-Na versão 4, o custo e a vaga são reservados ao iniciar a geração. Cada ninho mantém um processo independente. Os tempos base são 60, 120, 240, 480 e 720 segundos de comum a lendária. Usa-se a média dos tempos dos dois pais, com redução de 0%, 15% ou 30% conforme o nível do ninho. Esse cálculo considera ambos os pais sem revelar a espécie do ovo antes da conclusão.
+Na versão 9, o custo e a vaga são reservados ao iniciar a geração. Cada ninho mantém um processo independente. Os tempos base são 60, 54, 48, 42 e 36 segundos de comum a lendária. Usa-se a média dos tempos dos dois pais, com redução de 0%, 15% ou 30% conforme o nível do ninho. Esse cálculo considera ambos os pais sem revelar a espécie do ovo antes da conclusão.
 
 Todos os reprodutores envolvidos permanecem no ninho, indisponíveis para outra geração, fusão, evolução e combate. Ao terminar, recuperam a liberdade de uso e o ovo vai para o estoque. A incubação requer uma incubadora livre selecionada pelo dono, com uma vaga por unidade. Estruturas ocupadas não podem ser movidas, melhoradas ou removidas.
 
-Na v6, cada espécie tem uma classe obrigatória em `fixedRoles`. Lumifox e Musguito são trabalhadores, Aquafin e Cristalume são reprodutores, Brasecub e Estelisco são guerreiros. O servidor sorteia a espécie conforme a herança ou a receita de fusão. A classe decorre desse resultado. A colônia inicial continua com dois trabalhadores e um reprodutor.
+Na v9, cada espécie tem uma classe permanente em `fixedRoles`. Consulte o [plano das 20 combinações](docs/artes-classes.md). O servidor sorteia a espécie conforme a herança ou a receita de fusão. A classe decorre desse resultado. A colônia inicial continua com dois trabalhadores e um reprodutor.
 
 O carregamento corrige as classes antigas e encerra tarefas incompatíveis. A carga já coletada pode ser entregue. Reservas de ninhos seguem até o prazo original. Ovos existentes, inclusive em anúncios e incubadoras, conservam espécie, genes, raridade e prazos e seguem a classe atual da espécie ao eclodir.
 
 ### Incubação manual e mercado de ovos
 
-A versão 3 separa criação e incubação. O ovo guardado mantém a raridade sem iniciar o relógio. Ao iniciar a incubação, o servidor fixa o prazo e bloqueia o comércio permanentemente. Comum, incomum, rara, épica e lendária levam 60, 120, 300, 600 e 900 segundos. A faixa épica ainda não tem espécie. Ovos que já tinham prazo continuam incubando. Propostas antigas deixam de valer sem criar anúncios.
+A versão 3 separa criação e incubação. O ovo guardado mantém a raridade sem iniciar o relógio. Ao iniciar a incubação, o servidor fixa o prazo e bloqueia o comércio permanentemente. Comum, incomum, rara, épica e lendária levam 60, 120, 300, 600 e 900 segundos. O Ametilo é um trabalhador épico. Ovos que já tinham prazo continuam incubando. Propostas antigas deixam de valer sem criar anúncios.
 
 Cada primeira vitória concede Selos de Expedição uma vez, inclusive para colônias com vitórias anteriores. Não há geração periódica. A oferta de moeda por colônia é limitada a 14 selos nas quatro primeiras vitórias atuais. As taxas retiram moeda de circulação. O efeito dessa redução sobre o volume de vendas deve ser acompanhado no balanceamento.
 
@@ -196,15 +204,17 @@ O servidor bloqueia as colônias em ordem de ID e valida sessão, comando, propr
 
 ### Fusão
 
-Exige laboratório, 2 cristais e 15 de pólen. A ordem dos pais não altera as chances. A fusão é imediata e concede 25 XP. Apenas os pares abaixo são compatíveis.
+O arquivo [fusion.config.ts](server/src/config/fusion.config.ts) define as receitas, o custo, a construção necessária e o XP. A configuração atual exige laboratório, 2 cristais e 15 de pólen. A ordem dos pais não altera as chances. A fusão é imediata e concede 25 XP. Apenas os pares abaixo são compatíveis.
 
 | Par | Comum | Incomum | Rara | Lendária |
 | --- | --- | --- | --- | --- |
+| Lumifox + Aquafin | Cargol 100% | — | — | — |
+| Cargol + Lumifox | Bronzim 100% | — | — | — |
 | Lumifox + Musguito | Musguito 64,8% | Brasecub 35% | — | Estelisco 0,2% |
 | Aquafin + Musguito | Musguito 91,8% | — | Cristalume 8% | Estelisco 0,2% |
 | Aquafin + Brasecub | Aquafin 91% | — | Cristalume 8% | Estelisco 1% |
 
-Cada linha soma 10.000 unidades de probabilidade. A raridade decorre da espécie sorteada. O catálogo v1 ainda não inclui espécie épica.
+Cada linha soma 10.000 unidades de probabilidade. A raridade decorre da espécie sorteada. Ametilo não participa das receitas de fusão atuais.
 
 ### Herança e histórico
 
@@ -226,15 +236,21 @@ Cada nível exige 100 XP vezes o nível atual e preserva o excedente. Casa e lab
 
 O limite por recurso começa em 200. Cada nível de depósito acrescenta 100, ou 150 com Engenharia. O laboratório N1 dá acesso à Logística no nível 2 da colônia. O bônus de uma unidade por viagem se soma a duas por nível adicional do trabalhador. A carga em trânsito permanece igual. Laboratório N2 e colônia N3 liberam Engenharia e a segunda evolução após Logística.
 
-Trabalhadores e reprodutores evoluem até N3 com os mesmos custos e pré-requisitos. A evolução preserva a profissão. O reprodutor ganha os atributos de combate do novo nível e mantém as regras de reprodução. A coleta e a missão de evoluir um trabalhador continuam exclusivas dos trabalhadores.
+Trabalhadores, carregadores e reprodutores evoluem até N3 com os mesmos custos e pré-requisitos. A evolução preserva a profissão. O reprodutor ganha os atributos de combate do novo nível e mantém as regras de reprodução. A coleta e a missão de evoluir um trabalhador continuam exclusivas dos trabalhadores.
 
 O refino consome 15 pedras, 10 águas e 8 pólens por lote. Produz um cristal, ou dois a partir do nível 3. A feira alterna madeira e pedra por dia UTC e paga um cristal e 10 XP. O servidor recusa a operação inteira se faltar espaço. O último dia resgatado, as pesquisas e as metas ficam no estado persistente da colônia.
 
 Os valores são provisórios. A simulação em tests/progression.test.js cobre uma rota até Engenharia com dez coletas manuais, um nascimento, uma fusão e uma evolução, sem depender da feira.
 
+### Transporte de materiais
+
+Cada depósito mantém estoque local por recurso, com limite igual ao bônus de capacidade que fornece ao centro. A descarga local leva 2 s. O estoque acompanha a construção e impede sua remoção até ser esvaziado.
+
+O carregador tem classe própria e inicia o transporte automaticamente. Na raridade comum, um carregador retira até 12 unidades de um material em 3, 2 ou 1 s nos níveis 1, 2 e 3. Um trabalhador comum designado para transporte retira até 6 unidades em 10, 8 ou 6 s. A retirada ocorre no fim do carregamento. A criatura segue diretamente ao centro, descarrega em 1 s e conserva o excedente caso falte espaço.
+
 ### Mineração de cristais
 
-Cada colônia possui uma reserva de até cinco cristais compartilhada entre seus trabalhadores. A regeneração começa quando há espaço e repõe uma unidade a cada 12 ciclos, com o mesmo teto de 60 ciclos offline da produção. A extração exige três ciclos no local. Trocar de tarefa cancela a extração incompleta e preserva cargas já retiradas. A espera pela regeneração não consome energia.
+Cada colônia possui uma reserva de até cinco cristais compartilhada entre seus trabalhadores. A regeneração começa quando há espaço e repõe uma unidade a cada 12 ciclos, com o mesmo teto de 60 ciclos offline da produção. A extração exige três ciclos de coleta no local (30, 24 ou 18 segundos nos níveis 1, 2 e 3). Trocar de tarefa cancela a extração incompleta. Cristais já retirados seguem a regra de entrega e descarte das demais cargas. A espera pela regeneração não consome energia.
 
 O servidor desconta a unidade da mina ao criar a carga e credita o inventário na entrega. O limite de uma unidade por viagem independe de Logística e evolução para manter o cristal escasso. Posição, reserva, regeneração e trabalho parcial persistem junto da colônia.
 

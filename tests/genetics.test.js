@@ -1,10 +1,22 @@
 import { exchangeEggs } from "../dist/server/src/eggExchange.js";
-import { toWeight } from "../dist/server/src/catalog.js";
-import { reproduction } from "../dist/server/src/reproduction.config.js";
+import { commonParentsPercent } from "../dist/server/src/config/egg-probabilities.config.js";
+import {
+	eggTable,
+	commonEggWeights,
+	toWeight,
+} from "../dist/server/src/catalog.js";
+import { reproduction } from "../dist/server/src/config/reproduction.config.js";
 import { request, accountRequest } from "../dist/shared/src/protocol.js";
-import { validateCatalog, recipes, rules } from "../dist/server/src/catalog.js";
+import { fusion } from "../dist/server/src/config/fusion.config.js";
+import {
+	compileRecipes,
+	validateCatalog,
+	recipes,
+	rules,
+} from "../dist/server/src/catalog.js";
 import {
 	egg,
+	eggSpecies,
 	hatch,
 	finishNests,
 	generationMs,
@@ -38,7 +50,7 @@ test("genes do catálogo, atualização sem perda de carga e compatibilidade sim
 	assert.equal(p.creatures[0].cargo.amount, 3);
 	assert.ok(alleles.every((a) => a.length > 1));
 	assert.equal(recipe("lumifox", "mossling"), recipe("mossling", "lumifox"));
-	assert.equal(recipe("lumifox", "aquafin"), undefined);
+	assert.deepEqual(recipe("lumifox", "aquafin"), { cargol: rules.scale });
 });
 
 test("ovo reserva vaga e nasce uma vez pelo tempo do servidor", () => {
@@ -50,7 +62,7 @@ test("ovo reserva vaga e nasce uma vez pelo tempo do servidor", () => {
 		second: p.creatures[2].id,
 	};
 	assert.equal(act(p, { ...breed, second: p.creatures[1].id }, 100).ok, false);
-	assert.ok(act(p, breed, 100).ok);
+	assert.ok(act(p, breed, 100, () => 0).ok);
 	assert.equal(p.eggs.length, 0);
 	assert.equal(p.nests.length, 1);
 	assert.ok(!("egg" in snapshotPlayer(p).nests[0]));
@@ -75,6 +87,7 @@ test("ovo reserva vaga e nasce uma vez pelo tempo do servidor", () => {
 test("fusao sem receita nao cobra e os genes podem vir de pais diferentes", () => {
 	const p = newPlayer("1", "Ana");
 	const [a, b, c] = p.creatures;
+	c.species = "crystowl";
 	assert.ok(act(p, { type: "build", building: "laboratorio", x: 0, y: 0 }).ok);
 	const before = structuredClone(p);
 	assert.equal(act(p, { type: "fuse", first: a.id, second: c.id }).ok, false);
@@ -93,6 +106,26 @@ test("fusao sem receita nao cobra e os genes podem vir de pais diferentes", () =
 	);
 });
 
+test("configuração de fusão aceita os pais em qualquer ordem e recusa duplicatas", () => {
+	const pair = { "lumifox+aquafin": { cargol: 99.75, bronzim: 0.25 } };
+	assert.deepEqual(compileRecipes(pair), {
+		"aquafin+lumifox": { cargol: 9975, bronzim: 25 },
+	});
+	assert.throws(
+		() => compileRecipes({ ...pair, "aquafin+lumifox": { cargol: 100 } }),
+		/duplicada/,
+	);
+	assert.throws(
+		() => compileRecipes({ "aquafin+lumifox": { cargol: 99 } }),
+		/100%/,
+	);
+	assert.throws(
+		() => compileRecipes({ "aquafin+lumifox": { inexistente: 100 } }),
+		/inexistente/,
+	);
+	assert.equal(rules.requiredBuilding, fusion.requiredBuilding);
+	assert.equal(rules.fusionXp, fusion.xp);
+});
 test("recusa pesos negativos, pares impossiveis e soma incorreta", () => {
 	assert.doesNotThrow(() => validateCatalog(recipes));
 	for (const pair of ["lumifox+lumifox", "abc+mossling", "mossling+lumifox"])
@@ -194,7 +227,7 @@ test("nascimento entre ciclos é equivalente em lote e durante reconexões", () 
 	settle(copy, 60000, 180000);
 	assert.deepEqual(copy, p);
 });
-test("distribuições cobrem cada bilhete e respeitam frequências em 300 mil sorteios", () => {
+test("distribuições cobrem cada bilhete e respeitam frequências em 100 mil sorteios por par", () => {
 	for (const weights of Object.values(recipes)) {
 		const exact = {},
 			sample = {};
@@ -211,7 +244,7 @@ test("distribuições cobrem cada bilhete e respeitam frequências em 300 mil so
 		for (const [species, weight] of Object.entries(weights)) {
 			const probability = weight / rules.scale;
 			const sigma = Math.sqrt(count * probability * (1 - probability));
-			assert.ok(Math.abs(sample[species] - count * probability) < 7 * sigma);
+			assert.ok(Math.abs(sample[species] - count * probability) <= 7 * sigma);
 		}
 	}
 });
@@ -237,13 +270,137 @@ test("configuração converte porcentagens e valida duração, custo e XP", () =
 		reproduction.egg.incubationSeconds.Comum * 1000,
 	);
 	assert.equal(config.rules.mutation, toWeight(reproduction.mutationPercent));
-	assert.deepEqual(config.fusionCost, reproduction.fusion.cost);
+	assert.deepEqual(config.fusionCost, fusion.cost);
 });
 
+test("dois comuns têm as chances exatas nas 10.000 posições do sorteio", () => {
+	for (const other of ["aquafin", "lumifox", "mossling"]) {
+		const counts = {};
+		for (let ticket = 0; ticket < 10000; ticket++) {
+			const species = eggSpecies("aquafin", other, (n) =>
+				n === rules.eggScale ? ticket * 100 : ticket,
+			);
+			const rarity = SPECIES[species].rarity;
+			counts[rarity] = (counts[rarity] ?? 0) + 1;
+			if (rarity === "Comum")
+				assert.ok(species === "aquafin" || species === other);
+		}
+		assert.deepEqual(counts, {
+			Comum: 8398,
+			Incomum: 1000,
+			Rara: 500,
+			Épica: 100,
+			Lendária: 2,
+		});
+	}
+	for (const [ticket, parent] of [
+		[4999, "aquafin"],
+		[5000, "lumifox"],
+	]) {
+		const rolls = [839799, ticket];
+		assert.equal(
+			eggSpecies("aquafin", "lumifox", () => rolls.shift()),
+			parent,
+		);
+	}
+	assert.equal(
+		eggSpecies("crystowl", "lumifox", () => 9999),
+		"lumifox",
+	);
+	assert.equal(
+		eggSpecies("aquafin", "crystowl", () => 0),
+		"aquafin",
+	);
+});
+test("percentuais do par comum rejeitam excesso, negativos e precisão inválida", () => {
+	for (const Rara of [90, -1, 0.001, NaN])
+		assert.throws(() => commonEggWeights({ ...commonParentsPercent, Rara }));
+	assert.equal(
+		commonEggWeights({ Incomum: 0, Rara: 0, Épica: 0, Lendária: 100 }).Comum,
+		0,
+	);
+});
+test("o resultado épico fica salvo e eclode como Ametilo após dez minutos", () => {
+	const p = newPlayer("1", "Ana");
+	const [a, , b] = p.creatures;
+	assert.ok(
+		act(p, { type: "breed", ...nest, first: a.id, second: b.id }, 0, (n) =>
+			n === rules.eggScale ? 989800 : 0,
+		).ok,
+	);
+	assert.ok(!("egg" in snapshotPlayer(p).nests[0]));
+	const saved = JSON.parse(JSON.stringify(p));
+	finishNests(saved, 60000);
+	const [e] = snapshotPlayer(saved).eggs;
+	assert.equal(e.rarity, "Épica");
+	assert.ok(
+		act(saved, { type: "incubate", ...incubator, egg: e.id }, 60000).ok,
+	);
+	hatch(saved, 659999);
+	assert.equal(saved.eggs.length, 1);
+	hatch(saved, 660000);
+	const child = saved.creatures.at(-1);
+	assert.equal(child.species, "amethyst");
+	assert.equal(child.role, "trabalhador");
+	assert.equal(child.origin.version, 9);
+});
+function forceSpecies(species) {
+	const rank = rules.eggRanks.indexOf(SPECIES[species].rarity);
+	const ticket = rules.eggRanks
+		.slice(0, rank)
+		.reduce((sum, r) => sum + rules.eggWeights[rank][r], 0);
+	const pool = Object.keys(SPECIES).filter(
+		(k) => SPECIES[k].rarity === SPECIES[species].rarity,
+	);
+	return (n) =>
+		n === rules.eggScale
+			? ticket
+			: rank
+				? Math.ceil((pool.indexOf(species) * n) / pool.length)
+				: 0;
+}
+test("bônus proporcional, simétrico e exato para todos os pares", () => {
+	const ids = ["aquafin", "embercub", "crystowl", "amethyst", "starwhisp"];
+	for (const [i, a] of ids.entries())
+		for (const [j, b] of ids.entries()) {
+			const table = rules.eggWeights[i + j];
+			const factor = 100 + 10 * (i + j);
+			assert.deepEqual(table, {
+				Comum: 1000000 - 1602 * factor,
+				Incomum: 1000 * factor,
+				Rara: 500 * factor,
+				Épica: 100 * factor,
+				Lendária: 2 * factor,
+			});
+			let start = 0;
+			for (const [rarity, weight] of Object.entries(table)) {
+				for (const ticket of [start, start + weight - 1]) {
+					const roll = (n) => (n === rules.eggScale ? ticket : 0);
+					assert.equal(SPECIES[eggSpecies(a, b, roll)].rarity, rarity);
+				}
+				start += weight;
+			}
+			assert.equal(start, rules.eggScale);
+		}
+	for (const bonus of [-1, 0.2, NaN, 100])
+		assert.throws(() => eggTable(commonParentsPercent, bonus));
+	assert.equal(
+		eggSpecies("crystowl", "starwhisp", (n) =>
+			n === rules.eggScale ? 0 : n - 1,
+		),
+		"bronzim",
+	);
+});
 test("raridade do ovo segue a espécie e preserva o prazo dos ovos antigos", () => {
 	const p = newPlayer("1", "Ana");
 	let prior = 0;
-	for (const species of ["lumifox", "embercub", "crystowl", "starwhisp"]) {
+	for (const species of [
+		"lumifox",
+		"embercub",
+		"crystowl",
+		"amethyst",
+		"starwhisp",
+	]) {
 		p.creatures[0].species = species;
 		const a = {
 			type: "breed",
@@ -251,7 +408,7 @@ test("raridade do ovo segue a espécie e preserva o prazo dos ovos antigos", () 
 			first: p.creatures[0].id,
 			second: p.creatures[2].id,
 		};
-		assert.ok(act(p, a, 100, () => 0).ok);
+		assert.ok(act(p, a, 100, forceSpecies(species)).ok);
 		finishNests(p, p.nests[0].finishesAt);
 		const e = p.eggs[0];
 		assert.equal(e.rarity, SPECIES[species].rarity);
@@ -385,7 +542,7 @@ test("duas estruturas, reprodutores independentes e incubação por célula", ()
 	for (const site of [nest, next])
 		assert.ok(act(p, { type: "build", building: "ninho", ...site }).ok);
 	assert.ok(act(p, { type: "upgrade", ...next }).ok);
-	assert.ok(act(p, action, 0, (n) => n - 1).ok);
+	assert.ok(act(p, action, 0, (n) => (n >= rules.scale ? 6000 : n - 1)).ok);
 	const saved = structuredClone(p);
 	for (const forbidden of [
 		{ ...action, ...next },
@@ -427,11 +584,26 @@ test("duas estruturas, reprodutores independentes e incubação por célula", ()
 });
 test("classe por espécie em ovos antigos, novos e indivíduos salvos", () => {
 	const roles = {
+		cargol: "carregador",
+		bronzim: "guerreiro",
+		brotim: "trabalhador",
+		folina: "reprodutor",
+		trevol: "carregador",
+		azurim: "trabalhador",
+		zafiro: "guerreiro",
+		marol: "carregador",
+		violeta: "reprodutor",
+		noctis: "guerreiro",
+		nebul: "carregador",
+		solario: "trabalhador",
+		aurora: "reprodutor",
+		aureol: "carregador",
 		lumifox: "trabalhador",
 		mossling: "trabalhador",
 		aquafin: "reprodutor",
 		crystowl: "reprodutor",
 		embercub: "guerreiro",
+		amethyst: "trabalhador",
 		starwhisp: "guerreiro",
 	};
 	assert.deepEqual(rules.fixedRoles, roles);
@@ -444,7 +616,7 @@ test("classe por espécie em ovos antigos, novos e indivíduos salvos", () => {
 			p.creatures[2],
 			0,
 			1,
-			() => 0,
+			forceSpecies(species),
 		);
 		p.eggs.push(
 			{ ...e, readyAt: 100, version: 2, role: wrong },
@@ -494,6 +666,31 @@ test("reclassificação mantém o ninho ocupado e permite entregar a carga anter
 	assert.equal(c.activity, "idle");
 });
 test("tempo pela raridade dos dois pais", () => {
-	assert.equal(generationMs("starwhisp", "lumifox", 3), 273000);
-	assert.equal(generationMs("lumifox", "starwhisp", 3), 273000);
+	assert.equal(generationMs("starwhisp", "lumifox", 3), 33600);
+	assert.equal(generationMs("lumifox", "starwhisp", 3), 33600);
+});
+
+test("fusão de Aquafin com Lumifox cria carregador e preserva as classes dos pais", () => {
+	const p = newPlayer("1", "Ana"),
+		[a, , b] = p.creatures;
+	assert.ok(act(p, { type: "build", building: "laboratorio", x: 0, y: 0 }).ok);
+	assert.ok(act(p, { type: "fuse", first: b.id, second: a.id }).ok);
+	const child = p.creatures.at(-1);
+	assert.equal(child.species, "cargol");
+	assert.equal(child.role, "carregador");
+	assert.equal(child.transport, true);
+	assert.equal(a.role, "trabalhador");
+	assert.equal(b.role, "reprodutor");
+});
+test("geração acelera por raridade e preserva o desconto do ninho", () => {
+	for (const [i, id] of [
+		"aquafin",
+		"folina",
+		"crystowl",
+		"violeta",
+		"aurora",
+	].entries()) {
+		assert.equal(generationMs(id, id, 1), 60000 - 6000 * i);
+		assert.equal(generationMs(id, id, 3), 42000 - 4200 * i);
+	}
 });

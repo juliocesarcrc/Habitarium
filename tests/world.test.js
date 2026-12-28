@@ -1,3 +1,4 @@
+import { legacyPlayer } from "./legacy.js";
 import { settle } from "../dist/server/src/game.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -95,25 +96,34 @@ test("mover, melhorar e remover respeita estoque, terreno e centro", () => {
 	assert.equal(placement(p, pos), undefined);
 	p.resources.agua = 201;
 	const remove = { type: "remove", x: 0, y: 0 };
-	assert.equal(act(p, remove).ok, false);
+	const reason = snapshotPlayer(p).buildings.find(
+		(b) => b.type === "deposito",
+	).removalReason;
+	assert.match(reason, /estoque excedente/);
+	assert.deepEqual(act(p, remove), { ok: false, message: reason });
 	p.resources.agua = 200;
+	assert.equal(
+		snapshotPlayer(p).buildings.find((b) => b.type === "deposito")
+			.removalReason,
+		null,
+	);
 	assert.ok(act(p, remove).ok);
 	assert.equal(p.buildings.length, 1);
 	assert.equal(p.resources.pedra, 0);
 });
 
 test("offline preserva fracao, limita tempo, nao duplica nem guarda excesso", () => {
-	const p = newPlayer("1", "A");
+	const p = legacyPlayer("1", "A");
 	assert.equal(settle(p, 100, 99), 100);
 	assert.equal(settle(p, 100, 1099), 100);
 	const last = settle(p, 100, 25600);
 	assert.equal(last, 25100);
-	assert.equal(p.resources.madeira, 126);
+	assert.equal(p.resources.madeira, 132);
 	const now = last + 900000;
 	assert.equal(settle(p, last, now), now);
 	assert.equal(p.resources.madeira, 200);
-	// 12 viagens de quatro ciclos com pausas de quatro ciclos a cada 16 de trabalho.
-	assert.equal(p.resources.pedra, 90 + 12 * 8);
+	// Entregas rápidas no centro permitem completar os dois estoques.
+	assert.equal(p.resources.pedra, 200);
 	p.resources.madeira = 10;
 	assert.equal(settle(p, now, now), now);
 	assert.equal(p.resources.madeira, 10);

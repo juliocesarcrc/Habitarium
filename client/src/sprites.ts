@@ -10,6 +10,21 @@ const skinIds = [
 	"mineiro",
 	"lunar",
 	"rubra",
+	"ametista",
+	"cargol",
+	"bronzim",
+	"brotim",
+	"folina",
+	"trevol",
+	"azurim",
+	"zafiro",
+	"marol",
+	"violeta",
+	"noctis",
+	"nebul",
+	"solario",
+	"aurora",
+	"aureol",
 ] as const;
 export const sheets = {
 	walking: {
@@ -85,11 +100,26 @@ type Appearance = {
 
 // First skin is the default. Variants inherit the same species, role and rarity.
 export const appearances: Record<Species, Appearance> = {
+	cargol: { role: "carregador", rarity: "Comum", skins: ["cargol"] },
+	bronzim: { role: "guerreiro", rarity: "Comum", skins: ["bronzim"] },
+	brotim: { role: "trabalhador", rarity: "Incomum", skins: ["brotim"] },
+	folina: { role: "reprodutor", rarity: "Incomum", skins: ["folina"] },
+	trevol: { role: "carregador", rarity: "Incomum", skins: ["trevol"] },
+	azurim: { role: "trabalhador", rarity: "Rara", skins: ["azurim"] },
+	zafiro: { role: "guerreiro", rarity: "Rara", skins: ["zafiro"] },
+	marol: { role: "carregador", rarity: "Rara", skins: ["marol"] },
+	violeta: { role: "reprodutor", rarity: "Épica", skins: ["violeta"] },
+	noctis: { role: "guerreiro", rarity: "Épica", skins: ["noctis"] },
+	nebul: { role: "carregador", rarity: "Épica", skins: ["nebul"] },
+	solario: { role: "trabalhador", rarity: "Lendária", skins: ["solario"] },
+	aurora: { role: "reprodutor", rarity: "Lendária", skins: ["aurora"] },
+	aureol: { role: "carregador", rarity: "Lendária", skins: ["aureol"] },
 	lumifox: { role: "trabalhador", rarity: "Comum", skins: ["mineiro"] },
 	mossling: { role: "trabalhador", rarity: "Comum", skins: ["lenhador"] },
 	aquafin: { role: "reprodutor", rarity: "Comum", skins: ["seda"] },
 	crystowl: { role: "reprodutor", rarity: "Rara", skins: ["lunar"] },
 	embercub: { role: "guerreiro", rarity: "Incomum", skins: ["rubra"] },
+	amethyst: { role: "trabalhador", rarity: "Épica", skins: ["ametista"] },
 	starwhisp: { role: "guerreiro", rarity: "Lendária", skins: ["vespa"] },
 };
 

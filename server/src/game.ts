@@ -11,7 +11,7 @@ import {
 import { initialCombat, battle } from "./combat.js";
 import { emptySocial } from "./social.js";
 import { emptyExchange } from "./eggExchange.js";
-import { xp } from "./progression.config.js";
+import { xp } from "./config/progression.config.js";
 import { randomInt } from "node:crypto";
 import {
 	type NestJob,
@@ -30,28 +30,47 @@ import {
 import { recipe, rules, SPECIES } from "./catalog.js";
 export { SPECIES };
 import { navigation } from "./navigation.js";
-import { advance, simulate, stepsPerCycle } from "./work.js";
-import { depositBonus, capacity, upgradeCost } from "./economy.js";
+import {
+	advance,
+	discardFullCargo,
+	redirectFullWorkers,
+	simulate,
+	stepsPerCycle,
+} from "./work.js";
+import { upgradeCost } from "./economy.js";
 import { costs, grant, pay } from "./economy.js";
-import { createMine, placement, sourcesFor } from "./world.js";
-import { individual, housing } from "./creatures.js";
+import {
+	generateSites,
+	removalReason,
+	banksFor,
+	placement,
+	sourcesFor,
+} from "./world.js";
+import { individual, housing, type Resource } from "./creatures.js";
+import { precision, substeps } from "./workTiming.js";
 import { motionMs, type Action } from "../../shared/src/protocol.js";
 
+export type Building = {
+	type: string;
+	x: number;
+	y: number;
+	level: number;
+	stock?: Partial<Record<Resource, number>>;
+};
 export function newPlayer(id: string, name: string) {
-	return {
+	const player = {
 		id,
 		nextCommand: 1,
 		workPhase: 0,
 		exchange: emptyExchange(),
 		social: emptySocial(),
-		mine: createMine([{ x: 6, y: 6 }]),
 		combat: initialCombat(),
 		progress: initialProgress(),
 		eggs: [] as Egg[],
 		nests: [] as NestJob[],
 		name: String(name || "Explorador").slice(0, 18),
 		resources: { madeira: 120, pedra: 90, agua: 80, polen: 60, cristal: 8 },
-		buildings: [{ type: "centro", x: 6, y: 6, level: 1 }],
+		buildings: [{ type: "centro", x: 6, y: 6, level: 1 }] as Building[],
 		creatures: [
 			individual("lumifox", 0),
 			individual("mossling", 1),
@@ -61,6 +80,9 @@ export function newPlayer(id: string, name: string) {
 		level: 1,
 		lastAction: Date.now(),
 	};
+	const { route, terrain } = navigation(player);
+	const home = route([player.creatures[0].position]);
+	return { ...player, ...generateSites(id, terrain, (pos) => !!home(pos, 0)) };
 }
 export type Player = ReturnType<typeof newPlayer>;
 export function act(
@@ -68,7 +90,7 @@ export function act(
 	action: Action,
 	now = Date.now(),
 	roll: Roll = randomInt,
-) {
+): { ok: boolean; message: string | undefined } {
 	let message: string | undefined;
 	if (action.type === "incubate") {
 		if (
@@ -118,50 +140,85 @@ export function act(
 		const c = p.creatures.find((c) => c.id === action.creature);
 		if (!c || c.activity === "nesting") return reject("Criatura indisponível.");
 		const target = { x: action.x, y: action.y };
-		const path = navigation(p).route([target])(c.position, 0);
+		const nav = navigation(p);
+		const path = nav.route([target])(c.position, 0);
 		if (!path) return reject("Escolha uma célula de grama acessível.");
 		const source = sourcesFor(p).find((s) => sameSite(s, target));
 		if (source && c.role !== "trabalhador")
 			return reject("Somente trabalhadores podem coletar.");
-		if (source)
-			return act(
+		const site =
+			source ??
+			(c.role === "trabalhador" &&
+				banksFor(p, nav.terrain).find((s) => sameSite(s, target)));
+		if (site) {
+			const result = act(
 				p,
-				{ type: "assign", creature: c.id, task: source.resource },
+				{ type: "assign", creature: c.id, task: site.resource },
 				now,
 				roll,
 			);
+			if (
+				result.ok &&
+				c.task === site.resource &&
+				(site.resource === "agua" || site.resource === "pedra")
+			)
+				c.gatherAt = target;
+			return result;
+		}
+		discardFullCargo(p, c);
+		delete c.gatherAt;
+		delete c.transport;
+		delete c.pickup;
 		c.task = null;
 
 		delete c.miningTicks;
 		if (path.arrived && !c.cargo) delete c.destination;
 		else c.destination = target;
-		if (c.activity !== "resting")
+		if (c.activity !== "resting" && c.activity !== "unloading")
 			c.activity = c.cargo ? "carrying" : c.destination ? "walking" : "idle";
 		message = c.cargo
 			? "A criatura entregará a carga antes de seguir até o destino."
 			: "Destino atualizado.";
 	} else if (action.type === "assign") {
 		const worker = p.creatures.find((c) => c.id === action.creature);
-		if (worker?.role !== "trabalhador")
+		if (
+			!worker ||
+			(worker.role !== "trabalhador" &&
+				!(
+					worker.role === "carregador" &&
+					(action.task === null || action.task === "transporte")
+				))
+		)
 			return reject("Selecione um trabalhador da sua col\u00f4nia.");
 		if (worker.activity === "nesting")
 			return reject("Aguarde a conclusão do ninho.");
 		if (action.task === "cristal" && !p.mine)
 			return reject("Não há espaço para uma mina.");
+		const discarded = discardFullCargo(p, worker);
 		if (worker.task !== action.task) {
 			delete worker.miningTicks;
 		}
 		delete worker.destination;
-		worker.task = action.task;
-		if (worker.activity !== "resting")
+		delete worker.gatherAt;
+		delete worker.pickup;
+		if (action.task === "transporte") {
+			worker.transport = true;
+			worker.task = null;
+		} else {
+			delete worker.transport;
+			worker.task = action.task;
+		}
+		if (worker.activity !== "resting" && worker.activity !== "unloading")
 			worker.activity = worker.cargo
 				? "carrying"
-				: worker.task
+				: worker.task || worker.transport
 					? "walking"
 					: "idle";
 		message = worker.cargo
 			? "A nova tarefa come\u00e7a depois da entrega."
-			: "Tarefa atualizada.";
+			: discarded
+				? "Estoque cheio. Carga descartada e tarefa atualizada."
+				: "Tarefa atualizada.";
 	} else if (action.type === "build") {
 		const { x, y, building } = action;
 		const error = placement(p, action);
@@ -192,19 +249,8 @@ export function act(
 			b.level++;
 			p.xp += xp.upgrade;
 		} else {
-			if (
-				b.type === "deposito" &&
-				Object.values(p.resources).some(
-					(q) => q > capacity(p) - depositBonus(p) * b.level,
-				)
-			)
-				return reject("Use o estoque excedente antes de remover o depósito.");
-			if (
-				b.type === "casa" &&
-				p.creatures.length + p.eggs.length + p.nests.length >
-					housing(p.buildings.filter((other) => other !== b))
-			)
-				return reject("Faltam vagas para remover esta casa.");
+			const reason = removalReason(p, b);
+			if (reason) return reject(reason);
 			p.buildings.splice(p.buildings.indexOf(b), 1);
 		}
 	} else if (action.type === "collect") {
@@ -290,7 +336,8 @@ export function act(
 			p.xp += rules.fusionXp;
 			message = `Nasceu uma nova criatura: ${SPECIES[species].name}!`;
 		}
-	}
+	} else return reject("Ação desconhecida.");
+	redirectFullWorkers(p);
 	levelUp(p);
 	p.nextCommand++;
 	p.lastAction = now;
@@ -305,12 +352,14 @@ export function produce(p: Player, cycles = 1) {
 export const cycleMs = motionMs * stepsPerCycle;
 const maxOfflineCycles = 60;
 export function settle(p: Player, from: number, now: number) {
-	const elapsed = Math.floor((now - from) / motionMs);
+	const quantum = motionMs / precision(p);
+	const elapsed = Math.floor((now - from) / quantum);
 	if (elapsed < 0) return from;
-	const end = from + elapsed * motionMs;
-	const skipped = Math.max(0, elapsed - maxOfflineCycles * stepsPerCycle);
-	let cursor = from + skipped * motionMs;
-	p.workPhase = ((p.workPhase ?? 0) + skipped) % stepsPerCycle;
+	const end = from + elapsed * quantum;
+	const skipped = Math.max(0, end - from - maxOfflineCycles * cycleMs);
+	let cursor = from + skipped;
+	p.workPhase =
+		Math.round(((p.workPhase ?? 0) + skipped / motionMs) * substeps) / substeps;
 	// Process ticks ending at or before each birth before adding the new creature.
 	const births = [
 		...new Set(
@@ -320,7 +369,7 @@ export function settle(p: Player, from: number, now: number) {
 		),
 	].sort((a, b) => a - b);
 	for (const time of births) {
-		const steps = Math.floor((time - cursor) / motionMs);
+		const steps = (Math.floor((time - cursor) / quantum) * quantum) / motionMs;
 		if (steps > 0) {
 			advance(p, steps);
 			cursor += steps * motionMs;

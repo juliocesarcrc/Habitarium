@@ -1,18 +1,33 @@
-import { fixedRoles, population } from "./reproduction.config.js";
+import { fixedRoles, population } from "./config/reproduction.config.js";
 import { SPECIES, type Genome, type Species } from "./catalog.js";
 import { randomUUID } from "node:crypto";
 
 export const traits = {
+	cargol: { speed: 2, load: 6, energy: 12 },
+	bronzim: { speed: 2, load: 6, energy: 12 },
+	brotim: { speed: 2, load: 6, energy: 12 },
+	folina: { speed: 2, load: 6, energy: 12 },
+	trevol: { speed: 2, load: 6, energy: 12 },
+	azurim: { speed: 2, load: 6, energy: 12 },
+	zafiro: { speed: 2, load: 6, energy: 12 },
+	marol: { speed: 2, load: 6, energy: 12 },
+	violeta: { speed: 2, load: 6, energy: 12 },
+	noctis: { speed: 2, load: 6, energy: 12 },
+	nebul: { speed: 2, load: 6, energy: 12 },
+	solario: { speed: 2, load: 6, energy: 12 },
+	aurora: { speed: 2, load: 6, energy: 12 },
+	aureol: { speed: 2, load: 6, energy: 12 },
 	lumifox: { speed: 2, load: 6, energy: 12 },
 	mossling: { speed: 1, load: 8, energy: 16 },
 	aquafin: { speed: 2, load: 5, energy: 14 },
 	embercub: { speed: 2, load: 7, energy: 14 },
 	crystowl: { speed: 2, load: 8, energy: 16 },
+	amethyst: { speed: 2, load: 9, energy: 18 },
 	starwhisp: { speed: 3, load: 10, energy: 20 },
 };
 
-export type Role = "trabalhador" | "reprodutor" | "guerreiro";
-type Resource = "madeira" | "pedra" | "agua" | "polen" | "cristal";
+export type Role = "carregador" | "trabalhador" | "reprodutor" | "guerreiro";
+export type Resource = "madeira" | "pedra" | "agua" | "polen" | "cristal";
 type Activity =
 	| "nesting"
 	| "mining"
@@ -21,6 +36,8 @@ type Activity =
 	| "walking"
 	| "carrying"
 	| "gathering"
+	| "loading"
+	| "waiting"
 	| "unloading"
 	| "blocked"
 	| "resting"
@@ -42,14 +59,23 @@ export type Creature = {
 	role: Role;
 	level: number;
 	position: { x: number; y: number };
+	gatherAt?: { x: number; y: number };
 	destination?: { x: number; y: number };
 	trail?: { x: number; y: number }[];
 	travelCost?: number;
 	miningTicks?: number;
+	transport?: boolean;
+	pickup?: { x: number; y: number; resource: Resource; elapsed: number };
 	task: Resource | null;
 	energy: number;
 	activity: Activity;
-	cargo: { resource: Resource; amount: number } | null;
+	cargo: {
+		resource: Resource;
+		amount: number;
+		phase?: number;
+		fromDepot?: boolean;
+		unloadSteps?: number;
+	} | null;
 };
 
 export function individual(
@@ -64,6 +90,7 @@ export function individual(
 		species,
 		genes: [...SPECIES[species].genes],
 		role,
+		...(role === "carregador" ? { transport: true } : {}),
 		level: 1,
 		position: [
 			{ x: 5, y: 6 },
@@ -82,9 +109,17 @@ export function individual(
 export function restoreCreatures(creatures: Creature[]) {
 	let changed = false;
 	for (const [index, c] of creatures.entries()) {
+		// Preserve pre-v9 haulers as dedicated creatures of the same rarity.
+		if (c.role === "carregador" && fixedRoles[c.species] === "trabalhador") {
+			c.species = SPECIES[c.species].rarity === "Épica" ? "nebul" : "cargol";
+			changed = true;
+		}
 		if (c.role !== fixedRoles[c.species]) {
 			c.role = fixedRoles[c.species];
 			c.task = null;
+			delete c.transport;
+			delete c.pickup;
+			delete c.gatherAt;
 			delete c.miningTicks;
 			if (c.activity !== "nesting") c.activity = c.cargo ? "carrying" : "idle";
 			changed = true;

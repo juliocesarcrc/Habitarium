@@ -59,7 +59,7 @@
 <div class="canvas-wrap" tabindex="0" role="group" aria-label="Mapa da colônia" aria-describedby="map-keys tile"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas>
 
       </div>
-      <div class="map-controls"><strong id="map-creature" role="status"></strong><span>Arraste a criatura até a grama ou leve um trabalhador a uma fonte. Arraste o fundo para navegar. Use a roda ou a pinça para ampliar.</span><span id="map-keys">Com o mapa em foco, use as setas para escolher uma célula, Enter para construir e Esc para cancelar.</span></div>
+      <div class="map-controls"><strong id="map-creature" role="status"></strong><span>Arraste a criatura até a grama ou leve um trabalhador a uma fonte, à margem do lago ou ao sopé das montanhas. Para abrir o menu de uma criatura ou construção, clique com o botão direito ou mantenha o toque. Arraste o fundo para navegar. Use a roda ou a pinça para ampliar.</span><span id="map-keys">Com o mapa em foco, use as setas para escolher uma célula, Enter para construir, Shift + F10 para abrir o menu e Esc para cancelar.</span></div>
       <div class="toolbar">
         <button class="active" data-tool="select">⌖ Selecionar</button>
         <button data-tool="casa">⌂ Casa <small>35 madeira</small></button>
@@ -72,7 +72,7 @@
       <div id="building-actions" class="toolbar" hidden>
 <button id="move">Mover</button>
 <button id="upgrade">Melhorar</button>
-<button id="remove">Remover</button>
+<button id="remove">Demolir</button>
 </div>
 <section id="facility" hidden>
 <strong id="facility-title"></strong>
@@ -104,8 +104,8 @@
       <section id="worker-panel" class="side-card"><h2>Suas criaturas <span id="creature-count">3</span></h2><div id="creatures" class="creature-list"></div>
 <label for="task" id="task-label">Selecione um trabalhador</label>
 <select id="task" disabled>
-<option value="">Descansar</option><option value="madeira">Madeira</option><option value="pedra">Pedra</option><option value="agua">&Aacute;gua</option><option value="polen">P&oacute;len</option><option value="cristal" disabled>Cristais</option>
-</select><p id="mine-info" class="muted" hidden></p></section>
+<option value="">Descansar</option><option value="transporte">Transportar ao centro</option><option value="madeira">Madeira</option><option value="pedra">Pedra</option><option value="agua">&Aacute;gua</option><option value="polen">P&oacute;len</option><option value="cristal" disabled>Cristais</option>
+</select><p id="transport-info" class="muted" hidden></p><div id="depot-info" class="muted" hidden></div><p id="mine-info" class="muted" hidden></p></section>
       <section id="breeding-panel" class="side-card"><h2>Reprodução e fusão</h2><p class="muted">Escolha dois indivíduos. Confira as chances e os requisitos antes de confirmar.</p>
         <label for="parent-a">Primeira criatura</label><select id="parent-a"></select>
         <label for="parent-b">Segunda criatura</label><select id="parent-b"></select>
@@ -163,6 +163,42 @@
 <section class="side-card"><h2>Jogadores online</h2><div id="players" class="players"><span class="muted">Aguardando jogadores...</span></div></section>
     </aside>
   </main>
+  <dialog class="map-menu" id="creature-menu" aria-labelledby="creature-name">
+    <header><div id="creature-icon"></div><div><strong id="creature-name"></strong><small id="creature-role"></small></div>
+      <button class="map-close" id="creature-close" aria-label="Fechar menu">×</button>
+    </header>
+    <p id="creature-status"></p>
+    <button id="creature-next">Alternar criatura</button>
+    <button id="creature-nest">Abrir ninho</button>
+    <details id="creature-info"><summary>Ver informações</summary><p></p></details>
+    <div id="creature-jobs">
+      <label for="creature-task">Tarefa</label>
+      <select id="creature-task"></select>
+      <button id="creature-assign">Aplicar</button>
+    </div>
+    <button id="creature-move">Escolher destino</button>
+    <button id="creature-evolve">Evoluir<small></small></button>
+    <button id="creature-pair">Reprodução e fusão</button>
+    <button id="creature-team"></button>
+  </dialog>
+  <dialog class="map-menu" id="building-menu" aria-labelledby="building-name">
+    <header><div id="building-icon"></div><div><strong id="building-name"></strong><small id="building-level"></small></div>
+      <button class="map-close" id="building-close" aria-label="Fechar menu">×</button>
+    </header>
+    <div id="building-options">
+      <div id="building-stock" hidden></div>
+      <details id="building-info"><summary>Ver informações</summary><p></p></details>
+      <div id="building-links"></div>
+      <button id="building-upgrade">Melhorar<small></small></button>
+      <button id="building-move">Mover</button>
+      <button id="building-remove">Demolir<small></small></button>
+    </div>
+    <div id="building-confirm" hidden>
+      <p>Demolir esta construção? Os recursos não serão devolvidos.</p>
+      <button id="building-cancel">Cancelar</button>
+      <button id="building-accept">Confirmar demolição</button>
+    </div>
+  </dialog>
   <dialog id="visit" aria-labelledby="visit-title">
     <h2 id="visit-title"></h2>
     <canvas id="visit-map" width="960" height="650" aria-label="Mapa da visita"></canvas>

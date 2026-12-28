@@ -113,3 +113,34 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds,#egg-status{line-he
 .guide-row button{min-height:44px}
 #guide :focus-visible,.canvas-wrap:focus-visible,.toolbar button:focus-visible{outline:3px solid #185983;outline-offset:2px}
 @media(max-width:520px){.guide-row button{width:100%}}
+
+#world{-webkit-touch-callout:none}
+.map-menu{position:fixed;inset:auto;margin:0;width:min(284px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;padding:6px;border:1px solid #cfdfd7;border-radius:16px;box-shadow:0 12px 40px #183d3840;color:#233f42;font-size:14px}
+.map-menu::backdrop{background:#19383921}
+.map-menu header{display:flex;align-items:center;gap:10px;background:#e7f4eb;padding:8px;border-radius:11px}
+.map-menu strong{font-size:16px}
+.map-menu small{display:block;font-weight:600;color:#536961;font-size:12px;margin-top:2px}
+.map-menu button,.map-menu summary{display:block;cursor:pointer;border:0;background:transparent;font:inherit;font-weight:800;width:100%;text-align:left;color:inherit;min-height:44px;border-radius:9px;padding:11px 12px}
+.map-menu summary{display:list-item;font-weight:600}
+.map-menu button:hover:enabled,.map-menu summary:hover{background:#eef6f2}
+.map-menu button:focus-visible,.map-menu summary:focus-visible{outline:2px solid #347b59;outline-offset:-3px}
+.map-menu .map-close{margin-left:auto;width:40px;text-align:center;font-size:24px;padding:0}
+.map-menu p{margin:4px 12px 12px;line-height:1.5}
+#building-links{color:#226b48;border-bottom:1px solid #dce9e2}
+.map-menu #building-remove,.map-menu #building-accept{color:#ad352d}
+.map-menu button:disabled{color:#788580;cursor:default}
+#building-confirm{padding-top:10px}
+
+#creature-status{margin:10px 12px;color:#41645a;font-size:13px}
+#creature-jobs{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:8px 10px;border-block:1px solid #dce9e2}
+#creature-jobs label{grid-column:1/-1;font-weight:800;font-size:12px}
+#creature-task{min-width:0;padding:8px;border:1px solid #b7cdc3;border-radius:8px;background:white;color:inherit;font:inherit}
+#creature-jobs button{background:#347b59;color:white;text-align:center}
+#creature-jobs button:hover:enabled{background:#286748}
+#creature-next,#creature-nest{color:#226b48}
+
+#building-stock{margin:10px 4px 6px}
+#building-stock small{padding:4px 8px}
+.depot-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #e4ece8;font-size:12px;white-space:nowrap}
+.depot-stock{display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0;list-style:none}
+.depot-stock li{display:inline-flex;align-items:center;gap:4px;background:#f1f6f4;border:1px solid #dceae2;border-radius:10px;padding:4px 7px;color:#234b3e;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}

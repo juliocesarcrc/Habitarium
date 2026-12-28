@@ -1,5 +1,5 @@
-import { reproduction, laboratoryCost } from "./reproduction.config.js";
-import { bonuses } from "./progression.config.js";
+import { reproduction, laboratoryCost } from "./config/reproduction.config.js";
+import { bonuses } from "./config/progression.config.js";
 export function depositBonus(p: Player) {
 	return (
 		storageBonus +

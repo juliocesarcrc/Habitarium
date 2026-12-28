@@ -1,6 +1,14 @@
+import { drawLandscape } from "./landscape.js";
 import { creatureSkin, appearances } from "./sprites.js";
 import { pickCreature, setupCamera, sampleTrail } from "./camera.js";
-import { badge, loadArt, paint, colonyCues, mapEffects } from "./art.js";
+import {
+	badge,
+	loadArt,
+	paint,
+	colonyCues,
+	mapEffects,
+	workCountdown,
+} from "./art.js";
 import { connect } from "./network.js";
 const effects = mapEffects(iso);
 const element = (id) => document.getElementById(id);
@@ -28,6 +36,7 @@ const speciesEmoji = {
 	aquafin: "🐟",
 	embercub: "🐾",
 	crystowl: "🦉",
+	amethyst: "💜",
 	starwhisp: "✨",
 };
 let visitMap = null;
@@ -51,6 +60,7 @@ loadArt(refreshMaps).then(() => {
 	if (state) renderUI();
 });
 let selectedCreatureId = null;
+let walkOrder = null;
 let selected = null,
 	moving = false;
 let state = null,
@@ -78,6 +88,7 @@ const {
 			if (cues.length) sound.signal(cues[0].kind);
 		}
 		trackMovement(previous, msg.player);
+		trackWork(previous, msg.player);
 		state = { nests: [], eggs: [], sources: [], ...msg.player };
 		if (guidedTool && state.buildings.some((b) => b.type === guidedTool))
 			document.querySelector('[data-tool="select"]').click();
@@ -139,6 +150,11 @@ const {
 	}
 	if (msg.type === "offline") {
 		synced = false;
+		workClocks.clear();
+		clearInterval(workTimer);
+		buildingMenu.close();
+		creatureMenu.close();
+		walkOrder = null;
 		sound.pause();
 		effects.clear();
 		travel.clear();
@@ -181,9 +197,10 @@ function polygon(ctx, points, fill, stroke = "#ffffff55") {
 }
 function drawTile(ctx, map, x, y) {
 	const p = iso(x, y);
-	const terrain = map.terrain[y][x];
 	const tile =
-		terrain === "grass" && (x + 3 * y) % 11 === 0 ? "flowers" : terrain;
+		map.terrain[y][x] === "grass" && (x + 3 * y) % 11 === 0
+			? "flowers"
+			: "grass";
 	if (paint(ctx, "terrain", tile, p.x - 32.5, p.y - 0.5, 65, 33)) {
 		if (map === state && selected?.x === x && selected.y === y) {
 			polygon(
@@ -286,6 +303,7 @@ function drawMap(ctx, map) {
 			const y = s - x;
 			if (y >= 0 && y < ROWS) drawTile(ctx, map, x, y);
 		}
+	drawLandscape(ctx, map.terrain, iso);
 	for (const source of map.sources ?? []) {
 		const p = iso(source.x, source.y);
 		ctx.save();
@@ -351,6 +369,79 @@ function drawMap(ctx, map) {
 }
 const creatureTargets = [];
 const travel = new Map();
+const workClocks = new Map();
+let workTimer;
+function trackWork(previous, next) {
+	if (previous?.creatures === next.creatures) return;
+	const now = performance.now();
+	const before = new Map(workClocks);
+	workClocks.clear();
+	for (const c of next.creatures) {
+		if (!c.workLeftMs) continue;
+		const resource = c.cargo?.resource ?? c.pickup?.resource ?? c.task;
+		const old = before.get(c.id);
+		const ongoing =
+			old &&
+			old.resource === resource &&
+			old.activity === c.activity &&
+			old.left >= c.workLeftMs;
+		const until = now + c.workLeftMs;
+		workClocks.set(c.id, {
+			resource,
+			activity: c.activity,
+			left: c.workLeftMs,
+			until: ongoing ? Math.min(old.until, until) : until,
+			total: ongoing ? old.total : c.workLeftMs,
+		});
+	}
+	clearInterval(workTimer);
+	if (workClocks.size)
+		workTimer = setInterval(() => {
+			if (document.hidden) return;
+			const time = performance.now();
+			for (const label of element("creatures").querySelectorAll(
+				"[data-work]",
+			)) {
+				const text = workText(label.dataset.work, time);
+				if (label.textContent !== text) label.textContent = text;
+			}
+			if (!animation) drawCreatures();
+			if ([...workClocks.values()].every((clock) => clock.until <= time))
+				clearInterval(workTimer);
+		}, 100);
+}
+function workText(id, now) {
+	const clock = workClocks.get(id);
+	if (!clock) return "";
+	return ` · ${workCountdown(clock.until - now) || "Finalizando"}`;
+}
+function drawWork(ctx, clock, p, now) {
+	const left = Math.max(0, clock.until - now);
+	const roundedLeft = Math.ceil(left / 100) * 100;
+	const fraction =
+		1 - (reducedMotion.matches ? roundedLeft : left) / clock.total;
+	const scale = Math.max(1, Math.min(1.65, 760 / canvas.clientWidth));
+	ctx.save();
+	ctx.translate(p.x, p.y - 16);
+	ctx.scale(scale, scale);
+	ctx.beginPath();
+	ctx.roundRect(-28, -25, 56, 25, 8);
+	ctx.fillStyle = "#183843f5";
+	ctx.fill();
+	ctx.strokeStyle = "#fff9dc";
+	ctx.lineWidth = 1;
+	ctx.stroke();
+	paint(ctx, "icons", clock.resource, -24, -24, 17);
+	ctx.textAlign = "center";
+	ctx.fillStyle = "white";
+	ctx.font = "bold 11px system-ui";
+	ctx.fillText(workCountdown(left) || "…", 9, -11);
+	ctx.fillStyle = "#536e78";
+	ctx.fillRect(-22, -7, 44, 4);
+	ctx.fillStyle = clock.activity === "unloading" ? "#ffd472" : "#7df1b0";
+	ctx.fillRect(-22, -7, 44 * Math.max(0, fraction), 4);
+	ctx.restore();
+}
 let dragPreview = null;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 function stopMotion() {
@@ -431,6 +522,7 @@ function drawCreatures() {
 		if (!groups.has(key)) groups.set(key, []);
 		groups.get(key).push(c);
 	}
+	const indicators = [];
 	for (const group of groups.values()) {
 		const c = group.find((c) => c.id === selectedCreatureId) ?? group[0];
 		const p = iso(c.position.x, c.position.y);
@@ -477,7 +569,10 @@ function drawCreatures() {
 			ctx.textAlign = "center";
 			ctx.fillText(speciesEmoji[c.species] || "✦", p.x, p.y + 2);
 		}
-		if (c.cargo) paint(ctx, "icons", c.cargo.resource, p.x - 19, p.y - 19, 16);
+		const clock = workClocks.get(c.id);
+		if (clock) indicators.push({ clock, p });
+		else if (c.cargo)
+			paint(ctx, "icons", c.cargo.resource, p.x - 19, p.y - 19, 16);
 		if (group.length > 1) {
 			ctx.save();
 			ctx.fillStyle = "#213d36";
@@ -491,12 +586,27 @@ function drawCreatures() {
 			ctx.restore();
 		}
 	}
+	for (const { clock, p } of indicators) drawWork(ctx, clock, p, now);
 	const showingEffects = effects.draw(ctx, now);
 	if (dragPreview) {
 		const { id, point } = dragPreview;
 		const c = state.creatures.find((c) => c.id === id);
 		const t = tileAt(point.x, point.y),
 			p = iso(t.x, t.y);
+		if (c?.role === "trabalhador")
+			for (const bank of state.banks ?? []) {
+				const pos = iso(bank.x, bank.y);
+				ctx.save();
+				ctx.fillStyle = bank.resource === "agua" ? "#05759e" : "#69534d";
+				ctx.strokeStyle = "#fff4d7";
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				ctx.ellipse(pos.x, pos.y + 16, 9, 8, 0, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.stroke();
+				paint(ctx, "icons", bank.resource, pos.x - 7, pos.y + 9, 14);
+				ctx.restore();
+			}
 		const color = canDrop(c, t) ? "#146745" : "#ad3029";
 		ctx.save();
 		ctx.lineWidth = 2;
@@ -521,20 +631,23 @@ function drawCreatures() {
 			drawCreatures();
 		});
 }
+const resourceLabels = {
+	madeira: ["🪵", "Madeira"],
+	pedra: ["🪨", "Pedra"],
+	agua: ["💧", "Água"],
+	polen: ["🌼", "Pólen"],
+	cristal: ["💎", "Cristal"],
+};
 function renderUI() {
 	if (!state) return;
 	renderExpedition();
 	renderProgression();
 	document.getElementById("level").textContent =
 		`NÍVEL ${state.level} · ${state.xp} XP`;
-	const labels = {
-		madeira: ["🪵", "Madeira"],
-		pedra: ["🪨", "Pedra"],
-		agua: ["💧", "Água"],
-		polen: ["🌼", "Pólen"],
-		cristal: ["💎", "Cristal"],
-	};
-	document.getElementById("resources").innerHTML = Object.entries(labels)
+
+	document.getElementById("resources").innerHTML = Object.entries(
+		resourceLabels,
+	)
 		.map(
 			([k, v]) =>
 				`<div class="resource"><span>${v[0]}</span>${v[1]}: ${state.resources[k] || 0}/${state.capacity}</div>`,
@@ -543,7 +656,7 @@ function renderUI() {
 	document.getElementById("creature-count").textContent =
 		`${populationUsed()}/${state.housing ?? "?"}`;
 	document.querySelectorAll("#resources .resource span").forEach((span, i) => {
-		const icon = badge("icons", Object.keys(labels)[i]);
+		const icon = badge("icons", Object.keys(resourceLabels)[i]);
 		if (icon) span.replaceWith(icon);
 	});
 	const hasWorkers = state.creatures.every((c) => c.position);
@@ -616,6 +729,7 @@ function renderPlayers() {
 function selectCreature(id) {
 	const creature = state.creatures.find((c) => c.id === id);
 	if (!creature) return;
+	walkOrder = null;
 	selectedCreatureId = id;
 	if (!moving && tool === "select") {
 		selected = state.buildings.some((b) => sameTile(b, creature.position))
@@ -638,7 +752,7 @@ function canDrop(c, t) {
 }
 const creatureDrag = {
 	pick(point) {
-		if (!state || moving || tool !== "select") return;
+		if (!state || moving || walkOrder || tool !== "select") return;
 		return pickCreature(creatureTargets, point, selectedCreatureId, false);
 	},
 	preview(id, point) {
@@ -666,6 +780,7 @@ setupCamera(
 	draw,
 	({ x: px, y: py }) => {
 		if (!state) return;
+		if (walkOrder) return orderWalk(tileAt(px, py));
 		if (!moving && tool === "select") {
 			const id = pickCreature(
 				creatureTargets,
@@ -701,11 +816,16 @@ setupCamera(
 		draw();
 	},
 	creatureDrag,
+	openMapMenu,
 );
 document.querySelectorAll("[data-tool]").forEach((btn) => {
 	btn.setAttribute("aria-pressed", String(btn.dataset.tool === tool));
 	btn.addEventListener("click", () => {
 		guidedTool = null;
+		if (walkOrder) {
+			walkOrder = null;
+			renderCreatures();
+		}
 		tool = btn.dataset.tool;
 		moving = false;
 		selected = null;
@@ -750,6 +870,7 @@ function renderSelection() {
 		selected &&
 		state.buildings.find((b) => b.x === selected.x && b.y === selected.y);
 	renderFacility(building);
+	if (buildingMenu.open) refreshBuildingMenu(building);
 	element("building-actions").hidden =
 		!building || building.type === "centro" || moving;
 	if (!selected) {
@@ -760,24 +881,33 @@ function renderSelection() {
 	}
 	const { x, y } = selected;
 	const source = state.sources.find((s) => s.x === x && s.y === y);
-	const label = building
-		? `${building.type} · nível ${building.level}`
-		: source
-			? source.resource === "cristal"
-				? `Mina de cristais · ${state.mine.stock}/${state.mining.capacity}`
-				: `Coleta de ${source.resource}`
-			: state.creatures.some((c) => sameTile(c.position, selected))
-				? "Célula com criatura"
-				: { grass: "Grama", water: "Água", rock: "Rocha", flowers: "Flores" }[
-						state.terrain[y][x]
-					];
+	const bank = state.banks?.find((s) => sameTile(s, selected));
+	const label = bank
+		? bank.resource === "agua"
+			? "Margem do lago · Coleta de água"
+			: "Sopé da montanha · Coleta de pedra"
+		: building
+			? `${building.type} · nível ${building.level}`
+			: source
+				? source.resource === "cristal"
+					? `Mina de cristais · ${state.mine.stock}/${state.mining.capacity}`
+					: `Coleta de ${source.resource}`
+				: state.creatures.some((c) => sameTile(c.position, selected))
+					? "Célula com criatura"
+					: {
+							grass: "Grama",
+							water: "Lago · Colete água na margem",
+							rock: "Montanha · Colete pedra ao redor",
+							flowers: "Flores",
+						}[state.terrain[y][x]];
 	const tileText = `(${x}, ${y}) ${label}`;
 	if (element("tile").textContent !== tileText)
 		element("tile").textContent = tileText;
 	if (building) {
 		const busy = !!facilityJob(building);
 		element("move").disabled = busy;
-		element("remove").disabled = busy;
+		element("remove").disabled = busy || !!building.removalReason;
+		element("remove").title = building.removalReason ?? "";
 		element("upgrade").disabled = busy || !building.upgrade;
 		element("upgrade").hidden = building.type === "incubadora";
 		element("upgrade").textContent = building.upgrade
@@ -797,9 +927,397 @@ element("move").onclick = () => {
 };
 element("upgrade").onclick = () => sendAction({ type: "upgrade", ...selected });
 element("remove").onclick = () => {
-	if (confirm("Remover esta construção sem reembolso?"))
-		sendAction({ type: "remove", ...selected });
+	const b = state.buildings.find((b) => sameTile(b, selected));
+	if (b) openBuildingMenu(b, buildingScreen(b), true);
 };
+
+const buildingMenu = element("building-menu");
+const buildingNames = {
+	centro: "Centro da colônia",
+	casa: "Casa",
+	deposito: "Depósito",
+	laboratorio: "Laboratório",
+	ninho: "Ninho",
+	incubadora: "Incubadora",
+	torre: "Torre",
+};
+let menuTarget;
+function buildingScreen(b) {
+	const p = iso(b.x, b.y),
+		rect = canvas.getBoundingClientRect();
+	return {
+		x: rect.left + (p.x * rect.width) / 960,
+		y: rect.top + ((p.y + 12) * rect.height) / 650,
+	};
+}
+function openMapMenu(point, screen, held) {
+	if (!state || !synced || buildingMenu.open || creatureMenu.open) return false;
+	const id =
+		held ?? pickCreature(creatureTargets, point, selectedCreatureId, false);
+	if (id) return openCreatureMenu(id, screen);
+	walkOrder = null;
+	const tile = tileAt(point.x, point.y);
+	const b =
+		state.buildings.find((b) => sameTile(b, tile)) ??
+		state.buildings
+			.filter((b) => {
+				const p = iso(b.x, b.y),
+					size = b.type === "centro" ? 66 : 54;
+				return (
+					Math.abs(point.x - p.x) <= size * 0.39 &&
+					point.y >= p.y + 30 - size &&
+					point.y <= p.y + 22
+				);
+			})
+			.sort((a, b) => b.x + b.y - a.x - a.y)[0];
+	if (!b) return false;
+	openBuildingMenu(b, screen);
+	return true;
+}
+function positionBuildingMenu() {
+	if (buildingMenu.open) positionMenu(buildingMenu, menuTarget.screen);
+}
+function positionMenu(dialog, { x, y }) {
+	if (!dialog.open) return;
+
+	const left =
+		x + dialog.offsetWidth + 16 <= innerWidth
+			? x + 8
+			: x - dialog.offsetWidth - 8;
+	dialog.style.left = `${Math.max(8, Math.min(left, innerWidth - dialog.offsetWidth - 8))}px`;
+	dialog.style.top = `${Math.max(8, Math.min(y - 22, innerHeight - dialog.offsetHeight - 8))}px`;
+}
+function focusPanel(panel) {
+	if (!panel) return;
+	panel.tabIndex = -1;
+	panel.scrollIntoView({ block: "center" });
+	panel.focus({ preventScroll: true });
+}
+function openBuildingMenu(b, screen, confirming = false) {
+	if (!synced || buildingMenu.open) return;
+	if (tool !== "select" || moving)
+		document.querySelector('[data-tool="select"]').click();
+	selected = { x: b.x, y: b.y };
+	renderSelection();
+	draw();
+	menuTarget = {
+		...selected,
+		type: b.type,
+		level: b.level,
+		owner: state.id,
+		screen,
+	};
+	const icon = badge("colony", b.type, 44);
+	element("building-icon").replaceChildren(...(icon ? [icon] : []));
+	element("building-name").textContent = buildingNames[b.type];
+	element("building-level").textContent = `Nível ${b.level} · (${b.x}, ${b.y})`;
+	element("building-info").open = false;
+	const links = element("building-links");
+	links.replaceChildren();
+	function link(title, action) {
+		const button = document.createElement("button");
+		button.textContent = title;
+		button.onclick = () => {
+			buildingMenu.close();
+			action();
+		};
+		links.append(button);
+	}
+	switch (b.type) {
+		case "centro":
+			link("Progresso da colônia", () => focusPanel(element("progression")));
+			break;
+		case "casa":
+			link("Ver criaturas", () => focusPanel(element("worker-panel")));
+			break;
+		case "deposito":
+			link("Organizar transporte", () => focusPanel(element("worker-panel")));
+			break;
+		case "laboratorio":
+			link("Pesquisar", () => focusPanel(element("projects")));
+			link("Evoluir criatura", () =>
+				focusPanel(element("evolution-card") ?? element("worker-panel")),
+			);
+			break;
+		case "ninho":
+			link("Escolher pais e reproduzir", () =>
+				element("choose-parents").click(),
+			);
+			break;
+		case "incubadora":
+			link("Incubar ovo", () => focusPanel(element("stored-egg")));
+			break;
+		case "torre":
+			link("Preparar defesa", () => focusPanel(element("squad")));
+			break;
+	}
+	element("building-options").hidden = confirming;
+	element("building-confirm").hidden = !confirming;
+	buildingMenu.showModal();
+	refreshBuildingMenu(b);
+	buildingMenu.scrollTop = 0;
+	if (confirming) element("building-cancel").focus();
+}
+function refreshBuildingMenu(b) {
+	if (
+		!b ||
+		state.id !== menuTarget.owner ||
+		!sameTile(menuTarget, b) ||
+		menuTarget.type !== b.type ||
+		menuTarget.level !== b.level
+	) {
+		buildingMenu.close();
+		return;
+	}
+	const busy = !!facilityJob(b),
+		fixed = b.type === "centro";
+	const stock = element("building-stock");
+	stock.hidden = b.type !== "deposito";
+	if (!stock.hidden) stock.replaceChildren(depotStock(b));
+	const info = {
+		centro:
+			"O centro recebe as entregas dos trabalhadores e permanece neste local.",
+		casa: `Vagas usadas na colônia · ${populationUsed()}/${state.housing}. Inclui ovos e ninhos em uso.`,
+		deposito: `Limite de ${b.localCapacity} por recurso. Disponível somente após a entrega no centro.`,
+		laboratorio:
+			"Permite pesquisar tecnologias e evoluir a criatura selecionada.",
+		torre:
+			"Protege a colônia contra o enxame. A defesa usa a torre de maior nível.",
+		ninho: element("facility-status").textContent,
+		incubadora: element("facility-status").textContent,
+	};
+	element("building-info").querySelector("p").textContent = info[b.type];
+	const special = element("building-links").firstElementChild;
+	if (b.type === "ninho" || b.type === "incubadora") {
+		special.disabled =
+			busy || (b.type === "incubadora" && element("incubate").disabled);
+		if (special.disabled) special.textContent = info[b.type];
+		else
+			special.textContent =
+				b.type === "ninho" ? "Escolher pais e reproduzir" : "Incubar ovo";
+	}
+	const upgrade = element("building-upgrade");
+	upgrade.hidden = fixed || b.type === "incubadora";
+	const short = Object.entries(b.upgrade ?? {})
+		.filter(([k, v]) => v > state.resources[k])
+		.map(([k, v]) => `${v - state.resources[k]} ${k}`);
+	upgrade.disabled = busy || !b.upgrade || short.length > 0;
+	upgrade.querySelector("small").textContent = b.upgrade
+		? price(b.upgrade) + (short.length ? ` · Faltam ${short.join(", ")}` : "")
+		: "Nível máximo";
+	const move = element("building-move"),
+		remove = element("building-remove");
+	move.hidden = remove.hidden = fixed;
+	move.disabled = busy;
+	remove.disabled = element("building-accept").disabled =
+		busy || fixed || !!b.removalReason;
+	remove.querySelector("small").textContent = b.removalReason ?? "";
+	if (remove.disabled && !element("building-confirm").hidden)
+		setDemolition(false);
+	positionBuildingMenu();
+}
+function setDemolition(value) {
+	element("building-options").hidden = value;
+	element("building-confirm").hidden = !value;
+	element(value ? "building-cancel" : "building-remove").focus();
+	positionBuildingMenu();
+}
+element("building-remove").onclick = () => setDemolition(true);
+element("building-cancel").onclick = () => setDemolition(false);
+element("building-accept").onclick = () => {
+	buildingMenu.close();
+	sendAction({ type: "remove", ...selected });
+};
+for (const id of ["move", "upgrade"])
+	element(`building-${id}`).onclick = () => {
+		buildingMenu.close();
+		element(id).click();
+	};
+element("building-close").onclick = () => buildingMenu.close();
+element("building-info").ontoggle = positionBuildingMenu;
+window.addEventListener("resize", positionBuildingMenu);
+const creatureMenu = element("creature-menu");
+for (const dialog of [buildingMenu, creatureMenu])
+	dialog.addEventListener("click", (e) => {
+		const r = dialog.getBoundingClientRect();
+		if (
+			e.target === dialog &&
+			(e.clientX < r.left ||
+				e.clientX > r.right ||
+				e.clientY < r.top ||
+				e.clientY > r.bottom)
+		)
+			dialog.close();
+	});
+
+let creatureTarget;
+function orderWalk(tile) {
+	const id = walkOrder;
+	const c = state.creatures.find((c) => c.id === id);
+	if (!canDrop(c, tile))
+		return notice("Escolha grama livre ou pressione Esc para cancelar.");
+	walkOrder = null;
+	sendAction({ type: "walk", creature: id, x: tile.x, y: tile.y });
+	renderCreatures();
+}
+function placeCreatureMenu() {
+	if (creatureMenu.open) positionMenu(creatureMenu, creatureTarget.screen);
+}
+function openCreatureMenu(id, screen) {
+	if (!synced || buildingMenu.open) return false;
+	const c = state.creatures.find((c) => c.id === id);
+	if (!c) return false;
+	if (tool !== "select" || moving)
+		document.querySelector('[data-tool="select"]').click();
+	creatureTarget = { id, screen, owner: state.id };
+	selectCreature(id);
+	const icon = badge("creatures", c.species, 44);
+	element("creature-icon").replaceChildren(...(icon ? [icon] : []));
+	element("creature-info").open = false;
+	const task = element("creature-task");
+	task.replaceChildren(
+		...Array.from(element("task").options, (o) => o.cloneNode(true)),
+	);
+	task.value = c.transport ? "transporte" : (c.task ?? "");
+	if (!creatureMenu.open) creatureMenu.showModal();
+	refreshCreatureMenu();
+	creatureMenu.scrollTop = 0;
+	return true;
+}
+function refreshCreatureMenu() {
+	const { id, owner, screen } = creatureTarget;
+	const index = state.creatures.findIndex((c) => c.id === id);
+	const c = state.creatures[index];
+	if (!c || state.id !== owner || !synced) return creatureMenu.close();
+	const busy = c.activity === "nesting";
+	const worker = canHaul(c);
+	const resource = (k) =>
+		Array.from(element("task").options).find((option) => option.value === k)
+			?.textContent ?? k;
+	element("creature-name").textContent =
+		`${speciesData[c.species].name} #${index + 1}`;
+	element("creature-role").textContent =
+		`${c.role} · ${speciesData[c.species].rarity} · Nível ${c.level}`;
+	element("creature-status").textContent = [
+		activities[c.activity],
+		`Energia ${c.energy}`,
+		c.taskReduction > 0 && `Tempo de tarefas −${c.taskReduction}%`,
+		c.transport && "Transporte ao centro",
+		c.task && resource(c.task),
+		c.cargo && `Carga de ${c.cargo.amount} · ${resource(c.cargo.resource)}`,
+		busy && "Aguarde a conclusão do ninho.",
+	]
+		.filter(Boolean)
+		.join(" · ");
+	const stats = state.expedition?.roster[index];
+	const target = c.destination ?? c.gatherAt;
+	element("creature-info").querySelector("p").textContent = [
+		`Posição (${c.position.x}, ${c.position.y})`,
+		target && `Destino (${target.x}, ${target.y})`,
+		stats &&
+			`Vida ${stats.hp} · Ataque ${stats.attack} · Defesa ${stats.armor} · ${stats.ability}`,
+		c.cargo?.fromDepot
+			? "A carga aguarda espaço no centro se o estoque encher."
+			: c.cargo &&
+				"A entrega vem primeiro. Se o estoque encher, o excedente será descartado.",
+	]
+		.filter(Boolean)
+		.join(" · ");
+	function action(name, run, disabled = busy) {
+		const button = element(`creature-${name}`);
+		button.disabled = disabled;
+		button.onclick = () => {
+			creatureMenu.close();
+			run();
+		};
+		return button;
+	}
+	const group = state.creatures.filter((other) =>
+		sameTile(c.position, other.position),
+	);
+	const next = element("creature-next");
+	next.hidden = group.length < 2;
+	next.textContent = `Alternar criatura · ${group.indexOf(c) + 1}/${group.length}`;
+	next.onclick = () =>
+		openCreatureMenu(group[(group.indexOf(c) + 1) % group.length].id, screen);
+	const nest = state.buildings.find(
+		(b) => b.type === "ninho" && sameTile(b, c.position),
+	);
+	action("nest", () => openBuildingMenu(nest, screen), false).hidden = !nest;
+	element("creature-jobs").hidden = !worker || busy;
+	const task = element("creature-task");
+	task.querySelector('[value="cristal"]').disabled =
+		!state.mine || c.role === "carregador";
+	action(
+		"assign",
+		() =>
+			sendAction({ type: "assign", creature: id, task: task.value || null }),
+		busy || !worker,
+	);
+
+	action("move", () => {
+		walkOrder = id;
+		selected = { ...c.position };
+		renderSelection();
+		draw();
+		renderCreatures();
+		mapViewport.focus({ preventScroll: true });
+		mapViewport.scrollIntoView({ block: "nearest" });
+		notice("Escolha o destino na grama. Esc cancela.");
+	});
+	const view = state.progression;
+	const stage = view?.stages.find((s) => s.target === c.level + 1);
+	const evolve = action(
+		"evolve",
+		() => sendAction({ type: "evolve", creature: id, target: stage.target }),
+		busy ||
+			!stage?.available ||
+			Object.entries(stage.cost).some(
+				([key, value]) => state.resources[key] < value,
+			),
+	);
+	evolve.hidden = !view?.evolutionRoles?.includes(c.role);
+	evolve.querySelector("small").textContent = stage
+		? `Logística · Colônia N${stage.level} · Laboratório N${stage.lab} · ${price(stage.cost)}`
+		: "Nível máximo";
+	action(
+		"pair",
+		() => {
+			const first = element("parent-a"),
+				second = element("parent-b");
+			first.value = id;
+			const options = state.creatures.filter(
+				(other) => other.id !== id && other.activity !== "nesting",
+			);
+			const mate =
+				options.find((other) => other.role === state.genetics.rules.breeder) ??
+				options[0];
+			if (mate) second.value = mate.id;
+			showChances();
+			focusPanel(second);
+		},
+		busy ||
+			!state.creatures.some(
+				(other) => other !== c && other.activity !== "nesting",
+			),
+	).hidden = !state.genetics;
+	const member = squad.has(id);
+	const full = !member && squad.size >= 3;
+	action("team", () => {
+		if (member) squad.delete(id);
+		else if (!full) squad.add(id);
+		renderExpedition();
+		focusPanel(element("squad"));
+	}).textContent = member
+		? "Retirar da equipe"
+		: full
+			? "Gerenciar equipe cheia"
+			: "Adicionar à equipe";
+	placeCreatureMenu();
+}
+element("creature-close").onclick = () => creatureMenu.close();
+element("creature-info").ontoggle = placeCreatureMenu;
+window.addEventListener("resize", placeCreatureMenu);
 
 const activities = {
 	nesting: "No ninho",
@@ -809,12 +1327,42 @@ const activities = {
 	walking: "A caminho",
 	carrying: "Transportando",
 	gathering: "Coletando",
+	loading: "Carregando no depósito",
+	waiting: "Aguardando material ou espaço",
 	unloading: "Descarregando",
 	blocked: "Sem caminho",
 	resting: "Descansando",
 	full: "Estoque cheio",
 };
+function canHaul(c) {
+	return c?.role === "trabalhador" || c?.role === "carregador";
+}
+function depotStock(b) {
+	const items = document.createElement("ul");
+	items.className = "depot-stock";
+	items.setAttribute("aria-label", `Estoque do depósito (${b.x}, ${b.y})`);
+	for (const [key, [fallback, label]] of Object.entries(resourceLabels)) {
+		const amount = b.stock?.[key] ?? 0;
+		if (amount < 1) continue;
+		const item = document.createElement("li");
+		item.title = label;
+		item.setAttribute("aria-label", `${label}, ${amount}`);
+		item.append(badge("icons", key, 24) ?? fallback, `× ${amount}`);
+		items.append(item);
+	}
+	if (items.childElementCount) return items;
+	const empty = document.createElement("small");
+	empty.textContent = "Depósito vazio";
+	return empty;
+}
 function renderCreatures() {
+	if (creatureMenu.open) refreshCreatureMenu();
+	if (
+		walkOrder &&
+		!state.creatures.some((c) => c.id === walkOrder && c.activity !== "nesting")
+	)
+		walkOrder = null;
+	const active = state.creatures.find((c) => c.id === selectedCreatureId);
 	const mine = state.mine,
 		config = state.mining;
 	element("task").querySelector('[value="cristal"]').disabled = !mine;
@@ -825,10 +1373,9 @@ function renderCreatures() {
 				? ` · +${config.regenerationAmount} em até ${(config.regenerationCycles - mine.elapsed) * 10}s`
 				: "";
 		element("mine-info").textContent =
-			`Mina de cristais (${mine.x}, ${mine.y}) · ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${config.load} em ${config.extractionCycles * 10}s, fora o trajeto.`;
+			`Mina de cristais (${mine.x}, ${mine.y}) · ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${config.load} por viagem${active?.collectionSeconds ? ` em ${(config.extractionCycles * active.collectionSeconds).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}s no N${active.level}, fora o trajeto` : ""}.`;
 	}
 	const list = element("creatures");
-	const active = state.creatures.find((c) => c.id === selectedCreatureId);
 	const summary = element("map-creature");
 	const stacked =
 		active &&
@@ -836,9 +1383,12 @@ function renderCreatures() {
 			(c) => c !== active && sameTile(c.position, active.position),
 		);
 	const text = active
-		? `${speciesData[active.species].name} #${state.creatures.indexOf(active) + 1} · ${active.role} · N${active.level}${active.destination ? ` · Destino (${active.destination.x}, ${active.destination.y})` : ""}${stacked ? " · Toque novamente para alternar" : ""}`
+		? `${speciesData[active.species].name} #${state.creatures.indexOf(active) + 1} · ${active.role} · N${active.level}${active.collectionSeconds ? ` · Coleta ${active.collectionSeconds.toLocaleString("pt-BR")}s/ciclo` : ""}${active.destination ? ` · Destino (${active.destination.x}, ${active.destination.y})` : ""}${stacked ? " · Toque novamente para alternar" : ""}`
 		: "";
-	if (summary.textContent !== text) summary.textContent = text;
+	const summaryText = walkOrder
+		? `${text} · Escolha o destino no mapa ou use as setas e Enter. Esc cancela.`
+		: text;
+	if (summary.textContent !== summaryText) summary.textContent = summaryText;
 	list.replaceChildren(
 		...state.creatures.map((c, i) => {
 			const row = document.createElement("button");
@@ -849,16 +1399,36 @@ function renderCreatures() {
 				info = document.createElement("small");
 			const portrait = badge("creatures", c.species, 42);
 			if (portrait) row.append(portrait);
-			label.textContent = `${speciesData[c.species].name} #${i + 1} · N${c.level}`;
+			label.textContent = `${speciesData[c.species].name} #${i + 1} · ${speciesData[c.species].rarity} · N${c.level}`;
 			info.textContent = `${c.role} · ${activities[c.activity]} · Energia ${c.energy}${c.cargo ? ` · ${c.cargo.amount} ${c.cargo.resource}` : c.task ? ` · ${c.task}` : ""}`;
+			if (workClocks.has(c.id)) {
+				const timer = document.createElement("span");
+				timer.dataset.work = c.id;
+				timer.textContent = workText(c.id, performance.now());
+				info.append(timer);
+			}
 			label.append(info);
 			row.append(label);
 			row.onclick = () => selectCreature(c.id);
+			row.oncontextmenu = (e) => {
+				e.preventDefault();
+				const r = row.getBoundingClientRect();
+				openCreatureMenu(c.id, {
+					x: e.clientX || r.left,
+					y: e.clientY || r.top,
+				});
+			};
+			row.onkeydown = (e) => {
+				if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+					e.preventDefault();
+					const r = row.getBoundingClientRect();
+					openCreatureMenu(c.id, { x: r.left, y: r.top });
+				}
+			};
 			return row;
 		}),
 	);
-	const canWork =
-		active?.role === "trabalhador" && active.activity !== "nesting";
+	const canWork = canHaul(active) && active.activity !== "nesting";
 	element("task-label").textContent = canWork
 		? `Tarefa de ${speciesData[active.species].name} #${state.creatures.indexOf(active) + 1}`
 		: active
@@ -870,8 +1440,31 @@ function renderCreatures() {
 			: "Selecione um trabalhador";
 	const task = element("task");
 	task.disabled = !canWork;
-	if (canWork) task.value = active.task ?? "";
-	else task.selectedIndex = -1;
+
+	const info = element("transport-info");
+	info.hidden = !canWork;
+	for (const option of task.options)
+		if (option.value && option.value !== "transporte")
+			option.disabled =
+				active?.role === "carregador" || (option.value === "cristal" && !mine);
+	const depots = state.buildings.filter((b) => b.type === "deposito");
+	element("depot-info").hidden = !depots.length;
+	element("depot-info").replaceChildren(
+		...(depots.length && !state.creatures.some((c) => c.role === "carregador")
+			? ["Para obter um carregador, combine Lumifox e Aquafin no laboratório."]
+			: []),
+		...depots.map((b) => {
+			const row = document.createElement("div");
+			row.className = "depot-row";
+			row.append(`(${b.x}, ${b.y})`, depotStock(b));
+			return row;
+		}),
+	);
+	if (canWork) {
+		const rule = state.transportRules[active.role];
+		info.textContent = `Depósito → centro · até ${rule.amount} unidades por viagem · ${active.loadingSeconds.toLocaleString("pt-BR")} s para carregar.`;
+		task.value = active.transport ? "transporte" : (active.task ?? "");
+	} else task.selectedIndex = -1;
 }
 element("task").onchange = (event) => {
 	if (event.target.disabled) return;
@@ -915,8 +1508,36 @@ function showChances() {
 	const odds = weights
 		? Object.entries(weights).map(describe).join(" · ")
 		: "Par sem receita";
+	const parentRarities = [a, b].map((c) => speciesData[c.species].rarity);
+	const tiers = parentRarities.reduce(
+		(sum, r) => sum + rules.eggRanks.indexOf(r),
+		0,
+	);
+	const chances = Object.entries(rules.eggWeights[tiers]).filter(
+		([, weight]) => weight > 0,
+	);
+	const common = [a, b].filter(
+		(c) => speciesData[c.species].rarity === "Comum",
+	);
+	const inherited =
+		common.length === 0
+			? "uma das espécies comuns com chances iguais"
+			: common.length === 1 || a.species === b.species
+				? speciesLabel(common[0].species)
+				: `${format(rules.firstSpecies)} de ${speciesLabel(a.species)} e ${format(rules.scale - rules.firstSpecies)} de ${speciesLabel(b.species)}`;
+	const eggOdds = !canBreed
+		? `selecione um ${rules.breeder}`
+		: chances
+				.map(
+					([rarity, weight]) =>
+						`${rarity} ${((100 * weight) / rules.eggScale).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%`,
+				)
+				.join(" · ") +
+			(rules.eggWeights[tiers].Comum
+				? `. Se comum, ${inherited}. Nas demais raridades, chances iguais entre as classes`
+				: "");
 	element("odds").textContent = distinct
-		? `Fusão — ${odds}. Ovo — ${canBreed ? (a.species === b.species ? `100% de ${speciesLabel(a.species)}` : `${format(rules.firstSpecies)} de ${speciesLabel(a.species)} e ${format(rules.scale - rules.firstSpecies)} de ${speciesLabel(b.species)}`) : `selecione um ${rules.breeder}`}. Mutação por gene — ${format(rules.mutation)}.`
+		? `Fusão — ${odds}. Ovo — ${eggOdds}. Mutação por gene — ${format(rules.mutation)}.`
 		: "Selecione dois indivíduos diferentes.";
 	const nests = state.buildings.filter((n) => n.type === "ninho");
 	const available = nests.filter((n) => !facilityJob(n));
@@ -940,11 +1561,12 @@ function showChances() {
 		hint = `Geração em ${Math.ceil(((seconds[0] + seconds[1]) * (100 - discount)) / 200)} s · Redução de ${discount}%. O reprodutor fica no ninho até o fim.`;
 	}
 	element("generation").textContent = hint;
-	const times = [
-		...new Set([a, b].map((c) => speciesData[c.species].rarity)),
-	].map(
-		(r) => `${r} ${(rules.incubationMs[r] ?? rules.incubationMs) / 60000} min`,
-	);
+	const times = chances
+		.map(([rarity]) => rarity)
+		.map(
+			(r) =>
+				`${r} ${(rules.incubationMs[r] ?? rules.incubationMs) / 60000} min`,
+		);
 	element("breed").textContent = `Gerar ovo · ${price(rules.eggCost)}`;
 	if (canBreed)
 		element("odds").textContent += ` Incubação · ${times.join(" ou ")}.`;
@@ -1079,6 +1701,7 @@ function renderProgression() {
 			),
 		);
 	}
+	if (cards.length > view.projects.length) cards.at(-1).id = "evolution-card";
 	const recipe = view.refining;
 	cards.push(
 		progressCard(
@@ -1667,11 +2290,30 @@ function buildAt(tile) {
 }
 mapViewport.addEventListener("keydown", (event) => {
 	if (!state || event.altKey || event.ctrlKey || event.metaKey) return;
+	if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+		event.preventDefault();
+		const active = state.creatures.find((c) => c.id === selectedCreatureId);
+		const c =
+			!selected || sameTile(active?.position, selected)
+				? active
+				: state.creatures.find((c) => sameTile(c.position, selected));
+		if (c) return openCreatureMenu(c.id, buildingScreen(c.position));
+		const b = state.buildings.find((b) =>
+			selected ? sameTile(b, selected) : b.type === "centro",
+		);
+		if (b) openBuildingMenu(b, buildingScreen(b));
+		return;
+	}
 	if (event.key === "Escape") {
 		document.querySelector('[data-tool="select"]').click();
 		return;
 	}
 	if (moving) return;
+	if (walkOrder && selected && event.key === "Enter") {
+		event.preventDefault();
+		if (!event.repeat) orderWalk(selected);
+		return;
+	}
 	if (event.key === "Enter" && selected && tool !== "select") {
 		event.preventDefault();
 		if (!event.repeat) buildAt(selected);
@@ -1784,7 +2426,7 @@ function renderGuide(view) {
 	if (research.done)
 		return show(
 			"Primeiros passos concluídos",
-			"Selecione um trabalhador ou reprodutor e consulte Pesquisa e evolução para ver a próxima melhoria.",
+			"Selecione um trabalhador, carregador ou reprodutor e consulte Pesquisa e evolução para ver a próxima melhoria.",
 		);
 	if (!lab.completed) return offerBuilding(lab);
 	if (!research.available)

@@ -11,7 +11,7 @@ import {
 	goals,
 	unlocks,
 	xp,
-} from "./progression.config.js";
+} from "./config/progression.config.js";
 
 export function initialProgress() {
 	return { lastFair: -1, research: [] as string[], claimed: [] as string[] };
@@ -34,7 +34,7 @@ export function objectives(p: Player) {
 			...m,
 			completed: p.creatures.some((c) =>
 				m.method === "evolve"
-					? c.role === "trabalhador" && c.level > 1
+					? ["trabalhador", "carregador"].includes(c.role) && c.level > 1
 					: c.origin?.method === m.method,
 			),
 			claimed: p.progress.claimed.includes(m.id),

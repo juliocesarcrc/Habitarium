@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { difference } from "../../shared/src/sync.js";
-import { snapshotPlayer, terrainFor } from "./world.js";
+import { snapshotPlayer, terrainFor, sourcesFor } from "./world.js";
 import type { WebSocket, WebSocketServer } from "ws";
 import type { z } from "zod";
 import { accountRequest, motionMs } from "../../shared/src/protocol.js";
@@ -249,7 +249,13 @@ export function attachAccounts(wss: WebSocketServer) {
 						throw new Refusal("FORBIDDEN");
 					send(ws, {
 						type: "visit",
-						map: { ...map, terrain: terrainFor(map) },
+						map: {
+							id: map.id,
+							name: map.name,
+							buildings: map.buildings,
+							terrain: terrainFor(map),
+							sources: sourcesFor(map),
+						},
 					});
 					return;
 				}

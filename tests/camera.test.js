@@ -4,7 +4,75 @@ import {
 	mapPoint,
 	pickCreature,
 	sampleTrail,
+	setupCamera,
 } from "../dist/client/src/camera.js";
+test("toque longo mantém a criatura inicial e não dispara seleção ou arraste", (t) => {
+	let timer,
+		hit,
+		visible = "a";
+	const events = new EventTarget();
+	globalThis.window = Object.assign(new EventTarget(), {
+		setTimeout(fn) {
+			timer = fn;
+			return 1;
+		},
+		clearTimeout() {
+			timer = undefined;
+		},
+	});
+	globalThis.document = { getElementById: () => new EventTarget() };
+	t.after(() => {
+		delete globalThis.window;
+		delete globalThis.document;
+	});
+	const canvas = Object.assign(events, {
+		parentElement: { classList: { add() {}, remove() {} } },
+		width: 960,
+		height: 650,
+		getContext: () => ({}),
+		setPointerCapture() {},
+		getBoundingClientRect: () => ({ left: 0, top: 0, width: 480, height: 325 }),
+	});
+	setupCamera(
+		canvas,
+		() => {},
+		() => assert.fail("clique após gesto"),
+		{
+			pick: () => visible,
+			preview() {},
+			drop: () => assert.fail("arraste após gesto"),
+		},
+		(point, screen, id) => {
+			hit = { point, screen, id };
+			return true;
+		},
+	);
+	function fire(type, clientX = 100) {
+		canvas.dispatchEvent(
+			Object.assign(new Event(type), {
+				pointerType: "touch",
+				pointerId: 1,
+				button: 0,
+				clientX,
+				clientY: 60,
+			}),
+		);
+	}
+	fire("pointerdown");
+	visible = "b";
+	timer();
+	fire("pointerup");
+	fire("click");
+	assert.deepEqual(hit, {
+		point: { x: 200, y: 120 },
+		screen: { x: 100, y: 60 },
+		id: "a",
+	});
+	fire("pointerdown");
+	fire("pointermove", 120);
+	assert.equal(timer, undefined);
+	fire("pointercancel");
+});
 test("coordenadas do mapa independem do zoom, da rolagem e da resolução", () => {
 	for (const zoom of [1, 1.5, 2.75, 4]) {
 		const rect = { left: -217, top: 32, width: 480 * zoom, height: 325 * zoom };

@@ -1,6 +1,10 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
-import { colonyCues, mapEffects } from "../dist/client/src/art.js";
+import {
+	colonyCues,
+	mapEffects,
+	workCountdown,
+} from "../dist/client/src/art.js";
 import { newPlayer, act } from "../dist/server/src/game.js";
 import { snapshotPlayer } from "../dist/server/src/world.js";
 
@@ -84,4 +88,18 @@ test("fila visual limitada, temporária e descartável ao desconectar", () => {
 	fx.push(cues, 1600);
 	fx.clear();
 	assert.equal(fx.draw(ctx, 1700), false);
+});
+
+test("contador mostra décimos somente abaixo de um segundo", () => {
+	for (const [ms, label] of [
+		[2800, "3 s"],
+		[1001, "2 s"],
+		[1000, "1 s"],
+		[999, "0,9 s"],
+		[500, "0,5 s"],
+		[1, "0,1 s"],
+		[0, ""],
+		[-1, ""],
+	])
+		assert.equal(workCountdown(ms), label);
 });

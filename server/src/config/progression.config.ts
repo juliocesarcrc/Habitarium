@@ -54,7 +54,8 @@ export const research = {
 		xp: 30,
 	},
 };
-export const evolutionRoles: import("./creatures.js").Role[] = [
+export const evolutionRoles: import("../creatures.js").Role[] = [
+	"carregador",
 	"trabalhador",
 	"reprodutor",
 ];
@@ -62,4 +63,9 @@ export const evolution = [
 	{ level: 2, lab: 1, cost: { agua: 15, polen: 12, cristal: 1 }, xp: 20 },
 	{ level: 3, lab: 2, cost: { agua: 30, polen: 24, cristal: 2 }, xp: 35 },
 ];
-export const bonuses = { logistics: 1, evolution: 2, engineering: 50 };
+export const bonuses = {
+	logistics: 1,
+	evolution: 2,
+	collectionStepsPerLevel: 2,
+	engineering: 50,
+};

@@ -45,10 +45,13 @@ const action = z.discriminatedUnion("type", [
 		type: z.literal("claim"),
 		goal: z.string().regex(/^[a-z0-9_-]{1,40}$/),
 	}),
+
 	z.strictObject({
 		type: z.literal("assign"),
 		creature: z.uuid(),
-		task: z.enum(["madeira", "pedra", "agua", "polen", "cristal"]).nullable(),
+		task: z
+			.enum(["madeira", "pedra", "agua", "polen", "cristal", "transporte"])
+			.nullable(),
 	}),
 	z.strictObject({ type: z.literal("trade"), day: z.int().nonnegative() }),
 	z.strictObject({ type: z.literal("refine") }),

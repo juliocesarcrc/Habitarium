@@ -1,5 +1,5 @@
 ﻿// Cada ciclo de produção dura 10 segundos. Use inteiros positivos.
-// A posição preferida é aplicada ao criar a mina, sem deslocar minas já salvas.
+// A posição preferida só recupera minas ausentes em salvamentos antigos.
 export const mining = {
 	position: { x: 9, y: 9 },
 	capacity: 5,

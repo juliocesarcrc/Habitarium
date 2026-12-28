@@ -1,6 +1,6 @@
 import type { Distribution } from "./catalog.js";
 import { randomInt, randomUUID } from "node:crypto";
-import type { Rarity } from "../../shared/src/protocol.js";
+import { rarities, type Rarity } from "../../shared/src/protocol.js";
 import {
 	SPECIES,
 	alleles,
@@ -41,6 +41,32 @@ export function inherit(a: Creature, b: Creature, roll: Roll) {
 	const genes: Genome = [gene(0), gene(1)];
 	return { genes, mutations };
 }
+const pools = rarities.map((rarity) =>
+	(Object.keys(SPECIES) as Species[]).filter(
+		(id) => SPECIES[id].rarity === rarity,
+	),
+);
+export function eggSpecies(a: Species, b: Species, roll: Roll): Species {
+	const first = SPECIES[a].rarity,
+		second = SPECIES[b].rarity;
+	const weights =
+		rules.eggWeights[rarities.indexOf(first) + rarities.indexOf(second)];
+	let ticket = roll(rules.eggScale);
+	for (const rarity of rarities) {
+		ticket -= weights[rarity];
+		if (ticket >= 0) continue;
+		if (rarity !== "Comum") {
+			const pool = pools[rarities.indexOf(rarity)];
+			return pool[Math.floor((roll(rules.scale) * pool.length) / rules.scale)];
+		}
+		if (first === "Comum" && second === "Comum")
+			return roll(rules.scale) < rules.firstSpecies ? a : b;
+		if (first === "Comum") return a;
+		if (second === "Comum") return b;
+		return pools[0][roll(pools[0].length)];
+	}
+	throw Error("Sorteio de ovo fora da faixa.");
+}
 export function egg(
 	a: Creature,
 	b: Creature,
@@ -48,8 +74,7 @@ export function egg(
 	commandId: number,
 	roll: Roll = randomInt,
 ): Egg {
-	const species =
-		roll(rules.scale) < rules.firstSpecies ? a.species : b.species;
+	const species = eggSpecies(a.species, b.species, roll);
 	const rarity = SPECIES[species].rarity;
 	return {
 		id: randomUUID(),

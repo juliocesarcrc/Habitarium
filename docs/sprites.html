@@ -16,7 +16,7 @@ p{color:#d4bfae}
 button{cursor:pointer;border-radius:24px;border:1px solid #a08b77;padding:9px 16px;font:inherit;color:inherit;background:transparent}
 button[aria-pressed=true]{color:#191419;background:#f5c077}
 #scene{width:100%;display:block;max-width:780px;margin:auto}
-.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(148px,44%),1fr))}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(172px,44%),1fr))}
 figure{margin:0;text-align:center}
 .art{background:#332932;border-radius:16px;display:grid;place-items:center;height:162px;transition:background .2s}
 .light .art{background:#f6e7c8}
@@ -34,26 +34,47 @@ figcaption span{display:block;font-size:13px;color:#d4bfae}
 <p>Estudo de escala para o mapa. A cena é ilustrativa e não usa dados de jogadores.</p>
 <canvas width="1560" height="840" id="scene" aria-label="Ilha com os sete edifícios, cinco fontes e seis criaturas"></canvas>
 <nav><h2>Criaturas</h2><div><button id="size" aria-pressed="false">Ver em 32 px</button> <button id="light" aria-pressed="false">Fundo claro</button></div></nav>
-<p>Selecione uma criatura para abrir o PNG transparente.</p>
-<div id="list" class="grid"></div>
+<p>As quatro classes têm cinco raridades. Compare as variantes em tamanho de jogo e selecione uma criatura para abrir seu PNG transparente. Os carregadores usam mochilas de couro e lona.</p>
+<div id="list"></div>
 <div class="pair">
 <div><h2>Edifícios e fontes</h2><img class="sheet" src="../client/assets/colony.png" alt="Sete edifícios e cinco fontes de recursos"></div>
 <div><h2>Ícones</h2><img class="sheet" src="../client/assets/icons.png" alt="Recursos, selos, experiência, energia, profissões e troféu"></div>
 <div><h2>Ovos</h2><img class="sheet" src="../client/assets/eggs.png" alt="Ovos comum, incomum, raro, épico e lendário, e casca aberta"></div>
 <div><h2>Terrenos</h2><img class="sheet" src="../client/assets/terrain.svg" alt="Grama, flores, água e rocha">
-<h2>Folha de criaturas</h2><img class="sheet" src="../client/assets/creatures.png" alt="Seis criaturas na ordem dos quadros"></div>
-<div><h2>Caminhada</h2><p>Os trabalhadores carregam ferramentas, os reprodutores batem as asas e os guerreiros caminham sobre duas pernas.</p><img class="sheet" src="../client/assets/walking.png" alt="Passo, repouso e passo de Musguito, Aquafin, Estelisco, Lumifox, Cristalume e Brasecub"></div>
+<h2>Folha de criaturas</h2><img class="sheet" src="../client/assets/creatures.png" alt="21 espécies na ordem dos quadros"></div>
+<div><h2>Caminhada</h2><p>Trabalhadores levam ferramentas, carregadores levam mochilas, reprodutores batem as asas e guerreiros caminham sobre duas pernas.</p><img class="sheet" src="../client/assets/walking.png" alt="Três quadros de caminhada para cada uma das 21 espécies"></div>
 </div>
 </main>
 <script>
 const species=[
  ["mossling","Musguito","Trabalhador","Comum"],["aquafin","Aquafin","Reprodutor","Comum"],
  ["starwhisp","Estelisco","Guerreiro","Lendária"],["lumifox","Lumifox","Trabalhador","Comum"],
- ["crystowl","Cristalume","Reprodutor","Rara"],["embercub","Brasecub","Guerreiro","Incomum"]
+ ["crystowl","Cristalume","Reprodutor","Rara"],["embercub","Brasecub","Guerreiro","Incomum"],
+ ["amethyst","Ametilo","Trabalhador","Épica"],
+ ["cargol","Cargol","Carregador","Comum"],
+ ["bronzim","Bronzim","Guerreiro","Comum"],
+ ["brotim","Brotim","Trabalhador","Incomum"],
+ ["folina","Folina","Reprodutor","Incomum"],
+ ["trevol","Trévol","Carregador","Incomum"],
+ ["azurim","Azurim","Trabalhador","Rara"],
+ ["zafiro","Zafiro","Guerreiro","Rara"],
+ ["marol","Marol","Carregador","Rara"],
+ ["violeta","Violeta","Reprodutor","Épica"],
+ ["noctis","Noctis","Guerreiro","Épica"],
+ ["nebul","Nébul","Carregador","Épica"],
+ ["solario","Solário","Trabalhador","Lendária"],
+ ["aurora","Aurora","Reprodutor","Lendária"],
+ ["aureol","Auréol","Carregador","Lendária"]
 ];
-for(const [id,name,role,rarity] of species){
+const ranks=["Comum","Incomum","Rara","Épica","Lendária"];
+for(const roleName of ["Carregador","Trabalhador","Reprodutor","Guerreiro"]){
+ const group=document.createElement("section");
+ group.innerHTML=`<h2>${roleName}</h2><div class="grid"></div>`;
+ document.querySelector("#list").append(group);
+ for(const [id,name,role,rarity] of species.filter(s=>s[2]===roleName).sort((a,b)=>ranks.indexOf(a[3])-ranks.indexOf(b[3]))){
  const url="../client/assets/creatures/"+id+".png";
- document.querySelector("#list").insertAdjacentHTML("beforeend",`<figure><a class="art" href="${url}"><img src="${url}" alt="${name}"></a><figcaption>${name}<span>${role} · ${rarity}</span></figcaption></figure>`);
+ group.querySelector(".grid").insertAdjacentHTML("beforeend",`<figure><a class="art" href="${url}"><img src="${url}" alt="${name}"></a><figcaption>${name}<span>${role} · ${rarity}</span></figcaption></figure>`);
+}
 }
 for(const [id,css] of [["size","native"],["light","light"]]){
  const button=document.getElementById(id);

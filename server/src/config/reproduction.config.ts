@@ -1,10 +1,11 @@
 // Edite aqui e reinicie com npm start. Use ponto para casas decimais.
 // Chances em porcentagem (1 = 1%, 0.2 = 0,2%). A segunda opção recebe o restante.
 // Ao rebalancear, incremente version para identificar a regra na linhagem.
-import type { Rarity } from "../../shared/src/protocol.js";
-import type { Role } from "./creatures.js";
+import type { Rarity } from "../../../shared/src/protocol.js";
+import { taskSeconds } from "./task-speed.config.js";
+import type { Role } from "../creatures.js";
 
-type Cost = Partial<
+export type Cost = Partial<
 	Record<"madeira" | "pedra" | "agua" | "polen" | "cristal", number>
 >;
 
@@ -19,15 +20,30 @@ export const laboratoryCost = {
 // Uma profissão por espécie. Mudanças também se aplicam às colônias salvas.
 export const fixedRoles = {
 	lumifox: "trabalhador",
+	cargol: "carregador",
+	bronzim: "guerreiro",
+	brotim: "trabalhador",
+	folina: "reprodutor",
+	trevol: "carregador",
+	azurim: "trabalhador",
+	zafiro: "guerreiro",
+	marol: "carregador",
+	violeta: "reprodutor",
+	noctis: "guerreiro",
+	nebul: "carregador",
+	solario: "trabalhador",
+	aurora: "reprodutor",
+	aureol: "carregador",
 	mossling: "trabalhador",
 	aquafin: "reprodutor",
 	embercub: "guerreiro",
 	crystowl: "reprodutor",
+	amethyst: "trabalhador",
 	starwhisp: "guerreiro",
 } as const satisfies Record<keyof typeof founderGenes, Role>;
 
 export const reproduction: Reproduction = {
-	version: 6,
+	version: 9,
 	mutationPercent: 1, // por gene, após escolher o progenitor
 	firstParentGenePercent: 50,
 
@@ -36,17 +52,17 @@ export const reproduction: Reproduction = {
 	egg: {
 		// A geração usa a média dos tempos das duas espécies, antes do desconto do ninho.
 		generationSeconds: {
-			Comum: 60,
-			Incomum: 120,
-			Rara: 240,
-			Épica: 480,
-			Lendária: 720,
+			Comum: taskSeconds(60, "Comum"),
+			Incomum: taskSeconds(60, "Incomum"),
+			Rara: taskSeconds(60, "Rara"),
+			Épica: taskSeconds(60, "Épica"),
+			Lendária: taskSeconds(60, "Lendária"),
 		},
 		nestDiscountPercent: [0, 15, 30], // N1, N2, N3
 		nestCost: { madeira: 20, pedra: 10 },
 		incubatorCost: { madeira: 20, pedra: 15 },
 
-		// Segundos por raridade, em ordem crescente. Épica fica reservada.
+		// Segundos por raridade, em ordem crescente. Chances de ovos em egg-probabilities.config.ts.
 		incubationSeconds: {
 			Comum: 60,
 			Incomum: 120,
@@ -59,28 +75,31 @@ export const reproduction: Reproduction = {
 		firstParentSpeciesPercent: 50,
 		xp: 0, // concedido ao criar o ovo
 	},
-
-	fusion: {
-		cost: { cristal: 2, polen: 15 },
-		requiredBuilding: "laboratorio",
-		xp: 25,
-		// Pares em ordem alfabética. Cada linha deve somar 100. Omita resultados sem chance.
-		recipes: {
-			"lumifox+mossling": { mossling: 64.8, embercub: 35, starwhisp: 0.2 },
-			"aquafin+mossling": { mossling: 91.8, crystowl: 8, starwhisp: 0.2 },
-			"aquafin+embercub": { aquafin: 91, crystowl: 8, starwhisp: 1 },
-		},
-	},
 };
 
 // Genes iniciais por espécie, na ordem afinidade e forma.
 // Os genes já herdados em partidas salvas permanecem inalterados.
 export const founderGenes = {
 	lumifox: ["luz", "raposa"],
+	cargol: ["natureza", "nadador"],
+	bronzim: ["fogo", "felino"],
+	brotim: ["natureza", "musgo"],
+	folina: ["agua", "ave"],
+	trevol: ["natureza", "nadador"],
+	azurim: ["natureza", "musgo"],
+	zafiro: ["fogo", "felino"],
+	marol: ["natureza", "nadador"],
+	violeta: ["agua", "ave"],
+	noctis: ["fogo", "felino"],
+	nebul: ["natureza", "nadador"],
+	solario: ["natureza", "musgo"],
+	aurora: ["agua", "ave"],
+	aureol: ["natureza", "nadador"],
 	mossling: ["natureza", "musgo"],
 	aquafin: ["agua", "nadador"],
 	embercub: ["fogo", "felino"],
 	crystowl: ["cristal", "ave"],
+	amethyst: ["cristal", "raposa"],
 	starwhisp: ["luz", "cosmico"],
 } as const;
 
@@ -125,11 +144,5 @@ type Reproduction = {
 
 		firstParentSpeciesPercent: number;
 		xp: number;
-	};
-	fusion: {
-		cost: Cost;
-		requiredBuilding: "laboratorio" | "casa" | "torre" | "deposito" | null;
-		xp: number;
-		recipes: Record<string, Partial<Record<keyof typeof founderGenes, number>>>;
 	};
 };

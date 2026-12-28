@@ -83,3 +83,15 @@ test("folhas de sprites cobrem o mapa, as fontes e as raridades com quadros dist
 	}
 	for (const rarity of rarities) assert.ok(spriteFrame("eggs", rarity));
 });
+
+test("cada raridade possui arte para as quatro classes", () => {
+	for (const rank of rarities)
+		assert.deepEqual(
+			new Set(
+				Object.values(appearances)
+					.filter((s) => s.rarity === rank)
+					.map((s) => s.role),
+			),
+			new Set(["carregador", "trabalhador", "reprodutor", "guerreiro"]),
+		);
+});

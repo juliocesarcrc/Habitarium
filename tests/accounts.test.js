@@ -6,6 +6,15 @@ import test from "node:test";
 import { Client } from "pg";
 import { WebSocket } from "ws";
 
+function freePlots(...players) {
+	return players[0].terrain[0]
+		.map((_, x) => ({ x, y: 0 }))
+		.filter((pos) =>
+			players.every(
+				(p) => !p.sources.some((s) => s.x === pos.x && s.y === pos.y),
+			),
+		);
+}
 test("contas, isolamento, revogação e persistência após reinício", {
 	skip: !process.env.TEST_DATABASE_URL,
 	timeout: 45000,
@@ -98,9 +107,15 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		"state",
 	]);
 	for (const r of results) assert.equal(r.player.xp, 2);
+	// Keep the legacy travel time in the offline delivery scenario.
+	await db.query(
+		"UPDATE colonies SET state=jsonb_set(state-'sites','{mine}', $1::jsonb) WHERE id=$2",
+		[JSON.stringify({ ...bob.player.mine, x: 9, y: 9 }), bob.player.id],
+	);
+	const [house, nest, lab] = freePlots(alice.player, bob.player);
 	const build = {
 		type: "action",
-		action: { type: "build", building: "casa", x: 1, y: 1 },
+		action: { type: "build", building: "casa", ...house },
 	};
 	assert.equal((await a(build, "state")).player.resources.madeira, 97);
 	assert.equal((await a(build)).code, "DENIED");
@@ -119,9 +134,10 @@ test("contas, isolamento, revogação e persistência após reinício", {
 	const assign = {
 		type: "action",
 		action: {
-			type: "assign",
+			type: "walk",
 			creature: bob.player.creatures[0].id,
-			task: "agua",
+			x: 5,
+			y: 9,
 		},
 	};
 	assert.equal((await a(assign)).code, "DENIED");
@@ -138,7 +154,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		"ALTER TABLE inventory ADD CONSTRAINT simulated_failure CHECK(resource <> 'madeira' OR quantity >= 90)",
 	);
 	assert.equal(
-		(await a({ ...build, action: { ...build.action, x: 2 } })).code,
+		(await a({ ...build, action: { ...build.action, ...nest } })).code,
 		"UNAVAILABLE",
 	);
 	await db.query("ALTER TABLE inventory DROP CONSTRAINT simulated_failure");
@@ -165,7 +181,13 @@ test("contas, isolamento, revogação e persistência após reinício", {
 	]);
 	assert.equal(offline.player.resources.madeira, 138);
 	assert.equal(offline.player.creatures[0].task, "agua");
-	assert.equal(offline.player.creatures[0].cargo.resource, "agua");
+	// Target the spring so a closer bank cannot change the number of trips.
+	const load = offline.player.creatures[0].cargo;
+	if (load) assert.equal(load.resource, "agua");
+	assert.equal(
+		offline.player.resources.agua + (load?.amount ?? 0),
+		assigned.player.resources.agua + 6,
+	);
 	assert.deepEqual(offline.player, parallel.player);
 	// Simula um salvamento da v0.4 no esquema temporário.
 	const legacy = alice.player.creatures.map(({ id, role, species, level }) => ({
@@ -195,6 +217,8 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		"reprodutor",
 	);
 	assert.equal(saved.player.terrain.length, 14);
+	assert.deepEqual(saved.player.terrain, alice.player.terrain);
+	assert.deepEqual(saved.player.sources, alice.player.sources);
 	assert.ok(saved.player.creatures.every((c) => c.position && c.genes));
 	assert.deepEqual(
 		Object.values(saved.player.genetics.rules.incubationMs),
@@ -267,7 +291,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		assert.notEqual(another.token, recovered.token);
 		const buy = {
 			...build,
-			action: { ...build.action, x: 4, y: 4, building: "laboratorio" },
+			action: { ...build.action, ...lab, building: "laboratorio" },
 		};
 		const [one, two, independent] = await Promise.all([
 			restoredClient(buy, "race"),
@@ -300,9 +324,11 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			"buildings",
 			"id",
 			"name",
+			"sources",
 			"terrain",
 		]);
 		assert.equal(map.id, target);
+		assert.deepEqual(map.sources, alice.player.sources);
 		assert.equal(map.buildings.length, 3);
 		assert.equal(
 			(await otherBob({ ...visit, action: buy.action })).code,
@@ -315,7 +341,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		await restoredClient(
 			{
 				type: "action",
-				action: { type: "build", building: "ninho", x: 2, y: 1 },
+				action: { type: "build", building: "ninho", ...nest },
 			},
 			"state",
 		);
@@ -329,8 +355,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			type: "action",
 			action: {
 				type: "breed",
-				x: 2,
-				y: 1,
+				...nest,
 				first: first.id,
 				second: breeder.id,
 			},
@@ -516,8 +541,7 @@ async function testEggTrade(client, db) {
 				type: "action",
 				action: {
 					type: "build",
-					x: 1,
-					y: 2,
+					...freePlots(p)[0],
 					building: username === "seller" ? "ninho" : "incubadora",
 				},
 			},
@@ -527,8 +551,7 @@ async function testEggTrade(client, db) {
 			username === "seller"
 				? {
 						type: "breed",
-						x: 1,
-						y: 2,
+						...freePlots(p)[0],
 						first: p.creatures[0].id,
 						second: p.creatures[2].id,
 					}
@@ -577,7 +600,7 @@ async function testEggTrade(client, db) {
 		(
 			await a.send({
 				type: "action",
-				action: { type: "incubate", x: 1, y: 2, egg: egg.id },
+				action: { type: "incubate", ...freePlots(a.p)[0], egg: egg.id },
 			})
 		).code,
 		"DENIED",
@@ -647,7 +670,10 @@ async function testEggTrade(client, db) {
 	assert.equal(back.eggs[0].readyAt, null);
 	const started = (
 		await winner.send(
-			{ type: "action", action: { type: "incubate", x: 1, y: 2, egg: egg.id } },
+			{
+				type: "action",
+				action: { type: "incubate", ...freePlots(winner.p)[0], egg: egg.id },
+			},
 			"state",
 		)
 	).player;
@@ -726,6 +752,9 @@ async function testFriendships(client, db) {
 	await a({ type: "permission", target, allow: true }, "permission");
 	const map = (await b(visit, "visit")).map;
 	assert.ok(!("social" in map));
+	assert.deepEqual(map.terrain, sync.terrain);
+	assert.deepEqual(map.sources, sync.sources);
+	assert.ok(!("mine" in map));
 	const read = {
 		type: "social",
 		command: { kind: "read", through: both.social.notifications[0].id },

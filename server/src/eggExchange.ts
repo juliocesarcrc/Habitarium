@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Deal, Rarity } from "../../shared/src/protocol.js";
 import { eggRarity, type Egg } from "./breeding.js";
 import { housing } from "./creatures.js";
-import { eggMarket } from "./reproduction.config.js";
+import { eggMarket } from "./config/reproduction.config.js";
 
 type Listing = {
 	id: string;

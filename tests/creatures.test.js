@@ -1,13 +1,19 @@
+import { legacyPlayer as newPlayer } from "./legacy.js";
 import { settle } from "../dist/server/src/game.js";
 import { housing } from "../dist/server/src/creatures.js";
+import { snapshotPlayer } from "../dist/server/src/world.js";
 import { simulate } from "../dist/server/src/work.js";
 import { navigation } from "../dist/server/src/navigation.js";
 import { act } from "../dist/server/src/game.js";
 import { request } from "../dist/shared/src/protocol.js";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { newPlayer, SPECIES } from "../dist/server/src/game.js";
-import { traits, restoreCreatures } from "../dist/server/src/creatures.js";
+import { SPECIES } from "../dist/server/src/game.js";
+import {
+	individual,
+	traits,
+	restoreCreatures,
+} from "../dist/server/src/creatures.js";
 test("indivíduos antigos mantêm identidade, profissão e nível na atualização", () => {
 	assert.deepEqual(Object.keys(traits).sort(), Object.keys(SPECIES).sort());
 	const p = newPlayer("1", "A");
@@ -78,7 +84,7 @@ test("rotas contornam construções, água e rocha e respeitam a velocidade", ()
 	assert.equal(navigation(p).route([{ x: 0, y: 0 }])(pos, 1), null);
 });
 
-test("entrega parcial preserva a carga e troca de tarefa respeita o transporte", () => {
+test("entrega parcial descarta o excedente e mantém a nova tarefa", () => {
 	const p = newPlayer("1", "Ana");
 	const c = p.creatures[0];
 	p.resources.madeira = 198;
@@ -88,14 +94,92 @@ test("entrega parcial preserva a carga e troca de tarefa respeita o transporte",
 	assert.ok(act(p, { type: "assign", creature: c.id, task: "agua" }).ok);
 	simulate(p, 1);
 	assert.equal(p.resources.madeira, 200);
-	assert.equal(c.cargo.amount, 4);
-	assert.equal(c.activity, "full");
+	assert.equal(c.cargo, null);
+	assert.equal(c.task, "agua");
+	assert.equal(c.activity, "gathering");
 	p.resources.madeira = 190;
 	simulate(p, 1);
-	assert.equal(p.resources.madeira, 194);
-	assert.equal(c.cargo, null);
+	assert.equal(p.resources.madeira, 190);
 	simulate(p, 6);
 	assert.ok(p.resources.agua > 80);
+});
+test("ordem manual ou arraste descarta carga bloqueada sem perder o destino", () => {
+	for (const type of ["assign", "walk"]) {
+		const p = newPlayer("1", "Ana"),
+			c = p.creatures[0];
+		simulate(p, 1);
+		p.resources.madeira = 200;
+		c.activity = "full";
+		const action =
+			type === "assign" ? { type, task: "agua" } : { type, x: 5, y: 9 };
+		assert.ok(act(p, { ...action, creature: c.id }).ok);
+		assert.equal(c.cargo, null);
+		assert.equal(c.task, "agua");
+		assert.equal(c.activity, "walking");
+		if (type === "walk") assert.deepEqual(c.gatherAt, { x: 5, y: 9 });
+		simulate(p, 10);
+		assert.ok(p.resources.agua > 80);
+		assert.equal(p.resources.madeira, 200);
+	}
+});
+test("uma entrega completa o estoque e redireciona os dois trabalhadores no mesmo ciclo", () => {
+	const p = newPlayer("1", "Ana");
+	const [a, b] = p.creatures;
+	p.resources.madeira = 194;
+	for (const c of [a, b]) {
+		c.task = "madeira";
+		c.cargo = { resource: "madeira", amount: 6 };
+		c.activity = "carrying";
+	}
+	simulate(p, 1);
+	assert.equal(p.resources.madeira, 200);
+	for (const c of [a, b]) {
+		assert.equal(c.cargo, null);
+		assert.equal(c.task, "polen");
+		assert.notEqual(c.activity, "full");
+	}
+	const offline = structuredClone(p);
+	simulate(offline, 15);
+	for (let i = 0; i < 15; i++) simulate(p, 1);
+	assert.deepEqual(offline, p);
+	assert.ok(p.resources.polen > 60);
+});
+test("bônus que enche estoque respeita pausa e ignora fonte inacessível", () => {
+	const p = newPlayer("1", "Ana"),
+		[a, b] = p.creatures;
+	simulate(p, 1);
+	p.resources.madeira = 199;
+	p.buildings.push({ x: 6, y: 3, type: "casa", level: 1 });
+	assert.ok(act(p, { type: "assign", creature: b.id, task: null }).ok);
+	assert.ok(act(p, { type: "collect" }).ok);
+	assert.equal(a.cargo, null);
+	assert.equal(a.task, "agua");
+	assert.equal(b.task, null);
+	assert.equal(p.resources.madeira, 200);
+});
+test("sem espaço a criatura aguarda e retoma quando surge uma alternativa", () => {
+	const p = newPlayer("1", "Ana"),
+		c = p.creatures[0];
+	p.creatures = [c];
+	for (const key in p.resources) p.resources[key] = 200;
+	c.cargo = { resource: "madeira", amount: 6 };
+	simulate(p, 1);
+	assert.equal(c.activity, "full");
+	assert.equal(c.cargo, null);
+	p.resources.cristal = 199;
+	p.mine.stock = 0;
+	simulate(p, 1);
+	assert.equal(c.activity, "full");
+	p.mine.stock = 1;
+	simulate(p, 1);
+	assert.equal(c.task, "cristal");
+	assert.notEqual(c.activity, "full");
+	c.miningTicks = 1;
+	p.resources.cristal = 200;
+	p.resources.pedra = 190;
+	simulate(p, 1);
+	assert.equal(c.task, "pedra");
+	assert.equal(c.miningTicks, undefined);
 });
 test("sem caminho não há crédito e reabrir a rota retoma a coleta", () => {
 	const p = newPlayer("1", "Ana");
@@ -138,7 +222,7 @@ test("descanso conserva carga e pausa permite recuperar energia", () => {
 	assert.equal(worker.activity, "resting");
 	assert.equal(worker.cargo.amount, 6);
 	assert.equal(p.resources.madeira, 120);
-	simulate(p, 1);
+	settle(p, 40000, 42000);
 	assert.equal(p.resources.madeira, 126);
 	act(p, { type: "assign", creature: worker.id, task: null });
 	simulate(p, 8);
@@ -158,15 +242,124 @@ test("simular 60 ciclos em lote ou individualmente gera o mesmo estado e saldo",
 	assert.equal(settle(offline, after, 600999), after);
 	assert.deepEqual(offline, online);
 });
-test("um deposito perto da fonte encurta a entrega de pedra", () => {
+test("coleta mostra o tempo restante e o centro credita uma vez após um segundo", () => {
+	const p = newPlayer("1", "Ana");
+	const timer = () => snapshotPlayer(p).creatures[0].workLeftMs;
+	settle(p, 0, 1000);
+	assert.equal(timer(), 9000);
+	settle(p, 1000, 9000);
+	assert.equal(timer(), 1000);
+	settle(p, 9000, 10000);
+	assert.equal(timer(), undefined);
+	assert.equal(p.creatures[0].cargo.amount, 6);
+	settle(p, 10000, 11000);
+	assert.equal(p.creatures[0].activity, "unloading");
+	assert.equal(timer(), 1000);
+	const saved = JSON.parse(JSON.stringify(p));
+	assert.equal(settle(p, 11000, 11999), 11000);
+	assert.equal(p.resources.madeira, 120);
+	settle(p, 11000, 12000);
+	assert.equal(p.resources.madeira, 126);
+	assert.equal(p.creatures[0].cargo, null);
+	assert.equal(timer(), undefined);
+	settle(saved, 11000, 12000);
+	assert.deepEqual(saved, p);
+	settle(p, 12000, 12000);
+	assert.equal(p.resources.madeira, 126);
+});
+test("chegar na virada do ciclo não antecipa a entrega no centro", () => {
+	const p = newPlayer("1", "Ana"),
+		c = p.creatures[0];
+	c.position = { x: 3, y: 6 };
+	c.cargo = { resource: "madeira", amount: 6 };
+	p.workPhase = 9;
+	settle(p, 0, 1000);
+	assert.equal(c.activity, "unloading");
+	assert.equal(p.resources.madeira, 120);
+	settle(p, 1000, 2000);
+	assert.equal(p.resources.madeira, 126);
+	assert.equal(c.energy, 11);
+});
+test("a contagem da mina soma todos os ciclos e some quando não há reserva", () => {
+	const p = newPlayer("1", "Ana"),
+		c = p.creatures[0];
+	c.position = { x: p.mine.x, y: p.mine.y };
+	c.task = "cristal";
+	for (let t = 1; t < 30; t++) {
+		settle(p, (t - 1) * 1000, t * 1000);
+		assert.equal(snapshotPlayer(p).creatures[0].workLeftMs, (30 - t) * 1000);
+	}
+	p.mine.stock = 0;
+	settle(p, 29000, 30000);
+	assert.equal(c.activity, "depleted");
+	assert.equal(snapshotPlayer(p).creatures[0].workLeftMs, undefined);
+});
+test("depósito ao lado da fonte descarrega em dois segundos e retoma sem duplicar", () => {
 	const p = newPlayer("1", "Ana");
 	assert.ok(act(p, { type: "build", building: "deposito", x: 9, y: 5 }).ok);
 	simulate(p, 2);
 	assert.equal(p.resources.pedra, 65);
-	simulate(p, 1);
-	assert.equal(p.resources.pedra, 73);
+	const timer = () => snapshotPlayer(p).creatures[1].workLeftMs;
+	assert.equal(timer(), 2000);
+	settle(p, 20000, 21000);
+	assert.ok(
+		act(p, { type: "assign", creature: p.creatures[1].id, task: "agua" }).ok,
+	);
+	assert.equal(timer(), 1000);
+	const saved = JSON.parse(JSON.stringify(p));
+	assert.equal(settle(p, 21000, 21999), 21000);
+	assert.equal(p.resources.pedra, 65);
+	settle(p, 21000, 22000);
+	assert.equal(p.resources.pedra, 65);
+	assert.deepEqual(p.buildings.at(-1).stock, { pedra: 8 });
+	assert.equal(p.creatures[1].cargo, null);
+	settle(saved, 21000, 22000);
+	assert.deepEqual(saved, p);
+	settle(p, 22000, 22000);
+	assert.equal(p.resources.pedra, 65);
+	assert.deepEqual(p.buildings.at(-1).stock, { pedra: 8 });
+});
+test("depósito conta dois segundos após o trajeto mesmo na virada de ciclo", () => {
+	const p = newPlayer("1", "Ana"),
+		c = p.creatures[1];
+	assert.ok(act(p, { type: "build", building: "deposito", x: 9, y: 4 }).ok);
+	c.position = { x: 9, y: 6 };
+	c.cargo = { resource: "pedra", amount: 8 };
+	p.workPhase = 9;
+	settle(p, 0, 1000);
+	assert.deepEqual(c.position, { x: 9, y: 5 });
+	assert.equal(snapshotPlayer(p).creatures[1].workLeftMs, 2000);
+	settle(p, 1000, 2000);
+	assert.equal(p.resources.pedra, 65);
+	settle(p, 2000, 3000);
+	assert.equal(p.resources.pedra, 65);
+	assert.deepEqual(p.buildings.at(-1).stock, { pedra: 8 });
 });
 
+test("nível reduz o ciclo de coleta e preserva o ritmo ao retomar a colônia", () => {
+	for (const [level, seconds] of [
+		[1, 10],
+		[2, 8],
+		[3, 6],
+	]) {
+		const p = newPlayer("1", "Ana");
+		const c = p.creatures[0];
+		c.level = level;
+		const duration = seconds * 1000;
+		const before = settle(p, 0, duration - 1);
+		const view = snapshotPlayer(p).creatures[0];
+		assert.equal(view.collectionSeconds, seconds);
+		assert.equal(view.workLeftMs, 1000);
+		assert.equal(c.cargo, null);
+		settle(p, before, duration);
+		assert.equal(c.cargo.amount, 6 + 2 * (level - 1));
+		const offline = structuredClone(p);
+		for (let t = duration; t < duration * 2; t += 1000) settle(p, t, t + 1000);
+		settle(offline, duration, duration * 2);
+		assert.deepEqual(p, offline);
+		assert.equal(c.cargo.amount, 6 + 2 * (level - 1));
+	}
+});
 test("mina reservada, extração lenta e entrega após mudança de tarefa", () => {
 	const p = newPlayer("1", "Ana"),
 		c = p.creatures[0];
@@ -176,10 +369,11 @@ test("mina reservada, extração lenta e entrega após mudança de tarefa", () =
 	c.level = 3;
 	p.progress.research.push("logistics");
 	assert.ok(act(p, { type: "assign", creature: c.id, task: "cristal" }).ok);
-	simulate(p, 2);
+	settle(p, 0, 17999);
 	assert.equal(c.cargo, null);
+	assert.equal(snapshotPlayer(p).creatures[0].workLeftMs, 1000);
 	assert.equal(p.mine.stock, 5);
-	simulate(p, 1);
+	settle(p, 17000, 18000);
 	assert.equal(p.mine.stock, 4);
 	assert.equal(p.resources.cristal, 8);
 	assert.deepEqual(c.cargo, { resource: "cristal", amount: 1 });
@@ -280,10 +474,13 @@ test("soltar na fonte atribui coleta e soltar na grama aguarda a entrega pendent
 	assert.equal(c.cargo.amount, 6);
 	assert.ok(act(p, { ...walk, x: 1, y: 4 }, 10000).ok);
 	assert.equal(c.task, null);
-	settle(p, 10000, 19000);
+	settle(p, 10000, 11000);
 	assert.equal(p.resources.madeira, 120);
 	assert.equal(c.cargo.amount, 6);
-	settle(p, 19000, 30000);
+	settle(p, 11000, 12000);
+	assert.equal(c.cargo, null);
+	assert.equal(p.resources.madeira, 126);
+	settle(p, 12000, 19000);
 	assert.equal(p.resources.madeira, 126);
 	assert.equal(c.cargo, null);
 	assert.deepEqual(c.position, { x: 1, y: 4 });
@@ -292,4 +489,234 @@ test("soltar na fonte atribui coleta e soltar na grama aguarda a entrega pendent
 	assert.equal(c.task, "agua");
 	assert.ok(act(p, { ...walk, x: p.mine.x, y: p.mine.y }).ok);
 	assert.equal(c.task, "cristal");
+});
+
+function depotColony() {
+	const p = newPlayer("1", "Ana");
+	for (const c of p.creatures) c.task = null;
+	p.buildings.push({
+		type: "deposito",
+		level: 1,
+		x: 9,
+		y: 5,
+		stock: { madeira: 20 },
+	});
+	p.creatures[0].position = { x: 9, y: 6 };
+	return p;
+}
+function setCarrier(p, i, species = "cargol") {
+	const c = individual(species, i);
+	c.position = p.creatures[i].position;
+	p.creatures[i] = c;
+	return c;
+}
+test("transporte por função e nível, com retirada única e descarga só no centro", () => {
+	for (const [role, durations, amount] of [
+		["carregador", [3, 2, 1], 12],
+		["trabalhador", [10, 8, 6], 6],
+	]) {
+		for (const [i, seconds] of durations.entries()) {
+			const p = depotColony(),
+				c = role === "carregador" ? setCarrier(p, 0) : p.creatures[0],
+				depot = p.buildings.at(-1);
+			c.level = i + 1;
+			const creature = c.id;
+			const order = { type: "assign", task: "transporte", creature };
+			assert.ok(
+				request.safeParse({ v: 1, type: "action", commandId: 1, action: order })
+					.success,
+			);
+			assert.ok(act(p, order).ok);
+			assert.equal(c.role, role);
+			assert.equal(restoreCreatures(p.creatures), false);
+			const end = seconds * 1000;
+			const cursor = settle(p, 0, end - 1);
+			assert.equal(depot.stock.madeira, 20);
+			if (seconds > 1)
+				assert.equal(snapshotPlayer(p).creatures[0].workLeftMs, 1000);
+			const copy = JSON.parse(JSON.stringify(p));
+			settle(p, cursor, end);
+			assert.equal(c.cargo.amount, amount);
+			assert.equal(depot.stock.madeira, 20 - amount);
+			assert.equal(p.resources.madeira, 120);
+			settle(p, end, end + 1999);
+			assert.equal(c.activity, "unloading");
+			assert.equal(p.resources.madeira, 120);
+			settle(p, end + 1000, end + 2000);
+			assert.equal(p.resources.madeira, 120 + amount);
+			settle(copy, cursor, end + 2000);
+			assert.deepEqual(copy, p);
+		}
+	}
+});
+test("depósito não financia compras e precisa ser esvaziado para remoção", () => {
+	const p = depotColony(),
+		b = p.buildings.at(-1);
+	p.resources.madeira = 24;
+	assert.ok(!act(p, { type: "build", building: "casa", x: 1, y: 1 }).ok);
+	assert.ok(!act(p, { type: "remove", x: b.x, y: b.y }).ok);
+	assert.ok(act(p, { type: "move", x: b.x, y: b.y, toX: 1, toY: 1 }).ok);
+	assert.equal(b.stock.madeira, 20);
+});
+test("disputa pelo último lote, centro cheio e troca de tarefa preservam a carga", () => {
+	const p = depotColony(),
+		a = setCarrier(p, 0),
+		b = setCarrier(p, 1);
+	b.position = { ...a.position };
+	p.buildings.at(-1).stock.madeira = 9;
+	for (const c of [a, b]) {
+		assert.equal(c.role, "carregador");
+		assert.ok(!act(p, { type: "assign", creature: c.id, task: "agua" }).ok);
+	}
+	settle(p, 0, 3000);
+	assert.equal(a.cargo.amount, 9);
+	assert.equal(b.cargo, null);
+	assert.equal(b.activity, "waiting");
+	p.resources.madeira = 300;
+	assert.ok(act(p, { type: "assign", creature: a.id, task: null }).ok);
+	settle(p, 3000, 5000);
+	assert.equal(a.cargo.amount, 9);
+	p.resources.madeira = 298;
+	settle(p, 5000, 7000);
+	assert.equal(p.resources.madeira, 300);
+	assert.equal(a.cargo.amount, 7);
+	p.resources.madeira = 270;
+	settle(p, 7000, 8000);
+	assert.equal(a.cargo, null);
+	assert.equal(p.resources.madeira, 277);
+});
+test("cancelar antes da retirada mantém o material e reinicia a contagem", () => {
+	const p = depotColony(),
+		c = p.creatures[0];
+	const order = (task) => act(p, { type: "assign", creature: c.id, task });
+	order("transporte");
+	settle(p, 0, 9000);
+	order(null);
+	order("transporte");
+	settle(p, 9000, 10000);
+	assert.equal(c.pickup.elapsed, 1);
+	assert.equal(p.buildings.at(-1).stock.madeira, 20);
+});
+
+test("da coleta ao centro, depósito cheio é ignorado e o transporte só termina no centro", () => {
+	const p = depotColony(),
+		a = p.creatures[0],
+		b = setCarrier(p, 1);
+	const depot = p.buildings.at(-1);
+	depot.stock.madeira = 100;
+	a.cargo = { resource: "madeira", amount: 6 };
+	settle(p, 0, 2000);
+	assert.equal(p.resources.madeira, 126);
+	assert.equal(depot.stock.madeira, 100);
+	depot.stock = {};
+	a.position = { x: 9, y: 6 };
+	a.cargo = { resource: "madeira", amount: 6 };
+	b.position = { x: 9, y: 6 };
+	assert.equal(b.transport, true);
+	settle(p, 2000, 4000);
+	assert.equal(depot.stock.madeira, 6);
+	assert.equal(p.resources.madeira, 126);
+	const copy = structuredClone(p);
+	settle(p, 4000, 6000);
+	assert.equal(b.cargo.amount, 6);
+	assert.deepEqual(depot.stock, {});
+	assert.equal(p.resources.madeira, 126);
+	for (let t = 6000; t < 10000; t += 1000) settle(p, t, t + 1000);
+	settle(copy, 4000, 10000);
+	assert.deepEqual(p, copy);
+	assert.equal(p.resources.madeira, 132);
+});
+
+test("classes são fixas e migração de carregador antigo preserva identidade e carga", () => {
+	const p = depotColony(),
+		a = p.creatures[0],
+		b = setCarrier(p, 1);
+	for (const [c, role] of [
+		[a, "carregador"],
+		[b, "trabalhador"],
+	]) {
+		const action = { type: "specialize", creature: c.id, role };
+		assert.equal(
+			request.safeParse({ v: 1, type: "action", commandId: 1, action }).success,
+			false,
+		);
+		assert.equal(act(p, action).ok, false);
+		assert.notEqual(c.role, role);
+	}
+	a.role = "carregador";
+	a.level = 3;
+	a.task = null;
+	a.transport = true;
+	a.cargo = { resource: "agua", amount: 8, fromDepot: true };
+	const prev = structuredClone(a);
+	assert.ok(restoreCreatures(p.creatures));
+	assert.deepEqual(a, { ...prev, species: "cargol" });
+	assert.equal(restoreCreatures(p.creatures), false);
+});
+test("raridade reduz coleta, mineração e carregamento sem antecipar a descarga", () => {
+	for (const [rank, id] of [
+		"lumifox",
+		"brotim",
+		"azurim",
+		"amethyst",
+		"solario",
+	].entries()) {
+		for (const level of [1, 2, 3]) {
+			const cycle = (12 - level * 2) * (10 - rank) * 100;
+			for (const task of ["madeira", "cristal", "transporte"]) {
+				const p = depotColony(),
+					c = individual(id, 0);
+				p.creatures[0] = c;
+				c.level = level;
+				if (task === "cristal") c.position = { x: p.mine.x, y: p.mine.y };
+				if (task === "transporte") c.position = { x: 9, y: 6 };
+				assert.ok(act(p, { type: "assign", task, creature: c.id }).ok);
+				const end = task === "cristal" ? 3 * cycle : cycle;
+				const before = settle(p, 0, end - 1);
+				assert.equal(c.cargo, null);
+				assert.equal(snapshotPlayer(p).creatures[0].workLeftMs, end - before);
+				settle(p, before, end);
+				assert.ok(c.cargo);
+			}
+			const p = depotColony(),
+				c = setCarrier(
+					p,
+					0,
+					["cargol", "trevol", "marol", "nebul", "aureol"][rank],
+				);
+			c.level = level;
+			const end = (4 - level) * (10 - rank) * 100;
+			const offline = structuredClone(p);
+			let cursor = settle(p, 0, end - 1);
+			assert.equal(c.cargo, null);
+			cursor = settle(p, cursor, end);
+			assert.equal(c.cargo.amount, 12);
+			cursor = settle(p, cursor, end + 1999);
+			assert.equal(p.resources.madeira, 120);
+			settle(p, cursor, end + 2000);
+			assert.equal(p.resources.madeira, 132);
+			settle(offline, 0, end + 2000);
+			assert.deepEqual(offline, p);
+		}
+	}
+});
+
+test("dez minutos offline equivalem a atualizações fracionadas entre classes e raridades", () => {
+	const p = depotColony();
+	p.buildings.at(-1).stock = { pedra: 100, agua: 75, cristal: 42 };
+	p.creatures = [
+		individual("nebul", 0),
+		individual("solario", 1),
+		individual("marol", 2),
+		individual("lumifox", 3),
+	];
+	p.creatures[0].level = 2;
+	p.creatures[1].level = 3;
+	p.creatures[2].level = 3;
+	const online = structuredClone(p);
+	settle(p, 0, 600000);
+	let cursor = 0;
+	while (cursor < 600000)
+		cursor = settle(online, cursor, Math.min(600000, cursor + 1300));
+	assert.deepEqual(online, p);
 });

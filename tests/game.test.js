@@ -1,13 +1,14 @@
+import { legacyPlayer } from "./legacy.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import test from "node:test";
 import { WebSocket } from "ws";
-import { newPlayer, act, produce } from "../dist/server/src/game.js";
+import { act, produce } from "../dist/server/src/game.js";
 import { request } from "../dist/shared/src/protocol.js";
 
 test("produção, ocupação, saldo e fusão", () => {
-	const p = newPlayer("1", "A");
+	const p = legacyPlayer("1", "A");
 	produce(p);
 	assert.equal(p.resources.madeira, 120);
 	assert.equal(p.creatures[0].cargo.amount, 6);
@@ -57,6 +58,7 @@ test("HTTP, duas sessões, isolamento e retomada", {
 		"/style.css",
 		"/game.js",
 		"/art.js",
+		"/landscape.js",
 		"/camera.js",
 		"/sprites.js",
 		"/network.js",
@@ -131,7 +133,14 @@ test("HTTP, duas sessões, isolamento e retomada", {
 	b.send({
 		type: "action",
 		commandId: 1,
-		action: { type: "build", building: "casa", x: 1, y: 2 },
+		action: {
+			type: "build",
+			building: "casa",
+			x: second.player.terrain[0].findIndex(
+				(_, x) => !second.player.sources.some((s) => s.x === x && s.y === 0),
+			),
+			y: 0,
+		},
 	});
 	assert.equal((await b.next("state")).player.xp, 10);
 	a.ws.close();

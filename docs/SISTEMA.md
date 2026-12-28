@@ -1,0 +1,410 @@
+# Habitarium Evolution · Documentação do sistema
+
+**Revisão de 28/12/2026** · Protótipo 0.7 · Protocolo 1 · Regras de reprodução 9
+
+Esta é a referência para entender o que o jogo executa, localizar uma regra e estimar o impacto de uma mudança. Os valores numéricos retratam os arquivos salvos na data da revisão. Para diagnosticar uma partida, confira também a versão compilada e quando o servidor foi iniciado.
+
+| Preciso de… | Onde começar |
+| --- | --- |
+| Rodar, configurar ou atualizar uma instalação | [Ambiente](#1-ambiente) e [README](../README.md) |
+| Entender o caminho de um clique até o banco | [Arquitetura](#2-arquitetura) e [persistência](#8-persistencia) |
+| Alterar valores ou descobrir onde uma regra está definida | [Mapa de configurações](#3-configuracoes) |
+| Investigar terreno, capacidade ou entrega | [Colônia](#4-colonia) e [trabalho](#5-trabalho) |
+| Entender resultados de ovos e fusões | [Espécies e genética](#6-genetica) |
+| Ajustar evolução, recursos e recompensas | [Progressão e combate](#7-progressao) |
+| Entender visitas, mercado e interação entre contas | [Multiplayer](#9-multiplayer) |
+| Alterar a interface, uma animação ou um ícone | [Cliente](#10-cliente) |
+| Implementar, testar e documentar uma funcionalidade | [Manutenção](#11-manutencao) e [diagnóstico](#12-diagnostico) |
+
+O [GDD](../GDD.md) registra o desenho do jogo e decisões de versões anteriores. O [roadmap](../ROADMAP.md) organiza pendências, critérios de aceite e histórico. As [instruções do projeto](../AGENTS.MD) orientam as alterações no repositório. Quando esses textos divergirem, reproduza o comportamento no código e nos testes antes de atualizar a descrição. Mantenha propostas futuras identificadas como propostas.
+
+<a id="1-ambiente"></a>
+## 1. Ambiente
+
+Execute os comandos na raiz, onde fica [package.json](../package.json). O projeto usa Node.js 24 ou superior, TypeScript, um navegador moderno e, opcionalmente, PostgreSQL. A versão do pacote npm, a do protótipo, a do protocolo e a das regras genéticas têm ciclos independentes.
+
+| Objetivo | Procedimento |
+| --- | --- |
+| Instalar dependências do arquivo de bloqueio | `npm ci` |
+| Jogar como convidado | Sem `DATABASE_URL`, execute `npm start` e abra [o jogo local](http://127.0.0.1:3000). O estado fica na memória do processo. |
+| Jogar com contas | Configure o banco, aplique `npm run migrate` e execute `npm start`. Para uma instalação nova, uma segunda migração deve aplicar zero arquivos. |
+| Compilar sem iniciar | `npm run build` lê [tsconfig.json](../tsconfig.json) e gera `dist/`. `npm start` e `npm run dev` também compilam antes de iniciar. |
+| Aplicar uma configuração | Salve o arquivo-fonte, reinicie o processo do jogo e recarregue o navegador. O servidor carrega as regras ao iniciar. Reiniciar encerra as sessões em memória dos convidados. |
+
+### Variáveis e banco local
+
+Use [.env.example](../.env.example) como modelo para o arquivo local `.env`. Mantenha senhas, tokens e endereços com credenciais fora de documentos e do controle de versão.
+
+| Variável | Uso |
+| --- | --- |
+| `PORT` | Porta HTTP e WebSocket. O padrão é 3000. |
+| `LAN_IP` | IPv4 privado de uma interface ativa para acesso pela sub-rede local. Deixe vazio para acesso apenas neste computador. |
+| `POSTGRES_PASSWORD` | Senha local usada pelo serviço `db` de [compose.yaml](../compose.yaml). |
+| `DATABASE_URL` | Conexão com o banco do jogo e das migrações. A presença dessa variável seleciona o modo com contas. |
+| `TEST_DATABASE_URL` | Conexão para integração SQL. Defina no ambiente do processo de testes apontando para um banco de testes migrado. |
+
+Para usar o Compose, configure a senha e a URL correspondentes e execute `docker compose up -d --wait db` antes das migrações. `docker compose stop db` para o serviço e conserva o volume. Também é possível usar PostgreSQL 17 instalado localmente. O protótipo usa HTTP e WebSocket sem TLS, com um processo para presença e permissões. Restrinja o uso ao desenvolvimento local ou a uma rede confiável.
+
+<a id="2-arquitetura"></a>
+## 2. Arquitetura
+
+O navegador desenha a colônia e envia intenções. O servidor decide se a operação é permitida, calcula o resultado e informa o novo estado. Por exemplo, ao clicar em **Evoluir**, o navegador envia o ID da criatura e o nível pretendido. O servidor verifica classe, nível anterior, pesquisa, laboratório, ocupação e custo antes de alterar saldo e nível.
+
+```text
+Interface → network.connect → WebSocket → protocolo Zod
+                                         ├─ convidado → sessão em memória
+                                         └─ conta → sessão e transação PostgreSQL
+                                                    ↓
+                          tempo decorrido → validação → alteração do estado
+                                                    ↓
+                interface ← estado completo ou alterações ← visão do jogador
+```
+
+| Camada | Arquivo e responsabilidade |
+| --- | --- |
+| Entrada | [server.ts](../server/src/server.ts) inicia HTTP e WebSocket, serve uma lista explícita de arquivos, verifica a origem e trata convidados. Se houver banco, delega a `attachAccounts`. |
+| Transporte | [transport.ts](../server/src/transport.ts) controla tamanho, frequência e envio. `maxPayload` limita a entrada a 2 KiB e `rateWindow` a 20 mensagens por segundo por conexão. |
+| Contrato | [protocol.ts](../shared/src/protocol.ts) define `request`, `accountRequest`, `Action`, `Deal` e `SocialCommand`. Esquemas estritos rejeitam campos extras. [version.ts](../shared/src/version.ts) define a versão `v`. |
+| Aplicação | [game.ts](../server/src/game.ts) cria `Player` com `newPlayer`, processa ações em `act` e avança o relógio em `settle`. `produce` delega a simulação de ciclos a `simulate`. |
+| Contas | [accountSockets.ts](../server/src/accountSockets.ts) coordena conexões, comandos, presença, visitas e atualizações. [accounts.ts](../server/src/accounts.ts) executa autenticação e transações. |
+| Saída | [world.ts](../server/src/world.ts) monta `snapshotPlayer` com terreno, custos, prazos, ocupação, progresso e resultados que o dono pode ver. A visita tem sua própria projeção reduzida. |
+| Sincronização | [sync.ts](../shared/src/sync.ts) compara revisões em `difference` e aplica alterações em `merge`. [network.ts](../client/src/network.ts) pede sincronização completa se faltar uma atualização. |
+
+### Ações da colônia
+
+O envelope de uma ação inclui `v`, `type: "action"`, `commandId` e `action`. O ID esperado vem de `player.nextCommand`. Um exemplo para uma colônia que espera o comando 7 é `{"v":1,"type":"action","commandId":7,"action":{"type":"refine"}}`.
+
+| `action.type` | Dados e efeito |
+| --- | --- |
+| `walk`, `assign` | Identificam a criatura e enviam coordenadas ou a tarefa. `null` pausa. `transporte` habilita as viagens dos depósitos. |
+| `build`, `move`, `upgrade`, `remove` | Enviam o tipo para construir, as posições envolvidas ou a posição do prédio existente. O servidor verifica terreno, ocupação, nível e recursos. |
+| `collect` | Solicita o bônus manual com intervalo de um segundo. É independente dos ciclos automáticos. |
+| `breed`, `incubate`, `fuse` | Enviam IDs dos pais ou do ovo e, quando necessário, a posição do ninho ou incubadora. O servidor escolhe espécie, genes e prazos. |
+| `claim`, `research`, `evolve` | Resgatam uma meta, concluem um projeto ou evoluem uma criatura para o nível seguinte. |
+| `trade`, `refine` | Usam a oferta do dia UTC ou convertem recursos em cristais. O mercado de ovos usa `eggTrade`. |
+| `battle` | Envia o encontro e a formação. O servidor simula os turnos e concede a primeira recompensa. |
+
+<a id="3-configuracoes"></a>
+## 3. Mapa de configurações
+
+Os sete arquivos de balanceamento ficam em [server/src/config/](../server/src/config/). Os links abaixo apontam para o código-fonte. O compilador preserva a estrutura em `dist/server/src/config/`. Em TypeScript, os imports locais terminam em `.js` por causa do carregamento de módulos pelo Node.js.
+
+| Arquivo | Campos principais | Quem usa |
+| --- | --- | --- |
+| [combat.config.ts](../server/src/config/combat.config.ts) | `fighters` por espécie, `skills`, `encounters`, `maxRounds` | `fighter`, `expedition` e `battle`. Os efeitos numéricos das habilidades estão em `combat.ts`. |
+| [egg-probabilities.config.ts](../server/src/config/egg-probabilities.config.ts) | `commonParentsPercent` e `bonusPerTierPercent` | `commonEggWeights` e `eggTable` validam todas as combinações de raridade. |
+| [fusion.config.ts](../server/src/config/fusion.config.ts) | `fusion.recipes`, `cost`, `requiredBuilding` e `xp` | `compileRecipes`, `recipe`, `drawSpecies` e a prévia de chances. |
+| [mining.config.ts](../server/src/config/mining.config.ts) | `capacity`, `extractionCycles`, `load`, `regenerationCycles`, `regenerationAmount` e `position` | Criação e recuperação da mina, extração, reposição e contadores. `position` serve à recuperação de mapas antigos. |
+| [progression.config.ts](../server/src/config/progression.config.ts) | `xp`, `goals`, `missions`, `unlocks`, `research`, `evolutionRoles`, `evolution`, `bonuses`, `refining` e `fairs` | Progressão, capacidade, carga, ciclos de coleta, feira e refino. |
+| [reproduction.config.ts](../server/src/config/reproduction.config.ts) | `population`, `laboratoryCost`, `fixedRoles`, `founderGenes`, `reproduction` e `eggMarket` | Moradia, criação de indivíduos, genética, ninho, incubação, selos e mercado. Aumente `reproduction.version` ao mudar as regras de linhagem. |
+| [task-speed.config.ts](../server/src/config/task-speed.config.ts) | `taskReduction` e `taskSeconds` | Aplica o desconto de raridade à coleta, mineração, carregamento e geração. A redução começa em zero, cresce em múltiplos de 10 e fica abaixo de 100%. |
+
+### Regras que ainda ficam nos módulos
+
+| Quero alterar… | Ponto de edição |
+| --- | --- |
+| Estoque, construções e criaturas iniciais | `newPlayer` em [game.ts](../server/src/game.ts). Afeta novas colônias. |
+| Dimensão do mapa, relógio de movimento ou ordem das raridades | `size`, `motionMs` e `rarities` em [protocol.ts](../shared/src/protocol.ts). Verifique também a câmera, o desenho, as coordenadas reservadas e as fórmulas de tempo. |
+| Espécie, nome, cor ou raridade | `SPECIES` em [catalog.ts](../server/src/catalog.ts). IDs aparecem em dados salvos, receitas e arte. |
+| Velocidade de caminhada, energia ou carga base por espécie | `traits` em [creatures.ts](../server/src/creatures.ts). A quantidade retirada de depósitos tem tabela própria. |
+| Preços de construção, teto de nível e capacidade | `costs`, `maxLevel`, `storageBonus`, `capacity` e `upgradeCost` em [economy.ts](../server/src/economy.ts). Alguns preços vêm da configuração de reprodução. |
+| Quantidade e duração de carregamento, tempo de descarga e precisão | `transportRules`, `loadingTime`, `unloadStepsLeft`, `stepsPerCycle` e `precision` em [workTiming.ts](../server/src/workTiming.ts). |
+| Limite offline, caminho e energia | `maxOfflineCycles` em `game.ts`, `navigation` em `navigation.ts` e `advance` em `work.ts`. |
+
+<a id="4-colonia"></a>
+## 4. Colônia, mapa e economia
+
+`newPlayer` cria uma colônia de nível 1, sem XP, com o centro em (6, 6), Lumifox, Musguito e Aquafin. O estoque disponível inicial é de 120 unidades de madeira, 90 de pedra, 80 de água, 60 de pólen e 8 cristais. A grade tem 14 × 14 células, com coordenadas de 0 a 13. O centro é permanente.
+
+### Mapa procedural e caminhos
+
+1. `generateLandscape` usa o ID da colônia como semente. `terrainFor` reconstrói o terreno e conserva grama sob construções e mina. Alterar o algoritmo pode mudar a paisagem de colônias antigas mesmo com o mesmo ID.
+2. `generateSites` sorteia pontos acessíveis e separados para madeira, pedra, pólen e mina. A fonte de água de referência permanece em (5, 9). `sites` e `mine` preservam as posições após a criação. Mapas antigos sem `sites` usam `sources`. `createMine` procura uma posição livre quando a mina está ausente.
+3. `sourcesFor` reúne fontes e mina. `banksFor` inclui grama livre à margem da água e junto às rochas. Essas células permitem coleta. Água e rocha bloqueiam a passagem. Construir em uma margem pode retirar aquele ponto de coleta.
+4. [navigation.ts](../server/src/navigation.ts) usa `neighbors` para os quatro vizinhos ortogonais. `navigation` fornece `route`, uma busca em largura a partir dos destinos, e `spawn`, que encontra grama livre. Várias criaturas podem ocupar a mesma célula.
+
+### Construções
+
+`placement` recusa coordenadas inválidas, terreno impróprio, fontes, criaturas e prédios. `removalReason` informa ao servidor e à interface por que uma construção não pode ser demolida. `occupied` protege instalações em uso. Mover é gratuito e demolir não devolve recursos.
+
+| Estrutura | Custo de construção | Efeito |
+| --- | --- | --- |
+| Centro | Inicial | Recebe cargas e disponibiliza recursos. |
+| Casa | 35 madeira, 10 pedra | Soma duas vagas por nível às quatro iniciais. Não pode ser removida se faltar espaço para indivíduos e ovos reservados. |
+| Depósito | 25 madeira, 25 pedra | Guarda lotes locais e amplia a capacidade por recurso. Preserva os lotes ao mover. Para demolir, esvazie-o e respeite a capacidade restante. |
+| Laboratório | 50 madeira, 35 pedra, 3 cristais | Habilita fusão, pesquisa e evolução conforme os requisitos. |
+| Torre | 30 madeira, 40 pedra | Habilita a defesa da colônia. Vale a torre de maior nível. |
+| Ninho | 20 madeira, 10 pedra | Uma geração por vez. O nível reduz o prazo. |
+| Incubadora | 20 madeira, 15 pedra | Um ovo por vez. Sem melhoria de nível na implementação atual. |
+
+`upgradeCost` multiplica o custo base pelo nível atual e limita os prédios elegíveis ao nível 3. `housing` soma as vagas. A ocupação considera `creatures.length + eggs.length + nests.length`. A geração reserva a vaga antes da incubação.
+
+### Onde está o material?
+
+| Estado | Campo | Pode gastar? |
+| --- | --- | --- |
+| Ainda na mina | `mine.stock` | Não |
+| Em deslocamento, inclusive durante a descarga | `creature.cargo` | Não |
+| Guardado em um depósito | `building.stock` | Não |
+| Entregue ao centro ou creditado por outra ação | `player.resources` | Sim |
+| Selos de expedição | `exchange.seals` | Apenas no mercado de ovos |
+
+`capacity` começa em 200 por recurso. Cada nível de depósito soma 100, ou 150 com Engenharia. Esse mesmo bônus multiplicado pelo nível determina o limite local por material daquele depósito. Por exemplo, com um depósito N1 sem Engenharia, o centro comporta 300 madeiras. Se houver 40 no centro e 12 no depósito, só 40 podem ser gastas. Após uma entrega integral de 12 ao centro, passam a ser 52.
+
+`pay` verifica todos os itens antes de descontar. `grant` limita créditos ao espaço livre e devolve quanto entrou. Uma ação manual `collect` tenta creditar até 20 madeiras pela fórmula `min(20, 8 + 2 × trabalhadores)`, metade disso em pedras arredondada para cima e 3 unidades de pólen. A coleta automática segue o fluxo abaixo.
+
+<a id="5-trabalho"></a>
+## 5. Trabalho, transporte e relógios
+
+[creatures.ts](../server/src/creatures.ts) contém o tipo `Creature`. `individual` inicializa ID, espécie, genes, classe, nível, posição, tarefa e energia. `restoreCreatures` completa dados antigos e aplica a classe da espécie. Carregadores que vieram da antiga troca de classe passam a Cargol ou Nébul conforme a raridade anterior. Preservam o ID e a carga.
+
+| Classe | Tarefas e restrições |
+| --- | --- |
+| Trabalhador | Coleta, minera ou transporta lotes dos depósitos. Pode evoluir. |
+| Carregador | Começa no transporte automático. Pode descansar, receber destino e evoluir. Não coleta em fontes. |
+| Reprodutor | Necessário para gerar ovos. Fica ocupado no ninho e pode evoluir quando livre. |
+| Guerreiro | Recebe bônus de ataque. A lista atual de evolução não inclui essa classe. |
+
+A classe acompanha a espécie. Atribuir transporte a um trabalhador mantém a classe e os limites do trabalhador. Criaturas livres das quatro classes podem integrar equipes de combate.
+
+### Fluxo de uma viagem
+
+1. `assign` seleciona o recurso ou transporte. `walk` permite mover, fixar uma margem acessível ou atribuir a coleta ao soltar o trabalhador sobre uma fonte. A ordem de pausa é `task: null`.
+2. [work.ts](../server/src/work.ts) prepara rotas em `workRoutes`. `advance` resolve deslocamento, custos pendentes de energia, descanso, trabalho, carga e entrega. `travelCost` registra o custo de percurso ainda devido. O fim da animação pode preceder a conclusão do ciclo.
+3. Para recursos comuns, a carga é `traits[species].load + 2 × (nível − 1)`, com mais uma unidade após Logística. Na mina, `miningTicks` conta três ciclos de extração e `mining.load` limita a retirada a um cristal. Trocar a tarefa cancela a extração incompleta.
+4. `accepts`, `dropPoint` e `unloadStepsLeft` escolhem e cronometram a entrega. O centro tem prioridade se a célula for vizinha de ambos. A descarga dura 1 s no centro e 2 s no depósito. Um lote que não cabe no depósito procura outro destino.
+5. [hauling.ts](../server/src/hauling.ts) fornece `logistics`. `pickup` procura um depósito com rota e material que tenha espaço no centro. O progresso fica em `pickup.elapsed`. O lote sai do estoque local ao terminar o carregamento. `cargo.fromDepot` faz `destination` encaminhá-lo diretamente ao centro.
+
+**Estoque cheio.** Para material recém-coletado, `discardFullCargo` descarta uma carga cujo saldo já atingiu o limite. `redirectFullWorkers` procura o recurso comum acessível de menor saldo, depois cristais se houver reserva. Pausas explícitas ficam preservadas. Para material já retirado de um depósito, a criatura conserva o excedente e aguarda espaço. Essa distinção evita perder um lote já descontado do depósito.
+
+### Tempos de referência
+
+| Atividade de uma criatura comum | N1 | N2 | N3 |
+| --- | ---: | ---: | ---: |
+| Ciclo de coleta | 10 s | 8 s | 6 s |
+| Extração de um cristal no local | 30 s | 24 s | 18 s |
+| Carregar no depósito, trabalhador, até 6 unidades | 10 s | 8 s | 6 s |
+| Carregar no depósito, carregador, até 12 unidades | 3 s | 2 s | 1 s |
+
+A redução por raridade incide sobre a duração base do nível. `taskSeconds` calcula `base × (100 − redução) / 100`. Os descontos de comum a lendária são 0%, 10%, 20%, 30% e 40%. Um trabalhador raro N2 tem ciclo de 6,4 s. Um carregador lendário N3 carrega em 0,6 s. O percurso, a espera e o descanso podem aumentar o tempo total. A descarga tem duração fixa.
+
+- `settle` calcula o intervalo desde a última produção. `workPhase` mantém a fase da simulação. A coleta pode começar no meio de um ciclo. O carregamento conta a partir da chegada ao depósito.
+- O movimento usa passos de 1 s. `precision` permite subdivisões de 100 ms quando necessário. A simulação offline limita a produção aos últimos 60 ciclos de 10 s, ou 10 minutos. Ninhos e incubadoras usam prazos absolutos. `settle` separa o avanço nos instantes de eclosão para que o filhote só trabalhe depois de nascer.
+- O ciclo geral controla recuperação de energia e regeneração da mina. A criatura em descanso recupera até 4 de energia por ciclo, limitada pela espécie. A mina compartilha 5 cristais e repõe 1 a cada 12 ciclos quando há espaço.
+- `workLeftMs` estima a atividade em curso. O cliente mostra segundos inteiros e décimos abaixo de 1 s. O saldo só muda após confirmação do servidor.
+
+| Estado observado | Interpretação |
+| --- | --- |
+| `idle`, `walking`, `carrying` | Sem tarefa ativa, em deslocamento ou com carga. |
+| `gathering`, `mining`, `loading`, `unloading` | Coleta, extração, retirada do depósito ou descarga. |
+| `resting`, `depleted` | Recuperação de energia ou mina sem reserva. |
+| `waiting`, `full`, `blocked` | Falta lote ou espaço, estoque cheio ou caminho inacessível. |
+| `nesting` | Criatura reservada para uma geração em andamento. |
+
+<a id="6-genetica"></a>
+## 6. Espécies, ovos e fusões
+
+O catálogo contém 21 espécies. Os IDs abaixo são as chaves usadas pelas receitas, pelo estado salvo e pela interface. A [galeria](sprites.html) mostra os nomes e retratos.
+
+| Raridade | Trabalhador | Carregador | Reprodutor | Guerreiro |
+| --- | --- | --- | --- | --- |
+| Comum | `lumifox`, `mossling` | `cargol` | `aquafin` | `bronzim` |
+| Incomum | `brotim` | `trevol` | `folina` | `embercub` |
+| Rara | `azurim` | `marol` | `crystowl` | `zafiro` |
+| Épica | `amethyst` | `nebul` | `violeta` | `noctis` |
+| Lendária | `solario` | `aureol` | `aurora` | `starwhisp` |
+
+### Geração, armazenamento e incubação
+
+[breeding.ts](../server/src/breeding.ts) separa a escolha do resultado dos prazos de geração e incubação.
+
+1. `breed` exige dois indivíduos distintos da colônia, pelo menos um reprodutor, ninho livre, vaga, 10 unidades de água e 10 de pólen. Os reprodutores envolvidos ficam no ninho.
+2. `egg` sorteia o resultado uma vez. `inherit` seleciona o pai para cada gene de afinidade e forma, com 50% para o primeiro, e aplica 1% de chance de mutação por gene. `alleles` fornece as alternativas. Espécie, genes, pais, custo, mutações, versão e comando acompanham a origem.
+3. `generationMs` usa a média dos tempos dos pais, com a redução de raridade, e desconta 0%, 15% ou 30% pelo nível do ninho. Dois comuns levam 60, 51 ou 42 s. `finishNests` libera os reprodutores e guarda o ovo.
+4. Enquanto `readyAt` é nulo, o ovo guardado não começa a eclodir sozinho. Pode ser anunciado. `incubate` exige incubadora livre e ovo fora do mercado. O servidor fixa `readyAt` uma vez. `hatch` substitui o ovo pelo indivíduo preservando o ID.
+5. `snapshotPlayer` omite o resultado interno dos ninhos e mantém espécie e genes do ovo privados até o nascimento. `eggRarity` recupera a raridade de registros anteriores quando necessário.
+
+| Raridade | Dois pais comuns | Geração base de cada pai | Incubação do ovo |
+| --- | ---: | ---: | ---: |
+| Comum | 83,98% | 60 s | 1 min |
+| Incomum | 10% | 54 s | 2 min |
+| Rara | 5% | 48 s | 5 min |
+| Épica | 1% | 42 s | 10 min |
+| Lendária | 0,02% | 36 s | 15 min |
+
+**Cálculo das chances.** `eggTable` soma os índices das raridades dos pais, de 0 a 4 por indivíduo. Cada chance acima de comum é multiplicada por `1 + soma × bonusPerTierPercent / 100`. Com o bônus de 10%, um pai raro e um comum elevam a chance rara de 5% para 6%. O restante é comum. A validação inclui o cenário máximo de dois lendários. Um total acima de 100% impede a inicialização.
+
+`eggSpecies` resolve a espécie após a raridade. Para ovo comum, dois pais comuns transmitem a espécie conforme `firstParentSpeciesPercent`. Com um único pai comum, ele determina a espécie. Sem pais comuns, o sorteio abrange todas as espécies comuns. Acima de comum, o sorteio usa as espécies da raridade obtida. Atualmente há quatro por faixa. Adicionar uma quinta espécie muda a divisão interna dessa faixa.
+
+### Fusão imediata
+
+`fuse` exige dois indivíduos distintos disponíveis, uma vaga e uma receita. A configuração atual cobra 2 cristais e 15 unidades de pólen, exige laboratório e concede 25 XP. Os pais permanecem na colônia. Não há ninho ou incubação. A espécie vem de `drawSpecies` e os genes de `inherit`.
+
+| Par, em qualquer ordem | Resultado |
+| --- | --- |
+| Aquafin + Lumifox | Cargol 100% |
+| Cargol + Lumifox | Bronzim 100% |
+| Lumifox + Musguito | Musguito 64,8%, Brasecub 35%, Estelisco 0,2% |
+| Aquafin + Musguito | Musguito 91,8%, Cristalume 8%, Estelisco 0,2% |
+| Aquafin + Brasecub | Aquafin 91%, Cristalume 8%, Estelisco 1% |
+
+Em `fusion.recipes`, escreva uma chave por par, por exemplo `"aquafin+lumifox": { cargol: 100 }`. `compileRecipes` ordena os pais, `toWeight` converte porcentagens com até duas casas decimais em pesos inteiros e `validateCatalog` verifica os resultados. Use ponto decimal no arquivo. O par deve reunir duas espécies diferentes e totalizar 100%. O mesmo par invertido conta como duplicata.
+
+<a id="7-progressao"></a>
+## 7. Progressão, recompensas e combate
+
+[progression.ts](../server/src/progression.ts) organiza as regras da colônia. `initialProgress` inicia pesquisas, resgates e controle da feira. `progressionView` entrega ao cliente custos, disponibilidade, objetivos, próxima faixa de XP e desbloqueios.
+
+| Função | Regra |
+| --- | --- |
+| `levelUp` | Cada nível exige `nível atual × 100` XP. Desconta a faixa atingida e conserva o excedente. Construir dá 10 XP, melhorar dá 5 e coletar manualmente dá 2. |
+| `objectives` e `claim` | Verificam prédios, nascimento, fusão e evolução. Resgatar grava o ID em `progress.claimed` para impedir duplicação. |
+| `study` | Logística exige colônia N2 e laboratório N1. Acrescenta 1 à carga comum de coleta e habilita evolução. Engenharia exige colônia N3 e laboratório N2 e acrescenta 50 de capacidade por nível de depósito. |
+| `evolve` | Exige Logística, classe elegível, nível seguinte e criatura fora do ninho. Para N2, exige colônia N2, laboratório N1, 15 unidades de água, 12 de pólen e 1 cristal. Para N3, exige colônia N3, laboratório N2, 30 unidades de água, 24 de pólen e 2 cristais. |
+| `refine` | Converte 15 unidades de pedra, 10 de água e 8 de pólen em 1 cristal, ou 2 a partir do nível 3. Exige espaço para a produção completa. |
+| `trade` | A feira alterna ofertas por dia UTC. Aceita uma troca por dia por colônia, confere o dia informado e concede 1 cristal e XP. |
+
+### Expedições e defesa
+
+[combat.ts](../server/src/combat.ts) separa a prévia de `expedition` da simulação de `battle`. `initialCombat` guarda os encontros vencidos e o último relatório. `team` aceita de um a três IDs distintos, pertencentes à colônia e fora do ninho. `fighter` parte dos atributos da espécie, acrescenta 6 de vida e 2 de ataque por nível acima do primeiro e concede mais 2 de ataque aos guerreiros.
+
+- `grove` desbloqueia `marsh`, que desbloqueia `ridge`. `siege` exige uma torre e recebe cobertura de duas vezes o maior nível de torre.
+- A luta dura até 10 rodadas. Investida causa 4 de dano adicional em turnos pares. Carapaça reduz em 3 o dano recebido. Cura recupera até 4 de vida após atacar. O cálculo de dano mantém o mínimo de 1 por golpe.
+- A primeira vitória grava o ID em `combat.cleared` e concede XP e selos. Repetir o encontro atualiza o relatório sem repetir a recompensa. Os achados derivam dos encontros vencidos. A vida é calculada para a batalha, separada da energia de trabalho.
+
+<a id="8-persistencia"></a>
+## 8. Persistência e sincronização
+
+### Dois modos de execução
+
+**Convidado.** `join` cria ou retoma uma sessão em memória usando o token da aba. Após desconectar, o servidor mantém a sessão por até 30 minutos enquanto o processo estiver ativo. A comunicação usa estados completos. Não existe migração automática de convidado para conta.
+
+**Conta.** `register` e `login` passam por `authenticate`. O nome aceita de 3 a 32 letras ASCII, números e sublinhados, com normalização para minúsculas. A senha aceita de 12 a 128 caracteres. A sessão dura até 12 horas. `resume` tenta retomar o token da aba, `logout` chama `revoke`. Fechar a aba não revoga a sessão no servidor.
+
+### Modelo de dados
+
+| Tabela | Responsabilidade |
+| --- | --- |
+| `accounts` | Identidade e credenciais derivadas da conta. |
+| `sessions` | Identificador derivado do token, conta, expiração e revogação. |
+| `colonies` | Uma linha por conta. `state` em JSONB, `revision` para sincronização e `produced_at` como referência da simulação. |
+| `inventory` | Uma linha por par colônia/recurso. Apenas o saldo disponível do centro, com quantidades inteiras não negativas. |
+| `player_reports` | Denúncias para revisão manual. |
+| `schema_migrations` | Nomes e verificações de integridade das migrações aplicadas. |
+
+Veja [001_accounts.sql](../server/migrations/001_accounts.sql) e [002_reports.sql](../server/migrations/002_reports.sql). [migrate.ts](../server/src/migrate.ts) lê arquivos no padrão `NNN_nome.sql` em ordem, verifica o histórico e serializa a aplicação em uma transação. Acrescente um arquivo numerado a cada mudança de esquema. Alterar uma migração aplicada invalida a verificação de integridade.
+
+### Leitura e gravação de uma colônia
+
+1. `colony` valida a sessão e bloqueia a linha necessária na transação. Reconstrói `Player` a partir da identidade, do JSONB e das cinco linhas do inventário. Dados salvos incluem construções e estoques locais, criaturas e cargas, fontes, mina, ovos, ninhos, progresso, combate, mercado, social e relógio.
+2. Para registros antigos, aplica valores iniciais e rotinas como `restoreCreatures` e `restoreExchange`. Ao adicionar um campo, defina como carregar uma colônia que ainda não o possui.
+3. Um `commandId` fora de ordem resulta em `STALE` e atualização do estado. Para uma ação válida, `settle` usa o relógio do banco antes de `act`. `WAIT` indica um intervalo ainda não cumprido, como o da coleta manual. `DENIED` indica uma regra de jogo que impediu a ação.
+4. Ao persistir, `colony` separa `resources` do JSONB, incrementa `revision` e mantém `produced_at` monotônico. `saveResources` grava o inventário se houve mudança de saldo. Operações que envolvem duas contas usam `pairedCommand` e bloqueiam as colônias em ordem de ID.
+5. A aba recebe `state` completo ou `patch`. O primeiro comando esperado e a revisão do estado têm funções diferentes. Um ciclo autônomo pode mudar a revisão sem consumir um comando do jogador.
+
+`difference` compara campos de primeiro nível. `merge` descarta revisões antigas e rejeita uma base incompatível ou uma colônia diferente. O navegador pede `sync` para recuperar o estado completo. Ao reconectar, não reenvia automaticamente comandos pendentes. Ao remover um campo opcional da visão, verifique como a ausência será comunicada em uma atualização parcial.
+
+<a id="9-multiplayer"></a>
+## 9. Multiplayer, mercado e comunidade
+
+Esses fluxos de conta passam por `accountRequest` e `attachAccounts`. A conexão usa mensagens específicas para operações entre jogadores. O servidor associa a identidade à sessão.
+
+| Mensagem | Regra e dados |
+| --- | --- |
+| `permission` e `visit` | O anfitrião libera ou revoga a visita. `visitIdentity` e `readMap` consultam o mapa sem avançar a produção. A visita mostra uma visão estática do terreno e dos prédios, sem estoque local, saldo, credenciais ou criaturas privadas. |
+| `social` | [social.ts](../server/src/social.ts) usa `emptySocial`, `changeSocial` e `notify`. Trata convite, aceite, recusa, cancelamento, remoção, bloqueio, desbloqueio e leitura de avisos. Conserva as últimas 30 notificações. |
+| `ranking` | `rankings` lista até 20 colônias, inclusive offline, por nível e XP atual. Data de criação e ID desempatam resultados iguais. |
+| `chat` | Mensagens de até 200 caracteres, com limite de 10 envios por minuto por conta. O histórico exibido é temporário. |
+| `report` | `reportPlayer` registra alvo e motivo, com mensagem original quando aplicável. Até cinco denúncias por hora por conta. A revisão é manual. |
+| `market` e `eggTrade` | `marketPage` consulta ofertas. `tradeEggs` coordena a transação e `exchangeEggs` valida anúncio, retirada ou compra. |
+
+**Permissões.** Amizade não libera visitas automaticamente. A autorização termina ao revogar, fechar a conexão que autorizou, desconectar todas as abas do visitante ou reiniciar o processo. Remover amizade ou bloquear também encerra permissões entre as contas. O bloqueio afeta convites, amizade, presença e chat. Ranking e mercado continuam públicos.
+
+**Mercado.** [eggExchange.ts](../server/src/eggExchange.ts) inicializa `emptyExchange` e recupera versões anteriores em `restoreExchange`. A moeda é o selo de expedição. As primeiras vitórias em `grove`, `marsh`, `ridge` e `siege` concedem 2, 3, 5 e 4 selos respectivamente.
+
+- `list` exige ovo guardado, preço inteiro até 1.000.000 e no máximo 10 anúncios ativos. A taxa de 10% é arredondada para cima e deve deixar valor líquido positivo. O servidor confere a taxa e a registra com a oferta.
+- `cancel` retira a oferta sem cobrar taxa. O ovo volta a poder ser incubado.
+- `buy` confere vendedor, anúncio, preço, raridade, saldo e vaga do comprador. Transfere o ovo, debita o preço, credita o líquido ao vendedor e registra os recibos. O histórico conserva as últimas 20 operações por lado. O anúncio termina na mesma transação.
+
+<a id="10-cliente"></a>
+## 10. Cliente, controles e arte
+
+O cliente atual utiliza Canvas 2D, JavaScript, TypeScript, HTML e CSS. A infraestrutura de interface está em [index.html](../client/index.html) e [style.css](../client/style.css). O servidor publica apenas os caminhos cadastrados em `files` de `server.ts`. Ao criar um novo módulo importado pelo navegador, confira também a rota do JavaScript compilado.
+
+| Arquivo | Pontos de entrada e uso |
+| --- | --- |
+| [game.js](../client/src/game.js) | `renderUI` coordena painéis. `renderSelection` atualiza a seleção. `drawMap` e `drawCreatures` desenham o mundo. `trackMovement` e `trackWork` acompanham as confirmações recebidas. |
+| [camera.ts](../client/src/camera.ts) | `setupCamera` trata gestos, arraste e zoom. `mapPoint` traduz coordenadas, `pickCreature` resolve grupos e `sampleTrail` interpola o trajeto. |
+| [landscape.ts](../client/src/landscape.ts) | `drawLandscape` desenha os terrenos vizinhos como lagos e montanhas. A colisão é calculada pelo servidor. |
+| [sprites.ts](../client/src/sprites.ts) | `sheets` define a grade de cada imagem. `appearances` relaciona espécie, classe, raridade e aparência. `creatureSkin` e `spriteFrame` selecionam os quadros. |
+| [art.ts](../client/src/art.ts) | `loadArt` verifica as folhas. `paint` desenha no mapa e `badge` produz ícones para os painéis. `colonyCues` e `mapEffects` exibem mudanças confirmadas. `workCountdown` formata o tempo restante. |
+| [network.ts](../client/src/network.ts) | `connect` cuida da conexão, sessão por aba, reconexão, comandos e sincronização. |
+
+### Onde localizar uma tela
+
+- **Mapa e menus.** `openMapMenu` direciona o clique direito ou toque prolongado para `openBuildingMenu` ou `openCreatureMenu`. `refreshBuildingMenu` e `refreshCreatureMenu` atualizam os controles enquanto estão abertos. O depósito mostra ícone e quantidade apenas para itens com pelo menos uma unidade. `depotStock` também alimenta o painel lateral.
+- **Criaturas e genética.** `renderCreatures` lista classe, raridade, nível, energia e atividade. `drawWork` mostra o contador no mapa. `showChances` calcula a prévia com as regras recebidas. `renderFacility` apresenta a ocupação de ninhos e incubadoras. `renderBestiary` mostra descobertas e origem.
+- **Outros painéis.** `renderProgression`, `renderExpedition`, `renderTrades`, `renderPlayers` e `renderSocial` cobrem progressão, combate, comércio, presença e comunidade. `renderGuide` orienta os primeiros passos. `setupSound` controla o som local.
+- **Acessibilidade.** Verifique seleção e menus com teclado, clique, toque e arraste. A opção de movimento reduzido deve conservar as posições e o andamento confirmados.
+
+O [plano de arte](artes-classes.md) identifica as variantes provisórias e as substituições previstas. O [atlas](sprites.html) permite revisar escala, contraste e retratos. A folha atual tem 21 retratos de 192 × 192 px e 63 quadros de caminhada de 160 × 160 px, três por espécie.
+
+<a id="11-manutencao"></a>
+## 11. Como evoluir o sistema
+
+### Adicionar uma espécie
+
+1. Escolha um ID estável e verifique colisões em `SPECIES`. Registre nome, cor, raridade, `founderGenes` e `fixedRoles`.
+2. Defina `traits` e `fighters`. Confira capacidade, energia, habilidade e função. Se criar uma classe, revise também `Role`, `validateCatalog`, permissões de tarefa, evolução e controles do cliente.
+3. Revise as chances da faixa em `eggSpecies`. Se a espécie puder surgir por fusão, cadastre o par em `fusion.config.ts`. Verifique as prévias e a versão registrada na origem.
+4. Registre `appearances` e a ordem das folhas. Atualize o PNG individual, o retrato coletivo e os três quadros de caminhada. Verifique a galeria e o bestiário.
+5. Teste criação, nascimento, restauração, combate, arte e uma colônia anterior à mudança. Atualize a tabela de espécies deste guia.
+
+### Adicionar uma ação, recurso ou construção
+
+- **Ação.** Defina o contrato em `protocol.ts`. Decida se é uma ação da colônia, uma ação entre contas ou apenas uma consulta. Valide autoria, dependências, custos e estado no servidor. Teste repetição de comando, recusa sem cobrança e retomada após desconexão.
+- **Recurso.** Confira a união `Resource`, o tipo `Cost`, o inventário inicial, `catalog.ts`, o protocolo, `inventory` no SQL e as verificações de quantidade de linhas em `accounts.ts`. Estenda as colônias existentes e teste capacidade, transporte, ícone e saldo.
+- **Construção.** Atualize custos, tipos permitidos, posicionamento, melhoria, ocupação, remoção, navegação, menu e arte. Defina o destino do conteúdo e de atividades em andamento se a estrutura mudar de lugar.
+- **Estado novo.** Defina valor inicial, recuperação de saves antigos, gravação, projeção do dono, visita e sincronização. Para mudanças no SQL, adicione uma migração e teste a reaplicação. Para mudanças incompatíveis nas mensagens, avalie a versão do protocolo.
+- **Balanceamento.** Identifique as unidades e se a regra incide ao iniciar ou concluir uma ação. Proteja prazos e resultados já sorteados. Preserve IDs usados em conquistas, receitas e históricos.
+
+### Atualizar esta documentação
+
+Ao implementar uma funcionalidade, edite a seção responsável e as tabelas afetadas. Atualize a data de revisão no topo. Mantenha aqui o estado atual e registre a cronologia no [roadmap](../ROADMAP.md). Se o uso pelo jogador mudar, atualize também o [README](../README.md). Para uma nova seção, use o modelo abaixo e inclua um link no índice.
+
+```markdown
+### Nome da funcionalidade
+- Objetivo e acesso na interface
+- Pré-requisitos, comandos aceitos e regras de recusa
+- Módulos, funções e arquivos de configuração
+- Valores de referência, unidades e exemplo calculado
+- Estado persistido, efeitos offline e compatibilidade
+- Informações visíveis ao dono, a visitantes e a outras contas
+- Testes, limitações e data da última verificação
+```
+
+<a id="12-diagnostico"></a>
+## 12. Verificação e diagnóstico
+
+Na raiz, execute `npm run lint`, `npm run typecheck` e `npm test`. O último compila e executa os arquivos `tests/*.test.js`. Para executar um arquivo isolado após compilar, use, por exemplo, `node --test tests/creatures.test.js`. A [automação de verificação](../.github/workflows/check.yml) usa Node 24. Confira os testes pulados quando `TEST_DATABASE_URL` estiver ausente.
+
+| Alteração | Testes em [tests/](../tests/) |
+| --- | --- |
+| Servidor, comandos, WebSocket e sincronização | `game.test.js` e `sync.test.js` |
+| Contas, banco, migrações e comunidade | `accounts.test.js`, `database.test.js` e `social.test.js` |
+| Terreno, fontes, construção, rotas, relógios e transporte | `world.test.js`, `landscape.test.js` e `creatures.test.js`. `legacy.js` prepara cenários de mapas antigos. |
+| Ovos, classes, herança, fusões e mercado | `genetics.test.js` e `accounts.test.js` |
+| Pesquisa, evolução, economia e combate | `progression.test.js` e `combat.test.js` |
+| Câmera, seleção, sprites e efeitos | `camera.test.js`, `sprites.test.js` e `effects.test.js` |
+
+| Sintoma | Primeira verificação |
+| --- | --- |
+| Uma mudança de configuração não aparece | Confira o arquivo em `server/src/config/`, a compilação e o processo que escuta a porta. Recarregue o navegador. Um ovo já gerado conserva o resultado. |
+| O servidor recusa as chances dos ovos | Some as quatro chances não comuns e aplique o bônus máximo de oito níveis. Confira as casas decimais. Testes de distribuição usam os valores de referência. |
+| O depósito tem itens e a construção continua bloqueada | Confira o saldo do centro. Verifique transporte, energia, caminho e espaço no destino. |
+| Uma criatura está parada | Consulte a atividade, o contador, o estoque da mina, a rota e a possibilidade de descanso. Um bloqueio físico e uma espera por material têm causas diferentes. |
+| Uma ordem ficou desatualizada | Compare `nextCommand` e `revision`, confira outras abas e aguarde o estado atualizado antes de repetir a intenção. |
+| O progresso desapareceu ao reiniciar | Confirme o modo de conexão, o banco selecionado e as migrações. Convidados existem apenas na memória do processo. |
+| Um novo ícone ou módulo não carrega | Confira a rota em `server.ts`, a compilação em `dist/`, o ID, as dimensões da folha e a ordem em `sprites.ts`. |
+
+**Limites da versão.** Multiplayer coordenado em um processo, visitas de leitura, combate contra o ambiente, moderação manual e arte provisória. A inclusão de PvP, publicação na internet ou serviços distribuídos exige revisão das premissas registradas aqui.

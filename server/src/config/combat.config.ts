@@ -1,4 +1,4 @@
-import type { Species } from "./catalog.js";
+import type { Species } from "../catalog.js";
 
 export const maxRounds = 10;
 export const skills = {
@@ -13,11 +13,26 @@ export type Fighter = {
 	skill: keyof typeof skills;
 };
 export const fighters: Record<Species, Fighter> = {
+	cargol: { hp: 28, attack: 7, armor: 1, skill: "shell" },
+	bronzim: { hp: 28, attack: 7, armor: 1, skill: "strike" },
+	brotim: { hp: 30, attack: 8, armor: 1, skill: "shell" },
+	folina: { hp: 30, attack: 8, armor: 1, skill: "mend" },
+	trevol: { hp: 30, attack: 8, armor: 1, skill: "shell" },
+	azurim: { hp: 32, attack: 9, armor: 2, skill: "shell" },
+	zafiro: { hp: 32, attack: 9, armor: 2, skill: "strike" },
+	marol: { hp: 32, attack: 9, armor: 2, skill: "shell" },
+	violeta: { hp: 34, attack: 10, armor: 2, skill: "mend" },
+	noctis: { hp: 34, attack: 10, armor: 2, skill: "strike" },
+	nebul: { hp: 34, attack: 10, armor: 2, skill: "shell" },
+	solario: { hp: 36, attack: 11, armor: 3, skill: "shell" },
+	aurora: { hp: 36, attack: 11, armor: 3, skill: "mend" },
+	aureol: { hp: 36, attack: 11, armor: 3, skill: "shell" },
 	lumifox: { hp: 28, attack: 9, armor: 1, skill: "strike" },
 	mossling: { hp: 38, attack: 6, armor: 2, skill: "shell" },
 	aquafin: { hp: 30, attack: 7, armor: 1, skill: "mend" },
 	embercub: { hp: 32, attack: 11, armor: 1, skill: "strike" },
 	crystowl: { hp: 36, attack: 10, armor: 3, skill: "mend" },
+	amethyst: { hp: 38, attack: 10, armor: 3, skill: "shell" },
 	starwhisp: { hp: 40, attack: 12, armor: 3, skill: "strike" },
 };
 

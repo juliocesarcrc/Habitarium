@@ -18,6 +18,7 @@ const files = new Map(
 		"/style.css": "client/style.css",
 		"/game.js": "dist/client/src/game.js",
 		"/camera.js": "dist/client/src/camera.js",
+		"/landscape.js": "dist/client/src/landscape.js",
 		"/art.js": "dist/client/src/art.js",
 		"/sprites.js": "dist/client/src/sprites.js",
 		"/assets/walking.png": "client/assets/walking.png",

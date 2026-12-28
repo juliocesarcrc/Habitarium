@@ -6,7 +6,7 @@
 Criar um jogo original inspirado nas mecânicas de Habitarium, para navegador desktop e celular, com mapa em grade isométrica 2D, multiplayer desde a fundação e colônias persistentes. Criaturas fantásticas coletam recursos, constroem, reproduzem-se, evoluem e combatem. A fusão combina receitas predefinidas e herança genética, com baixa probabilidade de espécies raras.
 
 ## 2. Instruções permanentes para o Codex
-- Leia este arquivo, README, AGENTS.md (se existir), GDD e código antes de editar.
+- Leia este arquivo, README, AGENTS.md (se existir), GDD e código antes de editar. Consulte a [documentação do sistema](docs/SISTEMA.md) e atualize as seções afetadas por mudanças de funcionalidade ou configuração.
 - Audite o estado real do projeto; o MVP anterior é apenas uma referência, não uma implementação verificada.
 - Execute a primeira tarefa pendente cujas dependências estejam satisfeitas. Trabalhe em incrementos pequenos.
 - Priorize lógica, persistência, segurança, multiplayer e testes. Não produza nem baixe arte final antes da fase 10.
@@ -97,6 +97,18 @@ Dependências: F03–F04.
 - [x] F05.02 Implementar seleção e atribuição de tarefas.
 - [x] F05.03 Implementar movimentação lógica e busca de caminhos em grade.
 - [x] F05.04 Implementar coleta, transporte, depósito e produtividade.
+  - [x] Reduzir o ciclo de coleta e mineração conforme o nível do trabalhador e mostrar o tempo por nível.
+  - [x] Fixar a classe carregador por espécie, ajustar tempos por raridade e cobrir as quatro classes nas cinco raridades com artes provisórias.
+  - [ ] F10 — substituir as 14 variantes provisórias conforme o [plano de arte](docs/artes-classes.md).
+  - [x] Documentar configuração, módulos, fluxos e manutenção em [SISTEMA.md](docs/SISTEMA.md).
+  - [x] Reunir os sete arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
+  - [x] Centralizar receitas, custo, construção e XP em [fusion.config.ts](server/src/config/fusion.config.ts), aceitando os pais em qualquer ordem.
+  - [x] Mostrar décimos no contador de tarefas apenas abaixo de um segundo.
+  - [x] Exibir ícones e quantidades positivas no menu do depósito e no painel de criaturas.
+  - [x] Separar estoque local e saldo disponível, transportar ao centro com carregadores e trabalhadores e exibir progresso por nível.
+  - [x] Descarregar nos depósitos secundários em dois segundos após a chegada.
+  - [x] Mostrar o progresso da coleta e descarregar no centro em um segundo após a chegada.
+  - [x] Descartar carga sem espaço, respeitar a nova ordem e trocar de recurso quando o estoque encher.
 - [x] F05.05 Implementar limites populacionais, alojamento e comportamento ocioso.
 - [x] F05.06 Integrar simulação online/offline sem contabilizar produção duas vezes.
 
@@ -110,9 +122,11 @@ Dependências: F05.
   - [x] Sortear a espécie no servidor e revelar a raridade ao concluir a geração. O ovo guardado mantém a vaga e pode permanecer sem prazo, inclusive offline.
   - [x] Selecionar um ovo guardado ao clicar em uma incubadora livre e aplicar na eclosão a classe fixa da espécie, inclusive em ovos anteriores à v6.
   - [x] Iniciar a contagem da incubação apenas por comando do dono. Após o início, bloquear a negociação e impedir que outro comando reinicie a contagem. Preservar os prazos dos ovos antigos.
-  - [x] Aplicar os tempos de `egg.incubationSeconds` em [reproduction.config.ts](server/src/reproduction.config.ts). Comum leva 1 minuto, incomum 2, rara 5 e lendária 15. A faixa épica de 10 minutos fica reservada para futuras espécies.
+  - [x] Aplicar os tempos de `egg.incubationSeconds` em [reproduction.config.ts](server/src/config/reproduction.config.ts). Comum leva 1 minuto, incomum 2, rara 5 e lendária 15. A faixa épica de 10 minutos se aplica ao Ametilo desde a v7.
 - [x] F06.03 Implementar fusão híbrida: receitas predefinidas mais herança genética e mutações.
 - [x] F06.04 Definir probabilidades configuráveis de raridade; validar normalização e combinações impossíveis.
+  - [x] Aumentar proporcionalmente as chances superiores pela raridade de ambos os pais e exibir a prévia.
+  - [x] Configurar em arquivo próprio as chances de ovos de dois progenitores comuns e integrar a espécie épica.
 - [x] F06.05 Executar sorteios exclusivamente no servidor; usar RNG injetável em testes e fonte segura em produção.
 - [x] F06.06 Registrar linhagem, custos, resultados e descobertas no bestiário.
 - [x] F06.07 Testar atomicidade, repetição de comandos e distribuição estatística com amostra suficiente.
@@ -177,6 +191,8 @@ Ordem excepcional solicitada pelo usuário em 27/12/2026. Executar F10 antes de 
 - [x] F10.03 Substituir placeholders sem alterar regras do jogo.
 - [ ] F10.04 Implementar animações, efeitos, áudio e música original ou licenciada.
   - [x] Arrastar criaturas no mapa, escolher destino ou fonte e validar as ordens no servidor.
+  - [x] Gerar relevo por colônia, desenhar lago e serra contínuos e permitir coleta na grama junto às bordas.
+  - [x] Sortear árvore, flor, pedras e mina na criação de cada colônia e conservar as coordenadas.
   - [x] Separar o movimento de um segundo da produção de dez segundos e animar os percursos das seis espécies.
   - [x] Usar os novos guerreiros bípedes e manter a arte anterior dos trabalhadores e reprodutores nos retratos e nas animações.
   - [x] Mostrar carga transportada, ganhos de estoque e efeitos locais para edifícios, evolução, reprodução e fusão.
@@ -185,6 +201,8 @@ Ordem excepcional solicitada pelo usuário em 27/12/2026. Executar F10 antes de 
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
   - [x] Guiar construção da casa e do laboratório, resgate de metas e pesquisa de Logística conforme o progresso real.
   - [x] Permitir seleção de célula e construção pelo teclado com foco visível, indicação de terreno e cancelamento.
+  - [x] Abrir o menu contextual de construções por clique direito, toque prolongado e Shift + F10.
+  - [x] Oferecer menu contextual de criaturas com informações, tarefas, destino, evolução, reprodução e equipe.
   - [ ] Revisar foco e navegação nos painéis que se atualizam durante a partida e medir o desempenho mobile.
   - [x] Antecipar zoom com roda e pinça, arraste e seleção direta das criaturas da colônia, inclusive em células compartilhadas.
 - [ ] F10.06 Validar licenças, carregamento, memória e desempenho dos assets.
@@ -339,7 +357,7 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 - Reprodução no Edge com snapshot antigo sem ovos, genes e posições. O acesso à lista de ovos interrompia o painel antes do desenho. Convertido o fluxo em client/src/game.js e client/index.html para desenhar o mapa primeiro e ocultar apenas painéis incompatíveis. Build passou. No mesmo cenário de 1440×900, canvas de 954×646, a opacidade na célula inicial mudou de 0 para 255 e o aviso de versão apareceu. A leitura de contagens do banco local indicou formato legado, sem alterar dados. Não foi possível confirmar qual processo atendia a aba do usuário.
 
 #### 27/12/2026 — Configuração de reprodução solicitada antes da F07
-- server/src/reproduction.config.ts centraliza porcentagens, tempo em segundos, custos, requisitos, XP, profissão, posição, vagas, genes e receitas. O servidor transforma percentuais em pesos inteiros e envia as mesmas regras ao painel. Preservados os valores padrão. README e GDD atualizados.
+- server/src/config/reproduction.config.ts centraliza porcentagens, tempo em segundos, custos, requisitos, XP, profissão, posição, vagas, genes e receitas. O servidor transforma percentuais em pesos inteiros e envia as mesmas regras ao painel. Preservados os valores padrão. README e GDD atualizados.
 - Lint, tipos, build e 30/30 testes passaram com PostgreSQL temporário. Cobertura de conversão, parâmetros inválidos e atualização de uma colônia no formato 0.4. Edge headless exibiu o mapa com pixels opacos em 390×844 e 1440×900 após carregar dados antigos. Também passaram tarefa, reconexão, zoom, construção, probabilidades, fusão, ovo e bestiário. Sem alteração manual no banco do jogador. Próxima tarefa mantida em F07.01.
 
 #### 27/12/2026 — F07.01
@@ -380,7 +398,7 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 - Mensagem de porta ocupada e aviso de compatibilidade explicam como encerrar a versão antiga. Lint, tipos, build, reprodução do conflito e git diff --check passaram. Edge com banco isolado confirmou o aviso oculto e painéis de progressão e exploração ativos. Sem acesso à conta pessoal ou nova execução da suíte completa nesta correção. F09.01 continua pendente.
 
 #### 27/12/2026 — Mina de cristais solicitada antes da F09
-- [x] Fonte C, tarefa Cristais e reserva por colônia com parâmetros em server/src/mining.config.ts. Capacidade de cinco, extração de uma unidade em três ciclos e reposição de uma em doze ciclos. Servidor controla carga, espera e entrega. Mapas anteriores recebem uma posição livre sem mover edifícios. README e GDD §20 atualizados.
+- [x] Fonte C, tarefa Cristais e reserva por colônia com parâmetros em server/src/config/mining.config.ts. Capacidade de cinco, extração de uma unidade em três ciclos e reposição de uma em doze ciclos. Servidor controla carga, espera e entrega. Mapas anteriores recebem uma posição livre sem mover edifícios. README e GDD §20 atualizados.
 - [x] Mina gravada na colônia de Newalle em (9, 9) com 5/5. Transação preservou os outros campos de jogo. Confirmados acesso dos seis trabalhadores e caminho de entrega. Servidor local atualizado, HTTP 200 e modo de contas ativo.
 - Lint, tipos, build e 43/43 testes passaram com PostgreSQL temporário, incluindo concorrência pela última unidade, entrega após troca de tarefa, retomada e limite offline. No Edge em 390×844 com conta isolada, a reserva caiu para 4 e o inventário passou de 8 para 9 após avançar apenas o relógio de produção do teste e recarregar. Sem alterar as tarefas da conta real. F09.01 continua pendente.
 
@@ -508,6 +526,95 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 - O guia recolhível usa as metas, os custos e o estado da pesquisa recebidos do servidor. Mostra materiais em falta e permite resgatar XP e estudar Logística pelos comandos existentes. Colônias com as três etapas concluídas abrem o guia recolhido. Sem progresso paralelo ou bônus adicional.
 - Setas movem a seleção da grade. Enter envia a construção e Esc cancela a ferramenta. O modo guiado retorna à seleção após a confirmação do edifício. Foco visível e indicação da célula para leitores de tela.
 - Verificação restrita ao incremento, conforme solicitado. Lint de game.js e build passaram. Edge em 390 px, com convidado temporário, confirmou cancelamento, construção da casa e do laboratório por teclado, resgates, pesquisa e recarga com 3 de 3 e guia recolhido. Sem suíte completa ou teste físico.
+
+#### 28/12/2026 — F10.04, relevo procedural e coleta nas bordas
+
+- A pedido do usuário, o novo relevo vale também para colônias de desenvolvimento existentes. O servidor usa o ID da colônia para variar forma e tamanho em setores opostos, mantendo livres o centro, as fontes e os caminhos iniciais. Contas e progresso foram preservados. A visita usa o mesmo terreno.
+- O Canvas reúne as células vizinhas em um lago e uma serra. Ao arrastar um trabalhador, os ícones indicam a grama disponível nas quatro direções junto ao recurso. A ordem manual fixa o ponto e a atribuição automática busca o local acessível mais próximo, incluindo as fontes originais. Construções podem ocupar a margem. Água e pedra continuam bloqueadas.
+- Build, lint, typecheck e 69/69 testes passaram com PostgreSQL em esquema isolado, incluindo reinício, visitas e entregas. Verificação adicional em 1.000 mapas sem bordas inacessíveis na geração. Prévia do relevo conferida no Edge e HTTP 200 após reinício local. Arraste no navegador e toque em aparelho físico não foram verificados neste incremento. A trilha da F10.04 continua pendente.
+
+#### 28/12/2026 — F10.05, menu das construções
+
+- O menu apresenta nível, informações, atalhos específicos, custo e materiais em falta. Inclui movimento e confirmação de demolição sem reembolso. O servidor informa impedimentos de remoção por vagas ou estoque e revalida os comandos. Mudanças de nível, remoção ou desconexão fecham o menu.
+- Build, lint, typecheck e 69/69 testes passaram com PostgreSQL isolado. No Edge com estado de teste e eventos simulados, larguras úteis de 492 e 1.256 px, foram verificados menu dos sete tipos, zoom, teclado, gesto longo, cancelamento por arraste, escolha do ninho, comandos de melhoria, movimento e demolição e fechamento após remoção no estado recebido. Sem teste em aparelho físico.
+
+#### 28/12/2026 — F10.05, menu das criaturas
+
+- O toque prolongado preserva a identidade do indivíduo em movimento. O menu permite alternar criaturas na mesma célula, abrir o ninho e consultar atividade, energia, carga, atributos e requisitos. As ações reutilizam os comandos validados pelo servidor. A escolha do par e da equipe não inicia reprodução nem combate.
+- Build, lint, typecheck e 70/70 testes passaram com PostgreSQL isolado. O teste de câmera cobre movimento durante o toque longo e cancelamento por arraste. Edge com estado e eventos simulados em 492 e 1.256 px confirmou controles de trabalhador e reprodutor, tarefa, caminhada, pareamento, equipe, teclado, alternância, ninho, fechamento após remoção e regressão do menu de construções. Sem teste em celular físico.
+
+#### 28/12/2026 — Fontes fixas após o sorteio inicial
+
+- O servidor sorteia os quatro pontos em grama acessível e salva as coordenadas no estado da colônia. A nascente e as fontes de colônias anteriores permanecem nos locais originais. Rotas, reservas de construção e visitas usam os pontos salvos. Visitantes recebem as coordenadas sem a reserva da mina.
+- Build, lint, typecheck e 72/72 testes passaram com PostgreSQL isolado. A suíte cobre variação e estabilidade em 100 colônias, entrega dos quatro recursos, mapas antigos, reinício, reconexão e visitas. Sem verificação visual neste incremento.
+
+#### 28/12/2026 — F05.04, troca de coleta com estoque cheio
+
+- A pedido do usuário, o servidor descarta a carga que não cabe. Entregas parciais creditam somente o espaço disponível. Ordens válidas têm prioridade sobre a seleção automática. A escolha considera caminho de ida e entrega, prioriza o menor saldo comum e usa a mina com reserva como última opção. Sem alternativa, o trabalhador aguarda. A pausa manual permanece válida.
+- Build, lint, typecheck e 76/76 testes passaram com PostgreSQL isolado. Cobertura de ordem manual, arraste, entrega parcial, dois trabalhadores, bônus, pausa, fonte bloqueada, mina esgotada, retomada e equivalência online e offline. Sem teste visual neste incremento.
+
+#### 28/12/2026 — F06.04, ovos de dois progenitores comuns
+
+- A regra v7 usa [egg-probabilities.config.ts](server/src/config/egg-probabilities.config.ts) e reserva o saldo de 83,98% para a herança comum. Brasecub recebe 10%, Cristalume 5%, Ametilo 1% e Estelisco 0,02%. A espécie continua determinando a raridade. Ametilo é um trabalhador épico com aparência provisória derivada do Lumifox. As receitas de fusão e os ovos em andamento permanecem inalterados.
+- Build, lint, typecheck e 79/79 testes passaram com PostgreSQL isolado. Verificadas as 10.000 posições para três pares, validação de percentuais e eclosão épica em 600 s. Edge com colônia simulada em 492 e 1.256 px confirmou a prévia dos percentuais, o tempo épico, o Ametilo na lista e a regra de pares mistos. Sem teste em aparelho físico.
+
+#### 28/12/2026 — F06.04, bônus proporcional dos progenitores
+
+- A v8 estende a tabela a todos os pares. O bônus padrão soma 10% relativos por nível de cada pai acima de comum. A distribuição usa um milhão de posições e conserva 0,022% para lendário no primeiro nível. Um resultado comum prioriza os pais comuns ou sorteia uniformemente entre as espécies comuns se ambos forem de raridade superior. A exigência de um reprodutor continua válida.
+- Build, lint, typecheck e 80/80 testes passaram com PostgreSQL isolado. Conferidos os limites de cada faixa nas 25 combinações de raridades, a simetria e a validação de configurações. Edge em 492 e 1.256 px confirmou a prévia simulada para pais comuns e para Aquafin com Ametilo. Sem teste em dispositivo físico.
+
+#### 28/12/2026 — F05.04, progresso da coleta e entrega no centro
+
+- A pedido do usuário, o centro recebe a carga um segundo após a chegada, inclusive na virada de ciclo e na simulação offline. O custo de energia do retorno continua devido. A coleta, a mineração e os depósitos secundários mantêm seus ciclos. O mapa mostra ícone, barra e contagem estimada. A lista identifica o tempo de cada criatura separadamente.
+- Build, lint, typecheck e 83/83 testes passaram com PostgreSQL isolado. Verificados 999 e 1.000 ms após chegada, virada de ciclo, retomada, mineração e depósitos secundários. Edge com colônia simulada confirmou a barra e a contagem de dois trabalhadores. Sem teste em aparelho físico.
+
+#### 28/12/2026 — F05.04, descarga nos depósitos secundários
+
+- A pedido do usuário, o servidor conta dois segundos junto ao depósito e mantém um segundo no centro. O progresso acompanha a carga e o indicador recebe os segundos restantes. Na vizinhança de ambos, o centro tem prioridade.
+- Build, lint, typecheck e 84/84 testes passaram com PostgreSQL isolado. Verificados 1.999 e 2.000 ms, depósito junto à fonte, chegada na virada do ciclo, troca de tarefa e retomada sem duplicação. Sem teste visual neste incremento.
+
+#### 28/12/2026 — F05.04, coleta por nível
+
+- A pedido do usuário, o ciclo de coleta passa a durar 10, 8 ou 6 segundos nos níveis 1, 2 e 3. A mineração usa três desses ciclos. O relógio da colônia mantém a cadência entre sessões. Descanso, regeneração e descarga preservam os prazos anteriores.
+- Lint, typecheck, build e 85/85 testes passaram com PostgreSQL isolado. Validados ciclos consecutivos, retomada e cristal no nível 3. No Edge com colônia simulada, o contador do nível 3 passou de 4 para 3 segundos.
+
+#### 28/12/2026 — F05.04, carregadores e estoques locais
+
+- A pedido do usuário, só a entrega no centro credita saldo. A descarga continua em 2 s no depósito e 1 s no centro. Cada depósito preserva seu estoque ao mover e exige esvaziamento para remoção.
+- Carregador é uma especialização reversível do trabalhador. Carrega até 12 unidades em 3/2/1 s. Trabalhadores em transporte carregam até 6 em 10/8/6 s. Quantidades provisórias. A interface mostra material pendente, função, capacidade e progresso.
+- Lint, typecheck, build e 90/90 testes passaram com PostgreSQL isolado. Cobertos os seis tempos, disputa, cancelamento, retomada, saldo, centro e depósito cheios. Edge com colônia simulada confirmou painel e comando de retorno à função de trabalhador.
+
+#### 28/12/2026 — F05.04, visualização dos depósitos
+
+- O menu de contexto mostra ícones e quantidades abaixo do nome do depósito. O painel lateral usa a mesma lista. Itens zerados ou ausentes ficam ocultos.
+- Build, lint, typecheck e 90/90 testes passaram com PostgreSQL isolado. Edge com colônia simulada confirmou clique direito, quatro saldos positivos, omissão do pólen zerado e atualização para depósito vazio com o menu aberto.
+
+#### 28/12/2026 — Classes fixas, tempos por raridade e atlas
+
+- A pedido do usuário, a v9 encerra a especialização reversível. Carregadores salvos mantêm identidade, genes, nível e carga como Cargol ou Nébul. A fusão de Lumifox e Aquafin cria Cargol. Cargol e Lumifox geram Bronzim. Os pais permanecem na colônia.
+- As chances de cada raridade foram preservadas. Acima de comum, o sorteio divide a faixa igualmente entre quatro espécies. A configuração inicial reduz a duração das tarefas em 0%, 10%, 20%, 30% ou 40%. O ninho usa a média dos pais. Incubação e descargas mantêm os tempos.
+- O [atlas](docs/sprites.html) reúne 21 indivíduos de referência, com 14 variantes provisórias, cinco mochilas e 63 quadros de caminhada. A arte definitiva fica em F10.
+- Lint, typecheck, build e 96/96 testes passaram com PostgreSQL isolado. Validada equivalência entre 10 minutos offline e atualizações fracionadas. No Edge, a colônia simulada mostrou o carregamento épico de 2,1 s e o atlas carregou os 21 retratos. Sem teste em aparelho físico.
+
+#### 28/12/2026 — Contagem regressiva das tarefas
+
+- Mapa e lista mostram segundos inteiros arredondados para cima até 1 s e décimos abaixo desse limite. Os prazos do servidor permanecem iguais.
+- Lint, typecheck, build e 97/97 testes passaram com PostgreSQL isolado. Testados os limites de 1.001, 1.000, 999, 1 e 0 ms.
+
+#### 28/12/2026 — Configuração de fusões
+
+- As cinco combinações e seus percentuais foram transferidos para fusion.config.ts. O catálogo normaliza a ordem dos pais e identifica pares repetidos, espécies inexistentes e somas inválidas. O README traz exemplos de receitas.
+- Build, lint e typecheck passaram. Com PostgreSQL isolado, 95/98 testes passaram com a configuração local de ovos (90% lendários e bônus zero). As três falhas de probabilidades de ovos já ocorriam antes desta mudança. Com os percentuais padrão apenas no processo de testes, 98/98 passaram. O arquivo local de ovos foi preservado.
+
+#### 28/12/2026 — Organização das configurações do jogo
+
+- Os sete arquivos de balanceamento foram movidos para [server/src/config/](server/src/config/). Imports do servidor, testes e links foram atualizados. O README inclui um índice por assunto. As configurações de ambiente e ferramentas continuam na raiz.
+- Build, typecheck e lint passaram. A busca por referências antigas não encontrou ocorrências. Com PostgreSQL isolado, passaram 95/98 testes com os valores locais de ovos e 98/98 com os valores padrão injetados apenas nos testes. As três falhas de balanceamento já existiam.
+
+#### 28/12/2026 — Documentação do sistema
+
+- Criado [docs/SISTEMA.md](docs/SISTEMA.md) com índice de configurações, funções, regras, fluxos de dados, persistência, diagnóstico e roteiro de manutenção. README e instruções do roadmap apontam para o guia.
+- Verificados 71 links locais e referências aos arquivos de código, testes e migrações. Lint, typecheck e build passaram. Os 98 testes passaram com PostgreSQL isolado e as probabilidades salvas na revisão, sem substituição de valores.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

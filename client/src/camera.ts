@@ -47,6 +47,7 @@ export function setupCamera(
 		preview: (id: string, p: Point | null) => void;
 		drop: (id: string, p: Point) => void;
 	},
+	context: (point: Point, screen: Point, held?: string) => boolean,
 ) {
 	const viewport = canvas.parentElement;
 	const { width, height } = canvas;
@@ -57,7 +58,12 @@ export function setupCamera(
 	const pointers = new Map<number, Point>();
 	let dragging = false;
 	let held: string | undefined;
-	const local = (e: PointerEvent) =>
+	let timer: number | undefined;
+	const stopPress = () => {
+		window.clearTimeout(timer);
+		timer = undefined;
+	};
+	const local = (e: MouseEvent) =>
 		mapPoint(
 			e.clientX,
 			e.clientY,
@@ -66,6 +72,7 @@ export function setupCamera(
 			height,
 		);
 	const cancel = () => {
+		stopPress();
 		if (held && dragging) drag.preview(held, null);
 		held = undefined;
 	};
@@ -126,6 +133,15 @@ export function setupCamera(
 			distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
 		};
 	}
+	canvas.addEventListener("contextmenu", (e) => {
+		e.preventDefault();
+		if (pointers.size > 1 || (pointers.size && dragging)) return;
+		if (context(local(e), { x: e.clientX, y: e.clientY }, held)) {
+			cancel();
+			dragging = true;
+		}
+	});
+	window.addEventListener("blur", stopPress);
 	canvas.addEventListener("pointerdown", (e) => {
 		if (e.button !== 0 || pointers.size >= 2) return;
 		cancel();
@@ -133,6 +149,14 @@ export function setupCamera(
 		if (!dragging) held = drag.pick(local(e));
 		pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		canvas.setPointerCapture(e.pointerId);
+		if (!dragging && e.pointerType === "touch") {
+			timer = window.setTimeout(() => {
+				if (context(local(e), { x: e.clientX, y: e.clientY }, held)) {
+					cancel();
+					dragging = true;
+				}
+			}, 550);
+		}
 	});
 	canvas.addEventListener("pointermove", (e) => {
 		const last = pointers.get(e.pointerId);
@@ -141,6 +165,7 @@ export function setupCamera(
 		const dx = last.x - next.x,
 			dy = last.y - next.y;
 		if (!dragging && Math.hypot(dx, dy) < 5) return;
+		stopPress();
 		dragging = true;
 		viewport.classList.add("dragging");
 		if (held) {
