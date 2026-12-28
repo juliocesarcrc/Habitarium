@@ -1,4 +1,4 @@
-﻿import { settle } from "../dist/server/src/game.js";
+import { settle } from "../dist/server/src/game.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { newPlayer, act } from "../dist/server/src/game.js";
@@ -105,9 +105,9 @@ test("mover, melhorar e remover respeita estoque, terreno e centro", () => {
 test("offline preserva fracao, limita tempo, nao duplica nem guarda excesso", () => {
 	const p = newPlayer("1", "A");
 	assert.equal(settle(p, 100, 99), 100);
-	assert.equal(settle(p, 100, 10099), 100);
+	assert.equal(settle(p, 100, 1099), 100);
 	const last = settle(p, 100, 25600);
-	assert.equal(last, 20100);
+	assert.equal(last, 25100);
 	assert.equal(p.resources.madeira, 126);
 	const now = last + 900000;
 	assert.equal(settle(p, last, now), now);

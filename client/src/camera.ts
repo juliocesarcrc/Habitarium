@@ -1,0 +1,208 @@
+type Point = { x: number; y: number };
+type Group = Point & { ids: string[] };
+
+export function pickCreature(
+	groups: Group[],
+	point: Point,
+	active: string | null,
+	cycle = true,
+) {
+	let best = Infinity,
+		hit: Group | undefined;
+	for (const group of groups) {
+		const dx = point.x - group.x,
+			dy = point.y - group.y;
+		const d = Math.hypot(dx, dy);
+		const counter = group.ids.length > 1 && Math.hypot(dx - 14, dy + 11) <= 9;
+		if ((counter || d <= 17) && d <= best) {
+			best = d;
+			hit = group;
+		}
+	}
+	if (!hit) return;
+	const { ids } = hit;
+	if (!cycle) return active && ids.includes(active) ? active : ids[0];
+	return ids[((active ? ids.indexOf(active) : -1) + 1) % ids.length];
+}
+
+export function mapPoint(
+	x: number,
+	y: number,
+	rect: Pick<DOMRect, "left" | "top" | "width" | "height">,
+	width: number,
+	height: number,
+) {
+	return {
+		x: ((x - rect.left) * width) / rect.width,
+		y: ((y - rect.top) * height) / rect.height,
+	};
+}
+
+export function setupCamera(
+	canvas: HTMLCanvasElement,
+	redraw: () => void,
+	select: (point: Point) => void,
+	drag: {
+		pick: (p: Point) => string | undefined;
+		preview: (id: string, p: Point | null) => void;
+		drop: (id: string, p: Point) => void;
+	},
+) {
+	const viewport = canvas.parentElement;
+	const { width, height } = canvas;
+	const reset = document.getElementById("reset");
+	const ctx = canvas.getContext("2d");
+	if (!viewport || !ctx || !reset) return;
+	let zoom = 1;
+	const pointers = new Map<number, Point>();
+	let dragging = false;
+	let held: string | undefined;
+	const local = (e: PointerEvent) =>
+		mapPoint(
+			e.clientX,
+			e.clientY,
+			canvas.getBoundingClientRect(),
+			width,
+			height,
+		);
+	const cancel = () => {
+		if (held && dragging) drag.preview(held, null);
+		held = undefined;
+	};
+	const change = (value: number, from?: Point, to = from) => {
+		const bounds = viewport.getBoundingClientRect();
+		const center = {
+			x: bounds.left + viewport.clientLeft + viewport.clientWidth / 2,
+			y: bounds.top + viewport.clientTop + viewport.clientHeight / 2,
+		};
+		const anchor = from ?? center,
+			target = to ?? center;
+		const before = canvas.getBoundingClientRect();
+		if (!before.width || !before.height) return;
+		const focus = mapPoint(anchor.x, anchor.y, before, 1, 1);
+		zoom = Math.max(1, Math.min(4, value));
+		canvas.style.width = `${100 * zoom}%`;
+		reset.textContent = `${Math.round(zoom * 100)}% · ajustar`;
+		viewport.classList.toggle("zoomed", zoom > 1);
+		const after = canvas.getBoundingClientRect();
+		viewport.scrollBy(
+			after.left + focus.x * after.width - target.x,
+			after.top + focus.y * after.height - target.y,
+		);
+		// Preserve the logical coordinates and limit the backing buffer on mobile.
+		const scale = Math.min(3, Math.ceil(after.width / width));
+		if (canvas.width !== width * scale) {
+			canvas.width = width * scale;
+			canvas.height = height * scale;
+			ctx.scale(scale, scale);
+			redraw();
+		}
+	};
+	document
+		.getElementById("in")
+		?.addEventListener("click", () => change(zoom + 0.5));
+	document
+		.getElementById("out")
+		?.addEventListener("click", () => change(zoom - 0.5));
+	reset.onclick = () => change(1);
+	canvas.addEventListener(
+		"wheel",
+		(e) => {
+			if (e.ctrlKey || e.metaKey || !e.deltaY) return;
+			const direction = Math.sign(e.deltaY);
+			if ((direction > 0 && zoom === 1) || (direction < 0 && zoom === 4))
+				return;
+			e.preventDefault();
+			const delta = e.deltaMode === 0 ? Math.min(100, Math.abs(e.deltaY)) : 100;
+			change(zoom - (direction * delta) / 400, { x: e.clientX, y: e.clientY });
+		},
+		{ passive: false },
+	);
+
+	function gesture() {
+		const [a, b] = pointers.values();
+		return {
+			center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+			distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+		};
+	}
+	canvas.addEventListener("pointerdown", (e) => {
+		if (e.button !== 0 || pointers.size >= 2) return;
+		cancel();
+		dragging = pointers.size > 0;
+		if (!dragging) held = drag.pick(local(e));
+		pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		canvas.setPointerCapture(e.pointerId);
+	});
+	canvas.addEventListener("pointermove", (e) => {
+		const last = pointers.get(e.pointerId);
+		if (!last) return;
+		const next = { x: e.clientX, y: e.clientY };
+		const dx = last.x - next.x,
+			dy = last.y - next.y;
+		if (!dragging && Math.hypot(dx, dy) < 5) return;
+		dragging = true;
+		viewport.classList.add("dragging");
+		if (held) {
+			pointers.set(e.pointerId, next);
+			drag.preview(held, local(e));
+			return;
+		}
+		const prev = pointers.size === 2 ? gesture() : null;
+		pointers.set(e.pointerId, next);
+		if (prev) {
+			const now = gesture();
+			change((zoom * now.distance) / prev.distance, prev.center, now.center);
+		} else viewport.scrollBy(dx, dy);
+	});
+	const end = (e: PointerEvent) => {
+		if (!pointers.delete(e.pointerId)) return;
+		const id = held;
+		cancel();
+		if (id && dragging && e.type === "pointerup") {
+			const bounds = viewport.getBoundingClientRect();
+			if (
+				e.clientX >= bounds.left &&
+				e.clientX < bounds.right &&
+				e.clientY >= bounds.top &&
+				e.clientY < bounds.bottom
+			)
+				drag.drop(id, local(e));
+		}
+		if (!pointers.size) viewport.classList.remove("dragging");
+	};
+	window.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") cancel();
+	});
+	canvas.addEventListener("pointerup", end);
+	canvas.addEventListener("pointercancel", end);
+	canvas.addEventListener("lostpointercapture", end);
+	canvas.addEventListener("click", (e) => {
+		if (!dragging)
+			select(
+				mapPoint(
+					e.clientX,
+					e.clientY,
+					canvas.getBoundingClientRect(),
+					width,
+					height,
+				),
+			);
+	});
+}
+
+// Each consecutive pair is a real edge from the server's pathfinder.
+export function sampleTrail(trail: Point[], elapsed: number, duration: number) {
+	const progress = Math.max(0, elapsed / duration) * (trail.length - 1);
+	if (trail.length < 2 || progress >= trail.length - 1) return;
+	const index = Math.floor(progress),
+		t = progress - index;
+	const a = trail[index],
+		b = trail[index + 1];
+	return {
+		x: a.x + (b.x - a.x) * t,
+		y: a.y + (b.y - a.y) * t,
+		right: b.x - b.y > a.x - a.y,
+		frame: [0, 1, 2, 1][Math.floor(progress * 4) % 4],
+	};
+}

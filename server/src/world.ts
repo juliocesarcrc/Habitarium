@@ -52,7 +52,7 @@ export function createMine(buildings: Position[]) {
 				.find(free);
 	return pos ? { ...pos, stock: mining.capacity, elapsed: 0 } : null;
 }
-function sourcesFor(p: Player) {
+export function sourcesFor(p: Player) {
 	return p.mine
 		? [...sources, { resource: "cristal" as const, x: p.mine.x, y: p.mine.y }]
 		: sources;
@@ -75,8 +75,9 @@ export function terrainFor(p: Pick<Player, "buildings">) {
 	return terrain;
 }
 export function snapshotPlayer(p: Player) {
+	const { workPhase: _phase, ...visible } = p;
 	return {
-		...p,
+		...visible,
 		social: {
 			blocked: p.social.blocked ?? [],
 			links: p.social.links,

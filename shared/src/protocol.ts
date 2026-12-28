@@ -9,11 +9,18 @@ export const rarities = [
 ] as const;
 export type Rarity = (typeof rarities)[number];
 export const size = 14;
+export const motionMs = 1000;
 const coordinate = z
 	.int()
 	.min(0)
 	.max(size - 1);
 const action = z.discriminatedUnion("type", [
+	z.strictObject({
+		type: z.literal("walk"),
+		creature: z.uuid(),
+		x: coordinate,
+		y: coordinate,
+	}),
 	z.strictObject({
 		type: z.literal("incubate"),
 		egg: z.uuid(),

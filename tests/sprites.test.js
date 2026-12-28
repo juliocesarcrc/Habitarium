@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import {
+	sheets,
+	appearances,
+	creatureSkin,
+	spriteFrame,
+} from "../dist/client/src/sprites.js";
+import { SPECIES, rules } from "../dist/server/src/catalog.js";
+import { costs } from "../dist/server/src/economy.js";
+import { sources, terrainFor } from "../dist/server/src/world.js";
+import { rarities } from "../dist/shared/src/protocol.js";
+
+function png(id) {
+	const data = readFileSync(
+		new URL(`../client/assets/${id}.png`, import.meta.url),
+	);
+	assert.equal(data.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+	assert.equal(data[25], 6, "PNG RGBA");
+	return [data.readUInt32BE(16), data.readUInt32BE(20)];
+}
+test("catálogo de aparências cobre as espécies e impede variantes de outra classe ou raridade", () => {
+	assert.deepEqual(
+		Object.keys(appearances).sort(),
+		Object.keys(SPECIES).sort(),
+	);
+	const seen = new Set();
+	for (const [id, entry] of Object.entries(appearances)) {
+		assert.equal(entry.role, rules.fixedRoles[id]);
+		assert.equal(entry.rarity, SPECIES[id].rarity);
+		assert.deepEqual(png(`creatures/${id}`), [192, 192]);
+		for (const skin of entry.skins) {
+			assert.ok(!seen.has(skin));
+			seen.add(skin);
+			const row = sheets.creatures.ids.indexOf(skin);
+			for (const phase of [0, 1, 2]) {
+				const frame = spriteFrame("walking", `${skin}-${phase}`);
+				assert.equal(frame.x, phase * sheets.walking.width);
+				assert.equal(frame.y, row * sheets.walking.height);
+			}
+			assert.equal(creatureSkin(id, skin), skin);
+		}
+		for (const skin of [...sheets.creatures.ids, "inexistente"]) {
+			if (!entry.skins.includes(skin))
+				assert.equal(creatureSkin(id, skin), entry.skins[0]);
+		}
+	}
+	assert.deepEqual(seen, new Set(sheets.creatures.ids));
+});
+test("folhas de sprites cobrem o mapa, as fontes e as raridades com quadros distintos", () => {
+	for (const [name, sheet] of Object.entries(sheets)) {
+		const { ids, columns, width, height } = sheet;
+		const expected = [
+			columns * width,
+			Math.ceil(ids.length / columns) * height,
+		];
+		if (name === "terrain") {
+			const xml = readFileSync(
+				new URL("../client/assets/terrain.svg", import.meta.url),
+				"utf8",
+			);
+			assert.ok(xml.includes(`width="${expected[0]}" height="${expected[1]}"`));
+		} else assert.deepEqual(png(name), expected);
+		assert.equal(new Set(ids).size, ids.length);
+		for (const [i, id] of ids.entries()) {
+			assert.deepEqual(spriteFrame(name, id), {
+				x: (i % columns) * width,
+				y: Math.floor(i / columns) * height,
+				width,
+				height,
+			});
+		}
+		assert.equal(spriteFrame(name, "inexistente"), undefined);
+	}
+	for (const tile of new Set(terrainFor({ buildings: [] }).flat()))
+		assert.ok(spriteFrame("terrain", tile));
+	for (const id of ["centro", ...Object.keys(costs)])
+		assert.ok(spriteFrame("colony", id));
+	for (const id of ["cristal", ...sources.map((s) => s.resource)]) {
+		assert.ok(spriteFrame("colony", id));
+		assert.ok(spriteFrame("icons", id));
+	}
+	for (const rarity of rarities) assert.ok(spriteFrame("eggs", rarity));
+});

@@ -1,4 +1,4 @@
-﻿import type { Player } from "./game.js";
+import type { Player } from "./game.js";
 import { size } from "../../shared/src/protocol.js";
 import { terrainFor } from "./world.js";
 
@@ -33,12 +33,14 @@ export function navigation(p: Player) {
 		return (start: Point, speed: number) => {
 			if (!free(start)) return null;
 			let position = start;
+			const trail = [start];
 			for (let step = 0; step <= speed; step++) {
 				const target = next.get(index(position));
 				if (!target) return null;
 				const arrived = index(position) === index(target);
-				if (arrived || step === speed) return { position, arrived };
+				if (arrived || step === speed) return { position, arrived, trail };
 				position = target;
+				trail.push(position);
 			}
 			return null;
 		};

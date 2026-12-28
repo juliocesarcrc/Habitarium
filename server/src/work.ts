@@ -6,8 +6,14 @@ import { navigation, neighbors } from "./navigation.js";
 import { mining } from "./mining.config.js";
 import { sources } from "./world.js";
 
+export const stepsPerCycle = 10;
 export function simulate(p: Player, cycles: number) {
+	advance(p, cycles * stepsPerCycle);
+}
+
+export function advance(p: Player, steps: number) {
 	const { route, spawn } = navigation(p);
+	const goals = new Map<string, ReturnType<typeof route>>();
 	const storage = route(
 		p.buildings
 			.filter((b) => b.type === "centro" || b.type === "deposito")
@@ -24,8 +30,10 @@ export function simulate(p: Player, cycles: number) {
 		const start = spawn(c.position);
 		if (start) c.position = start;
 	}
-	for (let i = 0; i < cycles; i++) {
-		if (mine) {
+	for (let i = 0; i < steps; i++) {
+		p.workPhase = (p.workPhase + 1) % stepsPerCycle;
+		const work = p.workPhase === 0;
+		if (mine && work) {
 			mine.stock = Math.min(mine.stock, mining.capacity);
 			if (
 				mine.stock < mining.capacity &&
@@ -42,9 +50,36 @@ export function simulate(p: Player, cycles: number) {
 		for (const c of p.creatures) {
 			if (c.activity === "nesting") continue;
 			const stats = traits[c.species];
+			delete c.trail;
+			// A pause cannot erase the cost of an automatic trip already taken.
+			if (work && c.travelCost && !c.task && !c.cargo && c.energy > 0) {
+				c.energy--;
+				if (--c.travelCost === 0) delete c.travelCost;
+				if (!c.destination) continue;
+			}
+			if (c.destination && !c.cargo) {
+				const target = c.destination;
+				const key = `${target.x},${target.y}`;
+				let manual = goals.get(key);
+				if (!manual) {
+					manual = route([target]);
+					goals.set(key, manual);
+				}
+				const move = manual(c.position, stats.speed);
+				if (!move) {
+					delete c.destination;
+					c.activity = "blocked";
+					continue;
+				}
+				c.trail = move.trail;
+				c.position = move.position;
+				c.activity = move.arrived ? "idle" : "walking";
+				if (move.arrived) delete c.destination;
+				continue;
+			}
 			// A reclassified worker may finish delivering its last load.
 			if (!c.cargo && (c.role !== "trabalhador" || !c.task)) {
-				c.energy = Math.min(stats.energy, c.energy + 4);
+				if (work) c.energy = Math.min(stats.energy, c.energy + 4);
 				c.activity = "idle";
 				continue;
 			}
@@ -52,7 +87,7 @@ export function simulate(p: Player, cycles: number) {
 				c.energy === 0 ||
 				(c.activity === "resting" && c.energy < stats.energy)
 			) {
-				c.energy = Math.min(stats.energy, c.energy + 4);
+				if (work) c.energy = Math.min(stats.energy, c.energy + 4);
 				c.activity = "resting";
 				continue;
 			}
@@ -75,6 +110,34 @@ export function simulate(p: Player, cycles: number) {
 			if (!move) {
 				c.activity = "blocked";
 				continue;
+			}
+			// Each leg still costs a work cycle per speed-sized step, even when
+			// the visible trip finishes before the next production boundary.
+			if (move.trail.length > 1) {
+				c.position = move.position;
+				c.trail = move.trail;
+				c.activity = c.cargo ? "carrying" : "walking";
+				c.travelCost = (c.travelCost ?? 0) + 1;
+			}
+			if (move.arrived && c.travelCost)
+				c.activity = c.cargo
+					? "unloading"
+					: resource === "cristal"
+						? "mining"
+						: "gathering";
+			if (!work) continue;
+			if (c.travelCost) {
+				c.energy--;
+				c.travelCost--;
+				if (c.travelCost) continue;
+				delete c.travelCost;
+				if (!move.arrived) continue;
+				if (resource === "cristal" && !c.cargo) {
+					c.activity = "mining";
+					continue;
+				}
+			} else if (resource !== "cristal" || c.cargo) {
+				c.energy--;
 			}
 			if (
 				resource === "cristal" &&
@@ -99,15 +162,7 @@ export function simulate(p: Player, cycles: number) {
 				}
 				continue;
 			}
-			c.energy--;
-			c.position = move.position;
-			c.activity = c.cargo ? "carrying" : "walking";
-			if (!move.arrived) continue;
 			if (!c.cargo) {
-				if (resource === "cristal") {
-					c.activity = "mining";
-					continue;
-				}
 				c.cargo = {
 					resource,
 					amount:
@@ -121,7 +176,7 @@ export function simulate(p: Player, cycles: number) {
 				c.cargo.amount -= delivered;
 				if (c.cargo.amount === 0) {
 					c.cargo = null;
-					c.activity = c.task ? "walking" : "idle";
+					c.activity = c.task || c.destination ? "walking" : "idle";
 				} else c.activity = "full";
 			}
 		}

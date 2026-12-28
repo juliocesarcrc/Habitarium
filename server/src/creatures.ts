@@ -20,6 +20,8 @@ type Activity =
 	| "idle"
 	| "walking"
 	| "carrying"
+	| "gathering"
+	| "unloading"
 	| "blocked"
 	| "resting"
 	| "full";
@@ -40,6 +42,9 @@ export type Creature = {
 	role: Role;
 	level: number;
 	position: { x: number; y: number };
+	destination?: { x: number; y: number };
+	trail?: { x: number; y: number }[];
+	travelCost?: number;
 	miningTicks?: number;
 	task: Resource | null;
 	energy: number;

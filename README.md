@@ -13,14 +13,25 @@
 
 Para testar o multiplayer local, abra o endereço em duas abas ou em dois navegadores. Abra abas independentes sem duplicar a sessão. Com PostgreSQL, crie duas contas diferentes. O servidor mantém as colônias separadas e mostra a presença online.
 
+## Acesso pela rede local
+
+Por padrão, o jogo só aceita conexões neste computador. Para testar em uma rede confiável, defina `LAN_IP` no `.env` com o IPv4 privado da interface ativa do servidor (consulte `ipconfig`). Reinicie com `npm start` e abra o endereço exibido em **Rede local** no outro dispositivo. A porta padrão é 3000. Use o IP indicado, inclusive para o WebSocket.
+
+O processo aceita a interface configurada e clientes da mesma sub-rede IPv4, além do acesso pelo próprio computador. Se o IP mudar, atualize o arquivo e reinicie. Com `LAN_IP` vazio ou indisponível, o jogo volta ao acesso exclusivo pelo próprio computador. HTTP e WebSocket estão sem TLS. Use apenas em rede confiável, sem encaminhar a porta para a internet.
+
 ## O que já funciona
 - Mapa isométrico em grade.
 - Construção de casa, depósito, laboratório e torre.
 - Coleta e transporte por trabalhadores em ciclos de 10 segundos. O estoque aumenta na entrega.
-- Bônus de coleta manual.
+- Bônus de coleta manual. Os ganhos líquidos aparecem brevemente sobre o centro da colônia. O ícone acima do trabalhador indica o recurso que ele transporta. A preferência do sistema por movimento reduzido desativa os avisos animados.
 - Lista de jogadores conectados.
 - Ovos, fusão por receita, genes herdados e bestiário.
 - Estado autoritativo do servidor para ações do protótipo.
+
+## Som da colônia
+Abra **Som da colônia** acima do mapa e ative **Efeitos sonoros**. Use a coleta manual para ouvir o aviso de ganho. O navegador guarda a opção e os dois volumes. Após recarregar, clique na página para liberar os sons.
+
+Para tocar música, escolha um arquivo de áudio do dispositivo e clique em **Reproduzir**. A faixa se repete e pausa ao ocultar a aba ou desconectar. Use **Reproduzir** para continuar. O arquivo fica no dispositivo e deve ser selecionado novamente após recarregar. A trilha própria do jogo ainda está pendente.
 
 ## Como testar a progressão
 Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas abaixo do mapa. No nível 2, pesquise Logística. Selecione um trabalhador ou reprodutor em **Suas criaturas** e use **Evoluir** em **Pesquisa e evolução**. Ao selecionar um reprodutor, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
@@ -40,11 +51,11 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 - A conexão multiplayer funciona entre clientes que acessam o mesmo servidor.
 - Uso restrito ao desenvolvimento local. Não há TLS, PvP ou visitas interativas.
 - O sistema de fusão e as chances são experimentais. A tabela de receitas e o balanceamento serão revisados.
-- A arte é provisória e usa formas/emoji; não representa a arte final.
+- O [mapa jogável](docs/mapa-inicial.png) usa animações de caminhada e voo. Durante o carregamento ou se uma imagem falhar, o mapa mantém formas e símbolos de reserva.
 
 ## Próximas entregas recomendadas
-1. Produzir os elementos gráficos da F10.02 com base no [guia visual Insetos da colônia](docs/guia-visual.html). Veja os [seis conceitos por classe](docs/classes.png).
-2. Integrar a arte e concluir a F10. Retomar a estabilização funcional pela F09.04 em seguida.
+1. Abra [Atlas da colônia](docs/sprites.html) diretamente no navegador para inspecionar os sprites, alternar o fundo e conferir a escala de 32 px. Veja o [guia visual](docs/guia-visual.html).
+2. Integrar a trilha original e concluir a F10. Retomar a estabilização funcional pela F09.04 em seguida.
 
 Consulte `GDD.md` para o documento de design.
 ## Verificação local
@@ -76,7 +87,13 @@ O servidor limita cadastro e login a 6 tentativas por nome e 30 por IP a cada mi
 
 Use **Selecionar** e toque na base de uma construção para ver o nível e as opções de edição. Para construir, escolha o edifício e toque em grama livre. Água e rochas bloqueiam a construção. Para reposicionar, use **Mover** e escolha o destino. **Selecionar** cancela o movimento. O centro é fixo. Remover exige confirmação e não devolve materiais.
 
-Use + e − para ampliar até 400% ou reduzir. Toque na porcentagem para ajustar o mapa à tela. Com zoom, arraste pelo toque ou use as barras de rolagem e as setas com o mapa em foco.
+Use a roda do mouse sobre a colônia, faça pinça com dois dedos ou use + e − para ajustar o zoom entre 100% e 400%. Arraste o mapa ampliado com o mouse ou o dedo. Toque na porcentagem para ver a colônia inteira.
+
+No modo **Selecionar**, clique ou toque em uma criatura para selecioná-la também no painel. Se houver um contador, toque de novo para alternar entre os indivíduos da célula. Abaixo do mapa aparecem o nome, o número, a classe e o nível. As tarefas continuam exclusivas dos trabalhadores.
+
+Para mover uma criatura no modo **Selecionar**, arraste o indivíduo visível até a grama. A prévia verde indica terreno permitido e a vermelha indica bloqueio. O servidor confirma se há caminho. Em uma pilha, selecione primeiro quem vai sair. Pressione Esc, solte fora do mapa ou inicie uma pinça para cancelar.
+
+Na grama o trabalhador pausa a tarefa. Solte sobre uma fonte para iniciar ou trocar a coleta. Se estiver carregando recursos, ele entrega antes de seguir a nova ordem. Quando faltar espaço, libere estoque para concluir a entrega. Reprodutores ocupados ficam no ninho até terminar a geração.
 
 A capacidade inicial é de 200 por recurso. Cada nível de depósito adiciona 100. Não é possível remover um depósito se isso causar perda de recursos. Contas persistentes recebem até 60 ciclos completos de 10 segundos por ausência, respeitando a capacidade disponível antes da próxima ação. Os valores são provisórios.
 
@@ -107,13 +124,13 @@ O limite de entrada por conexão é de 20 mensagens por segundo e 2 KiB por mens
 
 Em **Suas criaturas**, selecione um trabalhador e escolha uma tarefa. O círculo no mapa identifica o indivíduo selecionado. A colônia começa com um coletor de madeira, um de pedra e um reprodutor. Os pontos de coleta são renováveis.
 
-| Marca | Recurso | Célula |
+| Imagem | Recurso | Célula |
 | --- | --- | --- |
-| M | Madeira | (3, 6) |
-| P | Pedra | (9, 6) |
-| A | Água | (5, 9) |
-| F | Pólen | (6, 3) |
-| C | Cristais | (9, 9) ou grama livre próxima |
+| Árvore | Madeira | (3, 6) |
+| Rochas com musgo | Pedra | (9, 6) |
+| Nascente | Água | (5, 9) |
+| Flores amarelas | Pólen | (6, 3) |
+| Mina violeta | Cristais | (9, 9) ou grama livre próxima |
 
 Para minerar, selecione **Cristais** na tarefa de um trabalhador. A mina guarda cinco cristais e recupera uma unidade a cada dois minutos até encher. Uma extração leva três ciclos de dez segundos no local, além do deslocamento e de eventuais descansos. O saldo aumenta apenas na entrega. Abaixo do seletor aparecem as coordenadas e a reserva da mina.
 
@@ -123,7 +140,7 @@ O trabalhador busca a fonte e leva a carga até uma célula ao lado do centro ou
 
 O centro oferece quatro vagas. Cada nível de casa adiciona duas. Para fundir criaturas com a população no limite, construa ou melhore uma casa. As colônias antigas mantêm todos os indivíduos mesmo se ultrapassarem o limite.
 
-O servidor salva posição, tarefa, energia e carga junto com o inventário para contas persistentes. A simulação avança em passos de 10 segundos, inclusive ao voltar após uma ausência, até o teto de 60 passos. Criaturas podem compartilhar células. O movimento é exibido por passos e os gráficos ainda são provisórios.
+O servidor salva posição, tarefa, energia e carga junto com o inventário para contas persistentes. O movimento avança a cada segundo. A produção mantém ciclos de 10 segundos e o limite offline de 10 minutos. Criaturas podem compartilhar células. Um contador indica a ocupação de uma célula compartilhada. A criatura selecionada fica visível no grupo. Ative a preferência de movimento reduzido do sistema para visualizar apenas as posições confirmadas.
 
 ## Ajustar a reprodução
 

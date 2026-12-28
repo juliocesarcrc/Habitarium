@@ -155,6 +155,8 @@ Dependências: F04, F07, F08.
   - [x] Entregar mensagens de chat ao vivo a sessões válidas, com limites por conta e bloqueios persistentes.
   - [x] Registrar denúncias de jogadores e mensagens com validação de autoria e entrega, sem punição automática.
 - [ ] F09.04 Executar testes ponta a ponta, carga, segurança, recuperação e compatibilidade mobile.
+  - [x] Antecipar configuração opcional de rede local e verificar HTTP e WebSocket pelo IP da interface no servidor.
+  - [ ] Confirmar acesso a partir de outro dispositivo físico da mesma sub-rede.
 - [ ] F09.05 Corrigir falhas críticas e balancear economia, genética e combate.
   - [ ] Avaliar se a retirada de selos pelas taxas reduz demais o volume de compras, especialmente nos anúncios de baixo valor e após as quatro primeiras vitórias.
 - [ ] F09.06 Consolidar contratos de assets, dimensões, pontos de ancoragem e estados de animação.
@@ -168,12 +170,20 @@ Ordem excepcional solicitada pelo usuário em 27/12/2026. Executar F10 antes de 
 - [x] F10.01 Definir direção artística e guia visual original.
   - [x] Estudo anterior [Jardim de orvalho](docs/jardim-de-orvalho.html) com [prévia em PNG](docs/prancha.png), paleta, luz, cena isométrica, seis espécies e cinco categorias de ovo.
   - [x] Revisar a direção com as duas referências do usuário e criar [seis conceitos de insetos por classe](docs/classes.png).
-- [ ] F10.02 Produzir terrenos, edifícios, criaturas, spritesheets e ícones.
+  - [x] Adaptar os seis personagens ao [estilo cartunesco](docs/classes-cartoon.png) com silhuetas e equipamentos preservados.
+- [x] F10.02 Produzir terrenos, edifícios, criaturas, spritesheets e ícones.
   - [x] Fixar uma classe por espécie na criação, eclosão, fusão e restauração de colônias existentes.
-  - [ ] Preparar sprites individuais e catálogo de aparências exclusivas por classe, com suporte a variantes por raridade.
-- [ ] F10.03 Substituir placeholders sem alterar regras do jogo.
+  - [x] Preparar sprites individuais e catálogo de aparências exclusivas por classe, com suporte a variantes por raridade.
+- [x] F10.03 Substituir placeholders sem alterar regras do jogo.
 - [ ] F10.04 Implementar animações, efeitos, áudio e música original ou licenciada.
+  - [x] Arrastar criaturas no mapa, escolher destino ou fonte e validar as ordens no servidor.
+  - [x] Separar o movimento de um segundo da produção de dez segundos e animar os percursos das seis espécies.
+  - [x] Usar os novos guerreiros bípedes e manter a arte anterior dos trabalhadores e reprodutores nos retratos e nas animações.
+  - [x] Mostrar carga transportada, ganhos de estoque e efeitos locais para edifícios, evolução, reprodução e fusão.
+  - [x] Sinalizar eventos confirmados com sons de interface e oferecer volumes independentes para efeitos e música local.
+  - [ ] Recuperar a trilha original de 48 s, integrar ao jogo e conferir a reprodução e a transição entre repetições.
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
+  - [x] Antecipar zoom com roda e pinça, arraste e seleção direta das criaturas da colônia, inclusive em células compartilhadas.
 - [ ] F10.06 Validar licenças, carregamento, memória e desempenho dos assets.
 
 **Aceite (v0.9):** apresentação final integrada sem regressões funcionais.
@@ -207,8 +217,8 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 ## 8. Registro de progresso (manter atualizado)
 
 - Fase atual: F10 (antecipada pelo usuário)
-- Última tarefa concluída: F10.01
-- Próxima tarefa: F10.02
+- Última tarefa concluída: F10.03
+- Próxima tarefa: F10.04
 - Retomada após F10: F09.04, F09.05 e F09.06 antes da F11.
 
 ### Histórico de execução
@@ -428,6 +438,66 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 - Por solicitação do usuário, a v6 substitui o sorteio de profissão e a exceção da v5. Em fixedRoles, Lumifox e Musguito trabalham, Aquafin e Cristalume reproduzem, Brasecub e Estelisco são guerreiros. A escolha mantém a equipe inicial e permite obter guerreiros pela fusão de Lumifox com Musguito. Mantidas as probabilidades das espécies.
 - A restauração transacional corrige indivíduos e remove profissões antigas dos ovos, inclusive no ninho. Preserva identidade, nível, genes, carga e prazos. Tarefas incompatíveis terminam e o ninho ocupado permanece reservado. O cliente mostra as classes nas probabilidades e no bestiário. README e GDD atualizados.
 - PostgreSQL isolado com 55/55 testes, incluindo classes das seis espécies, eclosão legada, persistência, entrega e bloqueio no ninho. Após ajuste de estilo, lint, tipos, build e 16/16 testes de genética passaram. Servidor local reiniciado e verificado por HTTP e WebSocket. Banco Habitarium confirmado com cinco trabalhadores e dois reprodutores após corrigir um Aquafin. Sem teste visual do painel neste incremento. A F10.02 continua com sprites e variantes pendentes.
+
+#### 27/12/2026 — Estudo cartunesco da F10.01
+
+- A pedido do usuário, o guia adota docs/classes-cartoon.png. As seis figuras mantêm as ferramentas, os ovos e os escudos. Contornos mais fortes e cores vivas simplificam a leitura. A versão anterior continua disponível para comparação.
+- Edge em 390 e 1280 px confirmou o carregamento das duas imagens de 1536 × 1024, o link de comparação e a largura da página. Apenas arte e documentação mudaram. Sem nova execução da suíte, lint, tipos ou build. Sprites individuais e integração ao mapa seguem pendentes.
+
+#### 27/12/2026 — Referência de arte da F10.01 em PDF
+
+- [Prompt mestre](docs/Habitarium-Evolution-Prompt-Mestre.pdf) com a prancha cartunesca aprovada, instruções por classe, raridades e exemplo Ferrumbrasa. O modelo cartunesco foi escolhido pelo usuário.
+- Edge confirmou a imagem com 1536 px de largura e espaço livre antes dos rodapés após ajuste da diagramação. Verificadas quatro páginas A4, imagem incorporada e mapeamento Unicode no PDF. Sem mudanças no jogo ou execução da suíte. F10.02 segue em andamento.
+
+#### 27/12/2026 — F10.02 Sprites e catálogo
+
+- [Atlas da colônia](docs/sprites.html) e [prévia](docs/previa-colonia.png). Quatro folhas PNG criadas com base na prancha aprovada, seis PNGs individuais e um SVG de terrenos. São 40 quadros estáticos, incluindo sete edifícios, cinco fontes, cinco raridades de ovos, casca, doze ícones, seis criaturas e quatro terrenos. Um desenho por edifício, com nível indicado separadamente na integração.
+- client/src/sprites.ts separa as variantes por espécie, classe e raridade. Musguito lenhador, Lumifox mineiro, Aquafin de seda, Cristalume lunar, Estelisco vespa e Brasecub formiga. As ferramentas ilustram as aparências e não restringem tarefas. A primeira versão tem uma aparência por espécie.
+- A leitura direta de pixels de arquivos locais foi bloqueada pelo navegador. Usados PNGs em memória para medir as margens e exportar os quadros. Edge em 390 e 1280 px confirmou carregamento, fundo e escala sem estouro horizontal. Ajustado posicionamento na cena ilustrativa. Após correções no lint, passaram lint, tipos, build e 57/57 testes em PostgreSQL isolado. Próxima tarefa F10.03.
+
+#### 27/12/2026 — F10.03 Integração dos sprites
+
+- [Captura do mapa inicial](docs/mapa-inicial.png). O cliente desenha terrenos, fontes, edifícios e criaturas com as novas folhas. Contador em células compartilhadas, prioridade para o indivíduo selecionado e número nas melhorias. Painéis de recursos, construção, criaturas, bestiário, ovos e mercado usam os mesmos quadros. Sem mudança de regras ou de dados persistentes.
+- O servidor libera apenas as rotas explícitas dos módulos e das cinco folhas, com tipos MIME verificados. As imagens carregam independentemente. Na falha de uma folha, o mapa conserva o desenho de reserva daquela categoria.
+- Lint, tipos, build, git diff --check e 57/57 testes passaram em PostgreSQL temporário. Edge em 390 e 1280 px confirmou 196 terrenos, seis objetos da colônia inicial, três criaturas, ícones, seleção e zoom. Teste com duas contas confirmou visita sem criaturas privadas, revogação e reconexão. Com todas as imagens bloqueadas, a lista e o mapa permaneceram visíveis. Sem teste físico nem validação visual de todas as raridades no mercado.
+- Servidor local reiniciado. HTTP 200 nos módulos e folhas, WebSocket em modo de contas. A próxima tarefa é F10.04. Animações, efeitos e áudio seguem pendentes.
+
+#### 27/12/2026 — Câmera e seleção direta solicitadas antes da F10.04
+
+- Parte da F10.05 antecipada. client/src/camera.ts mantém a escala de 100% a 400% dos botões e acrescenta roda do mouse, pinça e arraste. A câmera usa coordenadas lógicas e amplia a resolução de desenho até 3×. A rota pública do módulo foi incluída na lista explícita.
+- O modo Selecionar sincroniza o mapa com a lista, tarefas e evolução. Cliques repetidos alternam os indivíduos da célula. Guerreiros podem ser selecionados sem ganhar tarefas ou evolução. Construção e movimento continuam separados. README atualizado.
+- Após corrigir avisos de nulidade, lint, tipos, build, git diff --check e 59/59 testes passaram com PostgreSQL isolado. Edge em 390 e 1280 px confirmou pinça simulada a 200%, roda ancorada no cursor, seleção de Aquafin e Musguito, bloqueio de tarefas, arraste sem gasto, construção e ajuste a 100%. Alternância em pilha coberta por teste unitário. Sem teste em aparelho físico.
+- Servidor local atualizado com HTTP 200 em camera.js e WebSocket em modo de contas. F10.04 continua como próxima tarefa.
+
+#### 27/12/2026 — F10.04 em andamento, arraste e animação das criaturas
+
+- O arraste no modo Selecionar envia a intenção walk. O servidor valida posse, profissão, ocupação do ninho e caminho por grama. Destino manual pausa coleta, fonte atribui tarefa e carga pendente tem prioridade. Arraste do fundo, pinça e cliques em pilhas continuam disponíveis. README e GDD atualizados.
+- O movimento agora avança a cada segundo. A primeira simulação encurtou o custo de transporte. Corrigido com contabilização separada das etapas de trabalho em ciclos de dez segundos. Mantidos teto offline, recuperação da mina e benefício do depósito próximo. Posição, destino e progresso são persistidos no JSONB. Atualizações incrementais a cada segundo para o cliente atual. Clientes antigos sem sincronização incremental mantêm a frequência anterior de snapshots completos após um teste detectar mensagens fora da sequência esperada.
+- [18 quadros de movimento](client/assets/walking.png) em seis linhas. O Canvas reaproveita uma camada do terreno e interpola cada segmento confirmado, com orientação, caminhada ou voo. Sem interpolação em movimento reduzido. Faltam efeitos e áudio.
+- Lint, tipos, build e 63/63 testes passaram com PostgreSQL temporário. Edge em 390 e 1280 px com toque simulado e mouse confirmou arraste com zoom, animação, destino após recarga, coleta atribuída na mina e recusa de edifício. Servidor local reiniciado. HTTP 200 para os módulos e imagens, WebSocket em modo de contas. Sem teste em dispositivo físico ou de carga das consultas mais frequentes.
+
+#### 27/12/2026 — F10.04, revisão das artes por classe
+
+- Por solicitação do usuário, somente Estelisco e Brasecub mantêm os novos retratos e passos bípedes. Musguito, Lumifox, Aquafin e Cristalume recuperaram os retratos e os 12 quadros de movimento anteriores.
+- A caminhada usa 32 px nos guerreiros e 40 px nas folhas originais para compensar as margens. Guia, galeria e prévia atualizados. Sem alteração da simulação ou dos dados.
+- Inspeção visual dos 18 quadros e teste de correspondência entre skins e fases. Lint, typecheck, build e 63 testes passaram. Galeria em 390 e 1280 px e arraste com animação das espécies iniciais validados no Edge. Demais efeitos e áudio continuam pendentes.
+
+#### 27/12/2026 — F10.04, efeitos da colônia
+
+- O Canvas reutiliza os ícones e o ciclo de animação da caminhada. Os ganhos refletem o saldo líquido confirmado, inclusive quando o estoque só aceita parte da coleta. Carga visível durante o transporte. Avisos locais para construções, níveis, ovos, nascimentos e fusões. Sem alteração de regras, protocolo ou banco.
+- Lint, tipos, build e 66 testes passaram com PostgreSQL isolado. Edge em 390 e 1280 px confirmou ganhos de 12 madeiras, 6 pedras e 3 pólens, expiração, movimento reduzido e recarga sem repetição. Módulos atualizados confirmados na porta 3000. Sem teste em aparelho físico.
+- A trilha instrumental de 48 s foi gerada pelo Sound, mas a sessão não ofereceu transferência segura do arquivo para o projeto mesmo após recuperação. A trilha não foi ouvida nem integrada. Retomar a partir da gravação existente. Efeitos sonoros e controles também seguem pendentes na F10.04.
+
+#### 27/12/2026 — F10.04, controles de som
+
+- O painel Som da colônia permite ativar efeitos e ajustar dois volumes, salvos no navegador. Por padrão, o som fica desligado. Sinais curtos de interface via Web Audio diferenciam recursos, edifícios, criaturas, ovos e nível da colônia. Cada atualização confirmada dispara no máximo um aviso, inclusive com movimento reduzido.
+- Reprodução opcional em loop de arquivo escolhido no dispositivo, sem upload. Pausa ao ocultar a aba ou desconectar. A transferência segura da gravação anterior continua indisponível nesta sessão. A integração da trilha original segue aberta.
+- A pedido do usuário, validação limitada ao incremento. Lint dos dois módulos alterados, build TypeScript e três testes de efeitos passaram. Edge a 390 px em modo convidado confirmou ativação, sinal de coleta, volumes, reprodução de WAV silencioso com repetição habilitada, pausa e preferências após recarga. Sem avaliação auditiva ou suíte completa.
+
+#### 27/12/2026 — Acesso pela rede local solicitado durante a F10.04
+
+- O servidor escutava apenas em loopback e a validação do WebSocket rejeitava o IPv4 da rede. LAN_IP opcional ativa o filtro de interface e sub-rede para HTTP e WebSocket. Mantida a validação de origem e porta. Configuração local aplicada e servidor reiniciado com autorização. Sem mudança nas regras de firewall ou no PostgreSQL.
+- Lint do servidor e build passaram. Na máquina do servidor, HTTP 200 e WebSocket em modo de contas pelo loopback e pelo IPv4 da rede. Origem externa recusada com 401. Firewall do perfil ativo já possui permissão TCP para a porta 3000. Teste em segundo aparelho pendente. A F10.04 continua em andamento.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

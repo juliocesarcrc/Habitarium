@@ -155,7 +155,7 @@ test("simular 60 ciclos em lote ou individualmente gera o mesmo estado e saldo",
 	const after = settle(offline, 0, 600000);
 	assert.equal(after, cursor);
 	assert.deepEqual(offline, online);
-	assert.equal(settle(offline, after, 609999), after);
+	assert.equal(settle(offline, after, 600999), after);
 	assert.deepEqual(offline, online);
 });
 test("um deposito perto da fonte encurta a entrega de pedra", () => {
@@ -215,4 +215,81 @@ test("dois mineiros disputam a última unidade, sem duplicar carga ou regeneraç
 			p.creatures.filter((c) => c.cargo).length,
 		14,
 	);
+});
+test("arraste valida posse, destino, profissão, ninho e campos injetados", () => {
+	const p = newPlayer("1", "Ana");
+	const breeder = p.creatures[2];
+	const walk = { type: "walk", creature: breeder.id, x: 1, y: 1 };
+	for (const action of [
+		walk,
+		{ ...walk, x: -1 },
+		{ ...walk, y: 14 },
+		{ ...walk, trail: [] },
+		{ ...walk, speed: 4 },
+	])
+		assert.equal(
+			request.safeParse({ v: 1, type: "action", commandId: 1, action }).success,
+			action === walk,
+		);
+	for (const change of [
+		{ creature: newPlayer("2", "Bia").creatures[0].id },
+		{ x: 6, y: 6 },
+		{ x: 3, y: 10 },
+		{ x: 10, y: 2 },
+		{ x: 3, y: 6 },
+	]) {
+		const saved = structuredClone(p);
+		assert.ok(!act(p, { ...walk, ...change }).ok);
+		assert.deepEqual(p, saved);
+	}
+	breeder.activity = "nesting";
+	assert.ok(!act(p, walk).ok);
+	breeder.activity = "idle";
+	p.buildings.push(
+		{ x: 1, y: 0, type: "casa", level: 1 },
+		{ x: 0, y: 1, type: "casa", level: 1 },
+	);
+	assert.ok(!act(p, { ...walk, x: 0, y: 0 }).ok);
+});
+test("destino manual é persistente, contorna obstáculos e a retomada coincide com o jogo online", () => {
+	const p = newPlayer("1", "Ana");
+	const c = p.creatures[2];
+	const walk = { type: "walk", creature: c.id, x: 6, y: 4 };
+	assert.ok(act(p, walk, 0).ok);
+	const saved = JSON.parse(JSON.stringify(p));
+	assert.deepEqual(c.position, { x: 6, y: 7 });
+	let cursor = settle(p, 0, 1000);
+	assert.equal(c.trail.length, 3);
+	assert.ok(c.trail.every((t) => t.x !== 6 || t.y !== 6));
+	assert.ok(c.destination);
+	for (let i = 2; i <= 5; i++) cursor = settle(p, cursor, i * 1000);
+	assert.equal(c.destination, undefined);
+	assert.deepEqual(c.position, { x: 6, y: 4 });
+	settle(saved, 0, 5000);
+	assert.deepEqual(saved, p);
+	assert.equal(p.resources.madeira, 120);
+	assert.equal(p.resources.pedra, 90);
+});
+test("soltar na fonte atribui coleta e soltar na grama aguarda a entrega pendente", () => {
+	const p = newPlayer("1", "Ana");
+	const c = p.creatures[0];
+	const walk = { type: "walk", creature: c.id, x: 3, y: 6 };
+	assert.ok(act(p, walk, 0).ok);
+	assert.equal(c.task, "madeira");
+	settle(p, 0, 10000);
+	assert.equal(c.cargo.amount, 6);
+	assert.ok(act(p, { ...walk, x: 1, y: 4 }, 10000).ok);
+	assert.equal(c.task, null);
+	settle(p, 10000, 19000);
+	assert.equal(p.resources.madeira, 120);
+	assert.equal(c.cargo.amount, 6);
+	settle(p, 19000, 30000);
+	assert.equal(p.resources.madeira, 126);
+	assert.equal(c.cargo, null);
+	assert.deepEqual(c.position, { x: 1, y: 4 });
+	assert.equal(c.activity, "idle");
+	assert.ok(act(p, { ...walk, x: 5, y: 9 }).ok);
+	assert.equal(c.task, "agua");
+	assert.ok(act(p, { ...walk, x: p.mine.x, y: p.mine.y }).ok);
+	assert.equal(c.task, "cristal");
 });

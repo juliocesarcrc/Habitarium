@@ -1,4 +1,11 @@
+import { creatureSkin, appearances } from "./sprites.js";
+import { pickCreature, setupCamera, sampleTrail } from "./camera.js";
+import { badge, loadArt, paint, colonyCues, mapEffects } from "./art.js";
 import { connect } from "./network.js";
+const effects = mapEffects(iso);
+const element = (id) => document.getElementById(id);
+const sound = setupSound();
+let synced = false;
 const canvas = document.getElementById("world");
 const ctx = canvas.getContext("2d");
 const TILE_W = 64,
@@ -23,6 +30,26 @@ const speciesEmoji = {
 	crystowl: "🦉",
 	starwhisp: "✨",
 };
+let visitMap = null;
+function refreshMaps() {
+	if (state) draw();
+	const dialog = document.getElementById("visit");
+	if (visitMap && dialog.open && dialog.dataset.owner === visitMap.id)
+		drawMap(document.getElementById("visit-map").getContext("2d"), visitMap);
+}
+document.getElementById("visit").addEventListener("close", () => {
+	visitMap = null;
+});
+loadArt(refreshMaps).then(() => {
+	for (const btn of document.querySelectorAll("[data-tool]")) {
+		const icon = badge("colony", btn.dataset.tool, 28);
+		if (icon) {
+			btn.firstChild.textContent = btn.firstChild.textContent.slice(1);
+			btn.prepend(icon);
+		}
+	}
+	if (state) renderUI();
+});
 let selectedCreatureId = null;
 let selected = null,
 	moving = false;
@@ -42,6 +69,15 @@ const {
 	permission,
 } = connect((msg) => {
 	if (msg.type === "state" || msg.type === "update") {
+		const previous = synced ? state : null;
+		synced = true;
+		if (!previous || previous.id !== msg.player.id) effects.clear();
+		if (!document.hidden) {
+			const cues = colonyCues(previous, msg.player);
+			if (!reducedMotion.matches) effects.push(cues, performance.now());
+			if (cues.length) sound.signal(cues[0].kind);
+		}
+		trackMovement(previous, msg.player);
 		state = { nests: [], eggs: [], sources: [], ...msg.player };
 		if (msg.world) world = msg.world;
 		if (msg.species) speciesData = msg.species;
@@ -61,6 +97,7 @@ const {
 	}
 	if (msg.type === "visit") {
 		const dialog = document.getElementById("visit");
+		visitMap = msg.map;
 		dialog.dataset.owner = msg.map.id;
 		document.getElementById("visit-title").textContent =
 			`${msg.map.name} - somente leitura`;
@@ -99,6 +136,12 @@ const {
 		renderTrades();
 	}
 	if (msg.type === "offline") {
+		synced = false;
+		sound.pause();
+		effects.clear();
+		travel.clear();
+		dragPreview = null;
+		draw();
 		document.getElementById("visit").close();
 		marketData = null;
 		element("chat-lines").replaceChildren();
@@ -136,6 +179,25 @@ function polygon(ctx, points, fill, stroke = "#ffffff55") {
 }
 function drawTile(ctx, map, x, y) {
 	const p = iso(x, y);
+	const terrain = map.terrain[y][x];
+	const tile =
+		terrain === "grass" && (x + 3 * y) % 11 === 0 ? "flowers" : terrain;
+	if (paint(ctx, "terrain", tile, p.x - 32.5, p.y - 0.5, 65, 33)) {
+		if (map === state && selected?.x === x && selected.y === y) {
+			polygon(
+				ctx,
+				[
+					p,
+					{ x: p.x + 32, y: p.y + 16 },
+					{ x: p.x, y: p.y + 32 },
+					{ x: p.x - 32, y: p.y + 16 },
+				],
+				"#ffc60077",
+				"#fff1ad",
+			);
+		}
+		return;
+	}
 	polygon(
 		ctx,
 		[
@@ -153,6 +215,22 @@ function drawTile(ctx, map, x, y) {
 function drawBuilding(ctx, b) {
 	const p = iso(b.x, b.y),
 		h = b.type === "centro" ? 52 : b.type === "laboratorio" ? 43 : 35;
+	const size = b.type === "centro" ? 66 : 54;
+	if (paint(ctx, "colony", b.type, p.x - size / 2, p.y + 27 - size, size)) {
+		if (b.level > 1) {
+			ctx.save();
+			ctx.fillStyle = "#442323";
+			ctx.beginPath();
+			ctx.arc(p.x + 17, p.y + 18, 8, 0, 2 * Math.PI);
+			ctx.fill();
+			ctx.fillStyle = "#ffe397";
+			ctx.font = "bold 11px sans-serif";
+			ctx.textAlign = "center";
+			ctx.fillText(String(b.level), p.x + 17, p.y + 22);
+			ctx.restore();
+		}
+		return;
+	}
 	const color =
 		{
 			centro: "#d7a85d",
@@ -199,7 +277,8 @@ function drawBuilding(ctx, b) {
 	ctx.fillText(icons[b.type] || "⌂", p.x, p.y + TILE_H / 2 - 4);
 }
 function drawMap(ctx, map) {
-	ctx.clearRect(0, 0, canvas.width, canvas.height);
+	ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+	ctx.imageSmoothingQuality = "high";
 	for (let s = 0; s < COLS + ROWS - 1; s++)
 		for (let x = 0; x < COLS; x++) {
 			const y = s - x;
@@ -207,6 +286,19 @@ function drawMap(ctx, map) {
 		}
 	for (const source of map.sources ?? []) {
 		const p = iso(source.x, source.y);
+		ctx.save();
+		if (source.resource === "cristal" && map.mine?.stock === 0)
+			ctx.globalAlpha = 0.5;
+		const painted = paint(
+			ctx,
+			"colony",
+			source.resource,
+			p.x - 21,
+			p.y - 17,
+			42,
+		);
+		ctx.restore();
+		if (painted) continue;
 		if (source.resource === "cristal") {
 			ctx.fillStyle = map.mine?.stock ? "#7439bd" : "#675f70";
 			ctx.beginPath();
@@ -237,30 +329,195 @@ function drawMap(ctx, map) {
 		.forEach((b) => {
 			drawBuilding(ctx, b);
 		});
+	if (map === state && selected) {
+		const p = iso(selected.x, selected.y);
+		ctx.save();
+		ctx.lineWidth = 2;
+		polygon(
+			ctx,
+			[
+				p,
+				{ x: p.x + 32, y: p.y + 16 },
+				{ x: p.x, y: p.y + 32 },
+				{ x: p.x - 32, y: p.y + 16 },
+			],
+			"transparent",
+			"#995414",
+		);
+		ctx.restore();
+	}
 }
+const creatureTargets = [];
+const travel = new Map();
+let dragPreview = null;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+function stopMotion() {
+	travel.clear();
+	effects.clear();
+	if (state) drawCreatures();
+}
+reducedMotion.addEventListener("change", stopMotion);
+document.addEventListener("visibilitychange", () => {
+	if (document.hidden) stopMotion();
+});
+function trackMovement(previous, next) {
+	if (
+		!previous ||
+		previous.id !== next.id ||
+		reducedMotion.matches ||
+		document.hidden
+	) {
+		travel.clear();
+		return;
+	}
+	const prior = new Map(previous.creatures.map((c) => [c.id, c.position]));
+	const start = performance.now();
+	const present = new Set(next.creatures.map((c) => c.id));
+	for (const id of travel.keys()) if (!present.has(id)) travel.delete(id);
+	for (const c of next.creatures) {
+		const before = prior.get(c.id);
+		if (!before || !c.position || c.activity === "nesting") {
+			travel.delete(c.id);
+			continue;
+		}
+		if (sameTile(before, c.position)) continue;
+		const path = c.trail;
+		if (
+			path?.length > 1 &&
+			sameTile(path[0], before) &&
+			sameTile(path.at(-1), c.position)
+		) {
+			travel.set(c.id, { path, start });
+		} else travel.delete(c.id);
+	}
+}
+const background = document.createElement("canvas");
+let animation = 0;
 function draw() {
 	if (!state) return;
-	drawMap(ctx, state);
-	state.creatures.forEach((c) => {
-		if (!c.position) return;
+	if (
+		background.width !== canvas.width ||
+		background.height !== canvas.height
+	) {
+		background.width = canvas.width;
+		background.height = canvas.height;
+	}
+	const layer = background.getContext("2d");
+	layer.setTransform(ctx.getTransform());
+	drawMap(layer, state);
+	drawCreatures();
+}
+function drawCreatures() {
+	if (!state) return;
+	const now = performance.now();
+	creatureTargets.length = 0;
+	ctx.clearRect(0, 0, canvas.width, canvas.height);
+	ctx.drawImage(background, 0, 0, 960, 650);
+	const groups = new Map();
+	for (const c of state.creatures) {
+		if (!c.position) continue;
+		const motion = travel.get(c.id);
+		if (motion) {
+			const pose = sampleTrail(motion.path, now - motion.start, 960);
+			if (pose) {
+				groups.set(c.id, [{ ...c, position: pose, pose }]);
+				continue;
+			}
+			travel.delete(c.id);
+		}
+		const key = c.position.y * COLS + c.position.x;
+		if (!groups.has(key)) groups.set(key, []);
+		groups.get(key).push(c);
+	}
+	for (const group of groups.values()) {
+		const c = group.find((c) => c.id === selectedCreatureId) ?? group[0];
 		const p = iso(c.position.x, c.position.y);
+		creatureTargets.push({
+			x: p.x,
+			y: p.y + 7,
+			ids: group.map((member) => member.id),
+		});
 		if (c.id === selectedCreatureId) {
 			ctx.beginPath();
-			ctx.arc(p.x, p.y + 7, 13, 0, 2 * Math.PI);
+			ctx.arc(p.x, p.y + 7, 18, 0, 2 * Math.PI);
 			ctx.strokeStyle = "#205438";
 			ctx.lineWidth = 2;
 			ctx.stroke();
 			ctx.lineWidth = 1;
 		}
-		const meta = speciesData[c.species] || { color: "#83b99a" };
-		ctx.fillStyle = meta.color;
-		ctx.beginPath();
-		ctx.arc(p.x, p.y + 7, 10, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.font = "16px sans-serif";
-		ctx.textAlign = "center";
-		ctx.fillText(speciesEmoji[c.species] || "✦", p.x, p.y + 2);
-	});
+		let animated = false;
+		if (c.pose && Object.hasOwn(appearances, c.species)) {
+			ctx.save();
+			ctx.translate(p.x, p.y + 7);
+			if (c.pose.right) ctx.scale(-1, 1);
+			// Os quadros originais têm margens maiores que os dos guerreiros.
+			const size = appearances[c.species].role === "guerreiro" ? 32 : 40;
+			animated = paint(
+				ctx,
+				"walking",
+				`${creatureSkin(c.species)}-${c.pose.frame}`,
+				-size / 2,
+				-size / 2,
+				size,
+			);
+			ctx.restore();
+		}
+		if (
+			!animated &&
+			!paint(ctx, "creatures", c.species, p.x - 16, p.y - 9, 32)
+		) {
+			const meta = speciesData[c.species] || { color: "#83b99a" };
+			ctx.fillStyle = meta.color;
+			ctx.beginPath();
+			ctx.arc(p.x, p.y + 7, 10, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.font = "16px sans-serif";
+			ctx.textAlign = "center";
+			ctx.fillText(speciesEmoji[c.species] || "✦", p.x, p.y + 2);
+		}
+		if (c.cargo) paint(ctx, "icons", c.cargo.resource, p.x - 19, p.y - 19, 16);
+		if (group.length > 1) {
+			ctx.save();
+			ctx.fillStyle = "#213d36";
+			ctx.beginPath();
+			ctx.arc(p.x + 14, p.y - 4, 9, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.fillStyle = "white";
+			ctx.textAlign = "center";
+			ctx.font = "bold 11px sans-serif";
+			ctx.fillText(String(group.length), p.x + 14, p.y);
+			ctx.restore();
+		}
+	}
+	const showingEffects = effects.draw(ctx, now);
+	if (dragPreview) {
+		const { id, point } = dragPreview;
+		const c = state.creatures.find((c) => c.id === id);
+		const t = tileAt(point.x, point.y),
+			p = iso(t.x, t.y);
+		const color = canDrop(c, t) ? "#146745" : "#ad3029";
+		ctx.save();
+		ctx.lineWidth = 2;
+		polygon(
+			ctx,
+			[
+				p,
+				{ x: p.x + 32, y: p.y + 16 },
+				{ x: p.x, y: p.y + 32 },
+				{ x: p.x - 32, y: p.y + 16 },
+			],
+			`${color}66`,
+			color,
+		);
+		ctx.globalAlpha = 0.83;
+		if (c) paint(ctx, "creatures", c.species, point.x - 19, point.y - 41, 38);
+		ctx.restore();
+	}
+	if ((travel.size || showingEffects) && !animation)
+		animation = requestAnimationFrame(() => {
+			animation = 0;
+			drawCreatures();
+		});
 }
 function renderUI() {
 	if (!state) return;
@@ -283,6 +540,10 @@ function renderUI() {
 		.join("");
 	document.getElementById("creature-count").textContent =
 		`${populationUsed()}/${state.housing ?? "?"}`;
+	document.querySelectorAll("#resources .resource span").forEach((span, i) => {
+		const icon = badge("icons", Object.keys(labels)[i]);
+		if (icon) span.replaceWith(icon);
+	});
 	const hasWorkers = state.creatures.every((c) => c.position);
 	const hasGenetics =
 		!!state.genetics &&
@@ -350,35 +611,95 @@ function renderPlayers() {
 		}),
 	);
 }
-canvas.addEventListener("click", (e) => {
-	if (!state) return;
-	const rect = canvas.getBoundingClientRect(),
-		px = ((e.clientX - rect.left) * canvas.width) / rect.width,
-		py = ((e.clientY - rect.top) * canvas.height) / rect.height;
-	let t = tileAt(px, py);
-	if (
-		!moving &&
-		tool === "select" &&
-		!state.buildings.some((b) => sameTile(b, t))
-	) {
-		const hit = state.buildings.find((b) => {
-			if (!["ninho", "incubadora"].includes(b.type)) return false;
-			const pos = iso(b.x, b.y);
-			return Math.abs(px - pos.x) <= 21 && py >= pos.y - 19 && py <= pos.y + 15;
-		});
-		if (hit) t = { x: hit.x, y: hit.y };
+function selectCreature(id) {
+	const creature = state.creatures.find((c) => c.id === id);
+	if (!creature) return;
+	selectedCreatureId = id;
+	if (!moving && tool === "select") {
+		selected = state.buildings.some((b) => sameTile(b, creature.position))
+			? { ...creature.position }
+			: null;
+		renderSelection();
 	}
-	if (t.x < 0 || t.y < 0 || t.x >= COLS || t.y >= ROWS) return;
-	if (moving && selected) {
-		sendAction({ type: "move", ...selected, toX: t.x, toY: t.y });
-		moving = false;
-	} else if (tool !== "select") {
-		sendAction({ type: "build", x: t.x, y: t.y, building: tool });
-	}
-	selected = t;
-	renderSelection();
+	renderProgression();
+	renderCreatures();
 	draw();
-});
+}
+function canDrop(c, t) {
+	return (
+		c &&
+		c.activity !== "nesting" &&
+		state.terrain[t.y]?.[t.x] === "grass" &&
+		!state.buildings.some((b) => sameTile(b, t)) &&
+		(c.role === "trabalhador" || !state.sources.some((s) => sameTile(s, t)))
+	);
+}
+const creatureDrag = {
+	pick(point) {
+		if (!state || moving || tool !== "select") return;
+		return pickCreature(creatureTargets, point, selectedCreatureId, false);
+	},
+	preview(id, point) {
+		dragPreview = point ? { id, point } : null;
+		drawCreatures();
+	},
+	drop(id, point) {
+		if (!state || moving || tool !== "select") return;
+		const c = state.creatures.find((c) => c.id === id);
+		const target = tileAt(point.x, point.y);
+		if (!canDrop(c, target)) {
+			notice(
+				c?.activity === "nesting"
+					? "Aguarde a conclusão do ninho."
+					: "Escolha grama livre. Apenas trabalhadores coletam em fontes.",
+			);
+			return;
+		}
+		selectCreature(id);
+		sendAction({ type: "walk", creature: id, ...target });
+	},
+};
+setupCamera(
+	canvas,
+	draw,
+	({ x: px, y: py }) => {
+		if (!state) return;
+		if (!moving && tool === "select") {
+			const id = pickCreature(
+				creatureTargets,
+				{ x: px, y: py },
+				selectedCreatureId,
+			);
+			if (id) return selectCreature(id);
+		}
+		let t = tileAt(px, py);
+		if (
+			!moving &&
+			tool === "select" &&
+			!state.buildings.some((b) => sameTile(b, t))
+		) {
+			const hit = state.buildings.find((b) => {
+				if (!["ninho", "incubadora"].includes(b.type)) return false;
+				const pos = iso(b.x, b.y);
+				return (
+					Math.abs(px - pos.x) <= 21 && py >= pos.y - 19 && py <= pos.y + 15
+				);
+			});
+			if (hit) t = { x: hit.x, y: hit.y };
+		}
+		if (t.x < 0 || t.y < 0 || t.x >= COLS || t.y >= ROWS) return;
+		if (moving && selected) {
+			sendAction({ type: "move", ...selected, toX: t.x, toY: t.y });
+			moving = false;
+		} else if (tool !== "select") {
+			sendAction({ type: "build", x: t.x, y: t.y, building: tool });
+		}
+		selected = t;
+		renderSelection();
+		draw();
+	},
+	creatureDrag,
+);
 document.querySelectorAll("[data-tool]").forEach((btn) => {
 	btn.addEventListener("click", () => {
 		tool = btn.dataset.tool;
@@ -409,7 +730,6 @@ document.getElementById("fuse").addEventListener("click", () => {
 	});
 });
 
-const element = (id) => document.getElementById(id);
 function price(cost) {
 	if (!Object.values(cost).some(Boolean)) return "Sem custo";
 	return Object.entries(cost)
@@ -429,8 +749,8 @@ function renderSelection() {
 		!building || building.type === "centro" || moving;
 	if (!selected) {
 		element("tile").textContent =
-			"M madeira · P pedra · A água · F flores de pólen" +
-			(state.mine ? " · C cristais" : "");
+			"Árvore · Pedras · Nascente · Flores de pólen" +
+			(state.mine ? " · Mina de cristais" : "");
 		return;
 	}
 	const { x, y } = selected;
@@ -468,22 +788,6 @@ element("remove").onclick = () => {
 	if (confirm("Remover esta construção sem reembolso?"))
 		sendAction({ type: "remove", ...selected });
 };
-const viewport = canvas.parentElement;
-let zoom = 1;
-function changeZoom(value) {
-	const x =
-		(viewport.scrollLeft + viewport.clientWidth / 2) / canvas.clientWidth;
-	const y =
-		(viewport.scrollTop + viewport.clientHeight / 2) / canvas.clientHeight;
-	zoom = Math.max(1, Math.min(4, value));
-	canvas.style.width = `${zoom * 100}%`;
-	viewport.scrollLeft = x * canvas.clientWidth - viewport.clientWidth / 2;
-	viewport.scrollTop = y * canvas.clientHeight - viewport.clientHeight / 2;
-	element("reset").textContent = `${zoom * 100}% · ajustar`;
-}
-element("in").onclick = () => changeZoom(zoom + 0.5);
-element("out").onclick = () => changeZoom(zoom - 0.5);
-element("reset").onclick = () => changeZoom(1);
 
 const activities = {
 	nesting: "No ninho",
@@ -492,6 +796,8 @@ const activities = {
 	idle: "Livre",
 	walking: "A caminho",
 	carrying: "Transportando",
+	gathering: "Coletando",
+	unloading: "Descarregando",
 	blocked: "Sem caminho",
 	resting: "Descansando",
 	full: "Estoque cheio",
@@ -507,28 +813,35 @@ function renderCreatures() {
 				? ` · +${config.regenerationAmount} em até ${(config.regenerationCycles - mine.elapsed) * 10}s`
 				: "";
 		element("mine-info").textContent =
-			`Mina C (${mine.x}, ${mine.y}) · ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${config.load} em ${config.extractionCycles * 10}s, fora o trajeto.`;
+			`Mina de cristais (${mine.x}, ${mine.y}) · ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${config.load} em ${config.extractionCycles * 10}s, fora o trajeto.`;
 	}
 	const list = element("creatures");
 	const active = state.creatures.find((c) => c.id === selectedCreatureId);
+	const summary = element("map-creature");
+	const stacked =
+		active &&
+		state.creatures.some(
+			(c) => c !== active && sameTile(c.position, active.position),
+		);
+	const text = active
+		? `${speciesData[active.species].name} #${state.creatures.indexOf(active) + 1} · ${active.role} · N${active.level}${active.destination ? ` · Destino (${active.destination.x}, ${active.destination.y})` : ""}${stacked ? " · Toque novamente para alternar" : ""}`
+		: "";
+	if (summary.textContent !== text) summary.textContent = text;
 	list.replaceChildren(
 		...state.creatures.map((c, i) => {
 			const row = document.createElement("button");
 			row.className = "creature";
-			row.disabled = c.role !== "trabalhador" && c.role !== "reprodutor";
+
 			row.setAttribute("aria-pressed", String(c.id === selectedCreatureId));
 			const label = document.createElement("span"),
 				info = document.createElement("small");
-			label.textContent = `${speciesEmoji[c.species]} ${speciesData[c.species].name} #${i + 1} · N${c.level}`;
+			const portrait = badge("creatures", c.species, 42);
+			if (portrait) row.append(portrait);
+			label.textContent = `${speciesData[c.species].name} #${i + 1} · N${c.level}`;
 			info.textContent = `${c.role} · ${activities[c.activity]} · Energia ${c.energy}${c.cargo ? ` · ${c.cargo.amount} ${c.cargo.resource}` : c.task ? ` · ${c.task}` : ""}`;
 			label.append(info);
 			row.append(label);
-			row.onclick = () => {
-				selectedCreatureId = c.id;
-				renderProgression();
-				renderCreatures();
-				draw();
-			};
+			row.onclick = () => selectCreature(c.id);
 			return row;
 		}),
 	);
@@ -537,7 +850,11 @@ function renderCreatures() {
 	element("task-label").textContent = canWork
 		? `Tarefa de ${speciesData[active.species].name} #${state.creatures.indexOf(active) + 1}`
 		: active
-			? "Reprodutores não realizam tarefas de coleta."
+			? active.activity === "nesting"
+				? "Aguarde a conclusão do ninho."
+				: active.role === "guerreiro"
+					? "Guerreiros não realizam tarefas de coleta."
+					: "Reprodutores não realizam tarefas de coleta."
 			: "Selecione um trabalhador";
 	const task = element("task");
 	task.disabled = !canWork;
@@ -632,6 +949,7 @@ function showChances() {
 		...state.eggs.map((egg, i) => {
 			const row = document.createElement("article");
 			row.textContent = `Ovo ${i + 1} · ${egg.rarity} · `;
+			row.prepend(badge("eggs", egg.rarity) ?? "");
 			if (egg.readyAt !== null) {
 				row.append(
 					`Em incubação até ${new Date(egg.readyAt).toLocaleTimeString("pt-BR")} · Troca bloqueada`,
@@ -681,6 +999,7 @@ function renderBestiary() {
 				info = document.createElement("p");
 			title.textContent = `${labels.get(c.id)} · ${c.role} · ${speciesData[c.species].rarity}`;
 			info.textContent = `Afinidade ${c.genes[0]} · Forma ${c.genes[1]}`;
+			title.prepend(badge("creatures", c.species, 36) ?? "");
 			row.append(title, info);
 			if (c.origin) {
 				const o = c.origin;
@@ -910,6 +1229,7 @@ function renderTrades() {
 						price: item.price,
 					});
 			};
+			title.prepend(badge("eggs", item.rarity) ?? "");
 			row.append(title, owner, buy);
 			return row;
 		}),
@@ -1191,3 +1511,138 @@ element("ranking").ontoggle = () => {
 	if (element("ranking").open) ranking();
 };
 element("reload-ranking").onclick = ranking;
+
+function setupSound() {
+	const enabled = element("sound-enabled");
+	const effectsVolume = element("sound-volume");
+	const musicVolume = element("music-volume");
+	const file = element("music-file");
+	const toggle = element("music-toggle");
+	const status = element("sound-status");
+	const music = new Audio();
+	music.loop = true;
+	const key = "habitarium.sound.v1";
+	function save() {
+		try {
+			localStorage.setItem(
+				key,
+				JSON.stringify({
+					enabled: enabled.checked,
+					effects: effectsVolume.valueAsNumber,
+					music: musicVolume.valueAsNumber,
+				}),
+			);
+		} catch {
+			// Storage can be disabled. The controls still work for this session.
+		}
+	}
+	try {
+		const saved = JSON.parse(localStorage.getItem(key));
+		if (saved) {
+			enabled.checked = saved.enabled === true;
+			if (Number.isFinite(saved.effects))
+				effectsVolume.valueAsNumber = saved.effects;
+			if (Number.isFinite(saved.music)) musicVolume.valueAsNumber = saved.music;
+		}
+	} catch {
+		// Use the markup defaults if preferences are unavailable.
+	}
+	music.volume = musicVolume.valueAsNumber / 100;
+	musicVolume.oninput = () => {
+		music.volume = musicVolume.valueAsNumber / 100;
+		save();
+	};
+	effectsVolume.oninput = save;
+
+	// One short interface tone per update, even when several resources arrive.
+	const frequencies = {
+		gain: 480,
+		building: 250,
+		egg: 720,
+		creature: 620,
+		level: 850,
+	};
+	let context;
+	let last = -1;
+	function signal(kind) {
+		if (!enabled.checked || document.hidden || context?.state !== "running")
+			return;
+		const now = context.currentTime;
+		const volume = effectsVolume.valueAsNumber / 100;
+		if (!volume || now - last < 0.2) return;
+		last = now;
+		const tone = context.createOscillator();
+		const gain = context.createGain();
+		const hz = frequencies[kind];
+		tone.type = kind === "building" ? "triangle" : "sine";
+		tone.frequency.setValueAtTime(hz, now);
+		tone.frequency.exponentialRampToValueAtTime(
+			hz * (kind === "building" ? 0.55 : 1.35),
+			now + 0.09,
+		);
+		gain.gain.setValueAtTime(0, now);
+		gain.gain.linearRampToValueAtTime(volume * 0.13, now + 0.008);
+		gain.gain.exponentialRampToValueAtTime(0.00001, now + 0.17);
+		tone.connect(gain).connect(context.destination);
+		tone.start(now);
+		tone.stop(now + 0.18);
+	}
+	async function unlock() {
+		if (!enabled.checked || context?.state === "running") return;
+		try {
+			context ??= new AudioContext();
+			await context.resume();
+		} catch {
+			enabled.checked = false;
+			save();
+			status.textContent =
+				"O navegador não conseguiu ativar os efeitos sonoros.";
+		}
+	}
+	enabled.onchange = async () => {
+		save();
+		if (enabled.checked) {
+			status.textContent = "";
+			await unlock();
+			signal("gain");
+		}
+	};
+	// A saved opt-in still needs a user gesture after a page reload.
+	document.addEventListener("click", unlock);
+	effectsVolume.onchange = () => signal("gain");
+
+	function pause() {
+		music.pause();
+		toggle.textContent = "Reproduzir";
+	}
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) pause();
+	});
+	file.onchange = () => {
+		const track = file.files[0];
+		if (!track) return;
+		pause();
+		if (music.src) URL.revokeObjectURL(music.src);
+		music.src = URL.createObjectURL(track);
+		toggle.disabled = false;
+		status.textContent = "";
+	};
+	music.onerror = () => {
+		pause();
+		toggle.disabled = true;
+		status.textContent =
+			"Não foi possível ler a faixa. Escolha outro arquivo de áudio.";
+	};
+	toggle.onclick = async () => {
+		if (!music.paused) return pause();
+		status.textContent = "";
+		try {
+			await music.play();
+			toggle.textContent = "Pausar";
+		} catch (error) {
+			if (error.name !== "AbortError" && !music.error)
+				status.textContent = "O navegador não conseguiu reproduzir a música.";
+		}
+	};
+	return { signal, pause };
+}

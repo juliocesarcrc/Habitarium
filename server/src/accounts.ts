@@ -14,8 +14,8 @@ import {
 	timingSafeEqual,
 } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
-import { act, newPlayer, settle, type Player } from "./game.js";
-import type { Action } from "../../shared/src/protocol.js";
+import { act, cycleMs, newPlayer, settle, type Player } from "./game.js";
+import { motionMs, type Action } from "../../shared/src/protocol.js";
 
 export const pool = process.env.DATABASE_URL
 	? new Pool({
@@ -173,6 +173,7 @@ FOR UPDATE OF s,c`,
 		const { lastCollect = 0, ...data } = row.state;
 		const player: Player = {
 			social: emptySocial(),
+			workPhase: 0,
 			nextCommand: 1,
 			eggs: [],
 			nests: [],
@@ -212,6 +213,8 @@ FOR UPDATE OF s,c`,
 		const now = row.current_time_db.getTime();
 
 		const previous = row.produced_at.getTime();
+		const initialBalances = { ...player.resources };
+		const beforeMotion = JSON.stringify(player.creatures);
 		const nestCount = player.nests.length;
 		const eggCount = player.eggs.length;
 		const producedAt = settle(player, previous, now);
@@ -230,7 +233,9 @@ FOR UPDATE OF s,c`,
 			eggCount !== player.eggs.length ||
 			legacyEgg ||
 			upgraded ||
-			producedAt !== previous ||
+			(producedAt !== previous &&
+				(producedAt - previous + (data.workPhase ?? 0) * motionMs >= cycleMs ||
+					beforeMotion !== JSON.stringify(player.creatures))) ||
 			action
 		) {
 			const { id, name, resources, ...state } = player;
@@ -247,7 +252,12 @@ produced_at=GREATEST(produced_at,$3::timestamptz) WHERE id=$1 RETURNING revision
 				],
 			);
 			revision = updated.rows[0].revision;
-			await saveResources(db, id, resources);
+			if (
+				Object.entries(initialBalances).some(
+					([key, value]) => resources[key as keyof typeof resources] !== value,
+				)
+			)
+				await saveResources(db, id, resources);
 		}
 		return { player, message, revision };
 	});

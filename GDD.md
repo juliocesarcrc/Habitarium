@@ -135,7 +135,7 @@ A escolha Canvas no primeiro protótipo é intencional para entregar rapidamente
 - O modo convidado usa dados em memória; reiniciar o servidor reinicia as colônias.
 - As probabilidades atuais são demonstrativas, não balanceamento final.
 - Antes de abrir ao público, revisar proteção contra abuso, transporte seguro e gestão de sessões.
-- A arte atual é provisória; será substituída por assets originais.
+- A caminhada, o voo e os efeitos do mapa estão integrados. A validação de desempenho em aparelhos físicos segue pendente.
 
 ## 15. Sequência técnica verificada em 26/12/2026
 A base 0.1 usa Canvas e ws com colônias em memória. Reproduza com Node 26.15.1, npm install e npm start (instruções no README). Preservar os gráficos provisórios durante a migração para TypeScript. Primeiro validar conexões independentes, depois introduzir contas e PostgreSQL antes de expandir a economia.
@@ -155,6 +155,12 @@ O dono concede permissão individual para consultar o mapa enquanto estiver cone
 Cada indivíduo conserva ID, espécie, profissão, nível, energia, posição, tarefa, estado e carga. Os valores de velocidade, capacidade de transporte e energia por espécie estão em server/src/creatures.ts. Ainda não há simulação de combate ou reprodução autônoma.
 
 Os trabalhadores percorrem a grade em quatro direções. A busca em largura calcula distâncias até fontes e células de entrega, evitando água, rochas e construções. A escolha de destino considera a menor rota disponível. Não há colisão entre indivíduos. As fontes são renováveis para permitir testar logística antes do balanceamento econômico.
+
+O servidor recebe apenas a identidade e a célula pretendida no comando `walk`. A fonte determina a tarefa de um trabalhador. Um destino em grama interrompe a tarefa após a entrega de eventual carga. O movimento manual não consome energia de trabalho. A simulação recalcula rotas a cada segundo e salva a posição, o destino e o progresso econômico no estado da colônia. Um obstáculo que interrompe o único caminho cancela o destino manual.
+
+Os passos automáticos são percorridos em um segundo por grupo de células, conforme a velocidade da espécie. Cada grupo continua custando um ciclo de trabalho de dez segundos. A criatura pode aguardar na fonte ou no depósito até concluir o trabalho. A animação usa o trajeto confirmado e a [folha de 18 quadros](client/assets/walking.png). As visitas continuam sem exibir criaturas privadas.
+
+Na própria colônia, a carga acompanha o trabalhador. Os ganhos líquidos de estoque aparecem no centro da colônia por 1,35 s. Construções, melhorias, evolução, conclusão do ninho, início de incubação, nascimento e fusão exibem avisos nas células correspondentes. O cliente compara estados confirmados e limita os avisos a 12 por vez. A primeira sincronização, as abas ocultas e o modo de movimento reduzido não geram esses efeitos.
 
 Cada ciclo de trabalho consome uma unidade de energia. O descanso recupera quatro por ciclo até a capacidade da espécie. A carga só vira saldo ao chegar ao centro ou a um depósito, respeitando o espaço disponível. O excedente permanece com o indivíduo. A coleta manual permanece como bônus separado. A simulação usa o mesmo código online e offline, sem aplicar a antiga renda passiva por número de trabalhadores.
 
@@ -269,8 +275,10 @@ PvP desativado. Visitar uma colônia não dá permissão para combater. A única
 
 ## 24. Direção de arte da F10
 
-[Insetos da colônia](docs/guia-visual.html) é a direção atual. A [prancha](docs/classes.png) explora quitina, asas translúcidas e equipamentos com peso e textura. A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo identifica guerreiros. A proposta é oferecer várias aparências por classe e raridade, sem criar receitas ou alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. A escolha de variantes ainda está pendente.
+[Insetos da colônia](docs/guia-visual.html) é a direção atual. A [prancha cartunesca](docs/classes-cartoon.png) usa contornos marcados, olhos expressivos e volumes arredondados. As sombras em poucos tons substituem as texturas finas do [estudo realista](docs/classes.png). A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo identifica guerreiros. A proposta é oferecer várias aparências por classe e raridade, sem criar receitas ou alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. A escolha de variantes ainda está pendente.
 
 O estudo anterior [Jardim de orvalho](docs/jardim-de-orvalho.html) apresenta a colônia como um jardim em miniatura. Os estudos vetoriais usam massas de cor e poucos detalhes para preservar a leitura no mapa. A silhueta distingue a espécie, um ícone separado identifica a profissão e uma marca na casca indica a raridade junto do rótulo. Consulte também a [prancha estática](docs/prancha.png).
 
-O recorte ilustrado usa losangos de 64 × 32 e centros de célula em (0, 16) a partir do vértice superior. A grade real permanece em 14 × 14. Os estudos de criatura ocupam uma caixa de 32 × 32, com os pés perto da base. Ancoragem definitiva, limites e estados de animação continuam sujeitos à F09.06. O guia usa SVG para permitir ajustes de escala. A F10.02 poderá exportar imagens rasterizadas conforme a necessidade do Canvas. A F10.03 fará a integração sem modificar a simulação.
+O [atlas da colônia](docs/sprites.html) reúne as folhas em client/assets. Quadros PNG de 192 × 192 têm margem transparente. O SVG de terreno usa quadros de 256 × 128. O catálogo client/src/sprites.ts define a ordem, a aparência padrão e as variantes permitidas. Há uma aparência por espécie nesta entrega. A prévia usa um mapa ilustrativo de 10 × 10.
+
+O recorte vetorial anterior usa losangos de 64 × 32 e centros de célula em (0, 16) a partir do vértice superior. A grade real permanece em 14 × 14. Os estudos de criatura ocupam uma caixa de 32 × 32, com os pés perto da base. Ancoragem definitiva, limites e estados de animação continuam sujeitos à F09.06. O guia usa SVG para permitir ajustes de escala. A F10.02 poderá exportar imagens rasterizadas conforme a necessidade do Canvas. A F10.03 integrou as folhas ao Canvas e aos painéis. Os terrenos ocupam losangos lógicos de 64 × 32 e os indivíduos usam 32 × 32. Células compartilhadas exibem a quantidade de indivíduos com preferência visual para o selecionado. As visitas mantêm apenas os dados públicos do mapa.

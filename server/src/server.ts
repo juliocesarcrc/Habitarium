@@ -3,9 +3,11 @@ import { pool } from "./accounts.js";
 import { attachAccounts } from "./accountSockets.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs";
+import { BlockList, isIPv4 } from "node:net";
+import { networkInterfaces } from "node:os";
 import { createServer } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
-import { request } from "../../shared/src/protocol.js";
+import { request, motionMs } from "../../shared/src/protocol.js";
 import { send, rateWindow, maxPayload } from "./transport.js";
 import { act, newPlayer, settle, SPECIES, type Player } from "./game.js";
 
@@ -15,6 +17,15 @@ const files = new Map(
 		"/index.html": "client/index.html",
 		"/style.css": "client/style.css",
 		"/game.js": "dist/client/src/game.js",
+		"/camera.js": "dist/client/src/camera.js",
+		"/art.js": "dist/client/src/art.js",
+		"/sprites.js": "dist/client/src/sprites.js",
+		"/assets/walking.png": "client/assets/walking.png",
+		"/assets/creatures.png": "client/assets/creatures.png",
+		"/assets/colony.png": "client/assets/colony.png",
+		"/assets/icons.png": "client/assets/icons.png",
+		"/assets/eggs.png": "client/assets/eggs.png",
+		"/assets/terrain.svg": "client/assets/terrain.svg",
 		"/network.js": "dist/client/src/network.js",
 		"/shared/src/sync.js": "dist/shared/src/sync.js",
 		"/shared/src/version.js": "dist/shared/src/version.js",
@@ -28,14 +39,18 @@ const server = createServer((req, res) => {
 			console.error("static_error", err.code);
 			return res.writeHead(500).end();
 		}
-		const mime = file.endsWith(".html")
-			? "text/html"
-			: file.endsWith(".js")
-				? "text/javascript"
-				: "text/css";
+		const mime = file.endsWith(".png")
+			? "image/png"
+			: file.endsWith(".svg")
+				? "image/svg+xml"
+				: file.endsWith(".html")
+					? "text/html; charset=utf-8"
+					: file.endsWith(".js")
+						? "text/javascript; charset=utf-8"
+						: "text/css; charset=utf-8";
 		res
 			.writeHead(200, {
-				"Content-Type": `${mime}; charset=utf-8`,
+				"Content-Type": mime,
 				"X-Content-Type-Options": "nosniff",
 				"Cache-Control": "no-store",
 				"X-Habitarium-Features": "progression,expedition,mining,egg-market",
@@ -46,15 +61,55 @@ const server = createServer((req, res) => {
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(port) || port < 0 || port > 65535)
 	throw Error("PORT inválida");
+// LAN access is opt-in and limited to one directly connected private subnet.
+const lanIP = process.env.LAN_IP?.trim();
+const lan = new BlockList();
+const adapter = Object.values(networkInterfaces())
+	.flat()
+	.find(
+		(nic) =>
+			nic && !nic.internal && nic.family === "IPv4" && nic.address === lanIP,
+	);
+const prefix = Number(adapter?.cidr?.split("/")[1]);
+const allowLAN =
+	!!lanIP &&
+	isIPv4(lanIP) &&
+	/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(lanIP) &&
+	Number.isInteger(prefix) &&
+	prefix >= (lanIP.startsWith("10.") ? 8 : lanIP.startsWith("172.") ? 12 : 16);
+if (allowLAN) {
+	lan.addSubnet(lanIP, prefix);
+	server.prependListener("connection", (socket) => {
+		if (
+			socket.localAddress === "127.0.0.1" &&
+			socket.remoteAddress === "127.0.0.1"
+		)
+			return;
+		if (
+			socket.localAddress !== lanIP ||
+			!socket.remoteAddress ||
+			!lan.check(socket.remoteAddress)
+		)
+			socket.destroy();
+	});
+} else if (lanIP) {
+	console.warn(
+		"LAN_IP inválido ou indisponível. Acesso apenas neste computador.",
+	);
+}
 const wss = new WebSocketServer({
 	server,
 	maxPayload,
 	verifyClient: ({ req }: { req: import("node:http").IncomingMessage }) => {
 		const host = req.headers.host;
+		const { localAddress, localPort } = req.socket;
+		const suffix = localPort === 80 ? "" : `:${localPort}`;
+		const names =
+			localAddress === "127.0.0.1" ? ["localhost", "127.0.0.1"] : [lanIP];
 		return (
-			!!host &&
-			/^(localhost|127\.0\.0\.1):\d+$/.test(host) &&
-			(!req.headers.origin || req.headers.origin === `http://${host}`)
+			names.some((name) => name && host === name + suffix) &&
+			(req.headers.origin === undefined ||
+				req.headers.origin === `http://${host}`)
 		);
 	},
 });
@@ -199,7 +254,7 @@ setInterval(() => {
 		s.producedAt = updated;
 		snapshot(s);
 	}
-}, 1000).unref();
+}, motionMs).unref();
 wss.on("error", (err) => {
 	if ((err as NodeJS.ErrnoException).code === "EADDRINUSE") {
 		console.error(
@@ -208,8 +263,10 @@ wss.on("error", (err) => {
 	} else console.error("server_error", err.message);
 	process.exitCode = 1;
 });
-server.listen(port, "127.0.0.1", () => {
+server.listen(port, allowLAN ? "0.0.0.0" : "127.0.0.1", () => {
 	const address = server.address();
-	if (address && typeof address === "object")
+	if (address && typeof address === "object") {
 		console.log(`http://127.0.0.1:${address.port}`);
+		if (allowLAN) console.log(`Rede local: http://${lanIP}:${address.port}`);
+	}
 });

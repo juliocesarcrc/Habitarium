@@ -26,15 +26,30 @@
       <p id="compatibility" role="alert" hidden>Servidor de uma versão anterior. Encerre o servidor antigo antes de executar npm start. Quando o endereço aparecer no terminal, recarregue esta página.</p>
       <progress id="level-progress" hidden aria-label="Progresso do nível"></progress>
       <div class="resources" id="resources"></div>
+      <details id="sound-panel">
+        <summary>Som da colônia</summary>
+        <div class="sound-row">
+          <label><input id="sound-enabled" type="checkbox"> Efeitos sonoros</label>
+          <label>Volume dos efeitos <input id="sound-volume" type="range" min="0" max="100" value="35"></label>
+        </div>
+        <div class="sound-row">
+          <label>Música local <input id="music-file" type="file" accept="audio/*"></label>
+          <label>Volume da música <input id="music-volume" type="range" min="0" max="100" value="20"></label>
+          <button type="button" class="primary" id="music-toggle" disabled>Reproduzir</button>
+        </div>
+        <p>A música se repete nesta aba. O arquivo fica no dispositivo.</p>
+        <span id="sound-status" role="status"></span>
+      </details>
       <div class="toolbar camera">
 <button id="out" aria-label="Reduzir zoom">−</button>
-<button id="reset">100%</button>
+<button id="reset" title="Ajustar o mapa à tela">100% · ajustar</button>
 <button id="in" aria-label="Ampliar mapa">+</button>
 <span id="tile" role="status">Grama livre · Água e rocha bloqueadas</span>
 </div>
 <div class="canvas-wrap" tabindex="0" aria-label="Mapa com rolagem"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas>
 
       </div>
+      <div class="map-controls"><strong id="map-creature" role="status"></strong><span>Arraste a criatura até a grama ou leve um trabalhador a uma fonte. Arraste o fundo para navegar. Use a roda ou a pinça para ampliar.</span></div>
       <div class="toolbar">
         <button class="active" data-tool="select">⌖ Selecionar</button>
         <button data-tool="casa">⌂ Casa <small>35 madeira</small></button>

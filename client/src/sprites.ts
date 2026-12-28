@@ -1,0 +1,112 @@
+import type { Rarity } from "../../shared/src/protocol.js";
+import type { Species } from "../../server/src/catalog.js";
+import type { Role } from "../../server/src/creatures.js";
+
+// Rows run left to right. Pixel coordinates refer to the source sheets.
+const skinIds = [
+	"lenhador",
+	"seda",
+	"vespa",
+	"mineiro",
+	"lunar",
+	"rubra",
+] as const;
+export const sheets = {
+	walking: {
+		columns: 3,
+		width: 160,
+		height: 160,
+		ids: skinIds.flatMap((id) => [0, 1, 2].map((n) => `${id}-${n}`)),
+	},
+	creatures: {
+		columns: 3,
+		width: 192,
+		height: 192,
+		ids: skinIds,
+	},
+	colony: {
+		columns: 4,
+		width: 192,
+		height: 192,
+		ids: [
+			"centro",
+			"casa",
+			"deposito",
+			"laboratorio",
+			"torre",
+			"ninho",
+			"incubadora",
+			"madeira",
+			"pedra",
+			"agua",
+			"polen",
+			"cristal",
+		],
+	},
+	icons: {
+		columns: 4,
+		width: 192,
+		height: 192,
+		ids: [
+			"madeira",
+			"pedra",
+			"agua",
+			"polen",
+			"cristal",
+			"selos",
+			"xp",
+			"energia",
+			"trabalhador",
+			"reprodutor",
+			"guerreiro",
+			"trofeu",
+		],
+	},
+	eggs: {
+		columns: 3,
+		width: 192,
+		height: 192,
+		ids: ["Comum", "Incomum", "Rara", "Épica", "Lendária", "eclodido"],
+	},
+	terrain: {
+		columns: 4,
+		width: 256,
+		height: 128,
+		ids: ["grass", "flowers", "water", "rock"],
+	},
+} as const;
+
+type Skin = (typeof sheets.creatures.ids)[number];
+type Appearance = {
+	role: Role;
+	rarity: Rarity;
+	skins: readonly [Skin, ...Skin[]];
+};
+
+// First skin is the default. Variants inherit the same species, role and rarity.
+export const appearances: Record<Species, Appearance> = {
+	lumifox: { role: "trabalhador", rarity: "Comum", skins: ["mineiro"] },
+	mossling: { role: "trabalhador", rarity: "Comum", skins: ["lenhador"] },
+	aquafin: { role: "reprodutor", rarity: "Comum", skins: ["seda"] },
+	crystowl: { role: "reprodutor", rarity: "Rara", skins: ["lunar"] },
+	embercub: { role: "guerreiro", rarity: "Incomum", skins: ["rubra"] },
+	starwhisp: { role: "guerreiro", rarity: "Lendária", skins: ["vespa"] },
+};
+
+export function creatureSkin(species: Species, variant?: string) {
+	const { skins } = appearances[species];
+	return skins.find((id) => id === variant) ?? skins[0];
+}
+
+export function spriteFrame(sheet: keyof typeof sheets, id: string) {
+	const { ids, columns, width, height } = sheets[sheet];
+	const keys: readonly string[] = ids;
+	const index = keys.indexOf(id);
+	if (index < 0) return undefined;
+	return {
+		x: (index % columns) * width,
+		y: Math.floor(index / columns) * height,
+		width,
+		height,
+	};
+}

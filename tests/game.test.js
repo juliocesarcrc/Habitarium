@@ -56,11 +56,32 @@ test("HTTP, duas sessões, isolamento e retomada", {
 		"/",
 		"/style.css",
 		"/game.js",
+		"/art.js",
+		"/camera.js",
+		"/sprites.js",
 		"/network.js",
 		"/shared/src/version.js",
 	])
 		assert.equal((await fetch(url + path)).status, 200);
 	assert.equal((await fetch(`${url}/%ZZ`)).status, 404);
+	for (const file of [
+		"terrain.svg",
+		"icons.png",
+		"colony.png",
+		"creatures.png",
+		"walking.png",
+		"eggs.png",
+	]) {
+		const res = await fetch(`${url}/assets/${file}`);
+		assert.equal(res.status, 200);
+		assert.equal(
+			res.headers.get("content-type"),
+			file.endsWith(".svg") ? "image/svg+xml" : "image/png",
+		);
+		assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+		await res.arrayBuffer();
+	}
+	assert.equal((await fetch(`${url}/assets/other.png`)).status, 404);
 	async function client() {
 		const ws = new WebSocket(url.replace("http", "ws"));
 		t.after(() => ws.terminate());

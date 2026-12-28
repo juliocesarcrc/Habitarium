@@ -3,7 +3,7 @@ import { difference } from "../../shared/src/sync.js";
 import { snapshotPlayer, terrainFor } from "./world.js";
 import type { WebSocket, WebSocketServer } from "ws";
 import type { z } from "zod";
-import { accountRequest } from "../../shared/src/protocol.js";
+import { accountRequest, motionMs } from "../../shared/src/protocol.js";
 import { send, rateWindow } from "./transport.js";
 import {
 	socialAction,
@@ -22,7 +22,7 @@ import {
 	visitIdentity,
 	readMap,
 } from "./accounts.js";
-import { SPECIES, type Player } from "./game.js";
+import { cycleMs, SPECIES, type Player } from "./game.js";
 const errors: Record<string, string> = {
 	FORBIDDEN: "Visita sem permissão ou jogador offline.",
 	AUTH_FAILED:
@@ -406,9 +406,15 @@ export function attachAccounts(wss: WebSocketServer) {
 				}
 			}
 		}
+		let elapsed = 0;
 		const tick = setInterval(() => {
-			if (clients.has(ws)) void processMessage();
-		}, 10000);
+			const client = clients.get(ws);
+			if (!client) return;
+			elapsed += motionMs;
+			if (!client.incremental && elapsed < cycleMs) return;
+			elapsed = 0;
+			void processMessage();
+		}, motionMs);
 		ws.on("message", (raw, binary) => {
 			if (!allow()) return ws.close(1008);
 			if (binary) return fail("INVALID");

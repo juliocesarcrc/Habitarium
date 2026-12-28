@@ -30,17 +30,18 @@ import {
 import { recipe, rules, SPECIES } from "./catalog.js";
 export { SPECIES };
 import { navigation } from "./navigation.js";
-import { simulate } from "./work.js";
+import { advance, simulate, stepsPerCycle } from "./work.js";
 import { depositBonus, capacity, upgradeCost } from "./economy.js";
 import { costs, grant, pay } from "./economy.js";
-import { createMine, placement } from "./world.js";
+import { createMine, placement, sourcesFor } from "./world.js";
 import { individual, housing } from "./creatures.js";
-import type { Action } from "../../shared/src/protocol.js";
+import { motionMs, type Action } from "../../shared/src/protocol.js";
 
 export function newPlayer(id: string, name: string) {
 	return {
 		id,
 		nextCommand: 1,
+		workPhase: 0,
 		exchange: emptyExchange(),
 		social: emptySocial(),
 		mine: createMine([{ x: 6, y: 6 }]),
@@ -113,6 +114,32 @@ export function act(
 		if (!evolve(p, action.creature, action.target))
 			return reject("Evolução indisponível ou recursos insuficientes.");
 		message = "Criatura evoluída.";
+	} else if (action.type === "walk") {
+		const c = p.creatures.find((c) => c.id === action.creature);
+		if (!c || c.activity === "nesting") return reject("Criatura indisponível.");
+		const target = { x: action.x, y: action.y };
+		const path = navigation(p).route([target])(c.position, 0);
+		if (!path) return reject("Escolha uma célula de grama acessível.");
+		const source = sourcesFor(p).find((s) => sameSite(s, target));
+		if (source && c.role !== "trabalhador")
+			return reject("Somente trabalhadores podem coletar.");
+		if (source)
+			return act(
+				p,
+				{ type: "assign", creature: c.id, task: source.resource },
+				now,
+				roll,
+			);
+		c.task = null;
+
+		delete c.miningTicks;
+		if (path.arrived && !c.cargo) delete c.destination;
+		else c.destination = target;
+		if (c.activity !== "resting")
+			c.activity = c.cargo ? "carrying" : c.destination ? "walking" : "idle";
+		message = c.cargo
+			? "A criatura entregará a carga antes de seguir até o destino."
+			: "Destino atualizado.";
 	} else if (action.type === "assign") {
 		const worker = p.creatures.find((c) => c.id === action.creature);
 		if (worker?.role !== "trabalhador")
@@ -121,7 +148,10 @@ export function act(
 			return reject("Aguarde a conclusão do ninho.");
 		if (action.task === "cristal" && !p.mine)
 			return reject("Não há espaço para uma mina.");
-		if (worker.task !== action.task) delete worker.miningTicks;
+		if (worker.task !== action.task) {
+			delete worker.miningTicks;
+		}
+		delete worker.destination;
 		worker.task = action.task;
 		if (worker.activity !== "resting")
 			worker.activity = worker.cargo
@@ -221,6 +251,8 @@ export function act(
 			});
 			for (const c of breeders) {
 				c.position = { x, y };
+				delete c.destination;
+				delete c.trail;
 				c.activity = "nesting";
 			}
 			message =
@@ -270,13 +302,15 @@ function reject(message: string) {
 export function produce(p: Player, cycles = 1) {
 	simulate(p, cycles);
 }
-export const cycleMs = 10000;
+export const cycleMs = motionMs * stepsPerCycle;
 const maxOfflineCycles = 60;
 export function settle(p: Player, from: number, now: number) {
-	const elapsed = Math.floor((now - from) / cycleMs);
+	const elapsed = Math.floor((now - from) / motionMs);
 	if (elapsed < 0) return from;
-	const end = from + elapsed * cycleMs;
-	let cursor = end - Math.min(elapsed, maxOfflineCycles) * cycleMs;
+	const end = from + elapsed * motionMs;
+	const skipped = Math.max(0, elapsed - maxOfflineCycles * stepsPerCycle);
+	let cursor = from + skipped * motionMs;
+	p.workPhase = ((p.workPhase ?? 0) + skipped) % stepsPerCycle;
 	// Process ticks ending at or before each birth before adding the new creature.
 	const births = [
 		...new Set(
@@ -286,14 +320,14 @@ export function settle(p: Player, from: number, now: number) {
 		),
 	].sort((a, b) => a - b);
 	for (const time of births) {
-		const steps = Math.floor((time - cursor) / cycleMs);
+		const steps = Math.floor((time - cursor) / motionMs);
 		if (steps > 0) {
-			produce(p, steps);
-			cursor += steps * cycleMs;
+			advance(p, steps);
+			cursor += steps * motionMs;
 		}
 		hatch(p, time);
 	}
-	if (end > cursor) produce(p, (end - cursor) / cycleMs);
+	if (end > cursor) advance(p, (end - cursor) / motionMs);
 	finishNests(p, now);
 	return end;
 }
