@@ -638,6 +638,54 @@ const resourceLabels = {
 	polen: ["🌼", "Pólen"],
 	cristal: ["💎", "Cristal"],
 };
+// Keep interactive rows mounted across server updates. Never transfer focus by
+// list index: a different creature, listing or player can occupy the same slot.
+function updateRows(panel, ...rows) {
+	const active = document.activeElement;
+	const focused = panel.contains(active) ? active.closest("[data-row]") : null;
+	const previous = new Map(
+		Array.from(panel.children, (row) => [row.dataset.row, row]),
+	);
+	const next = rows.filter(Boolean).map((row) => {
+		if (typeof row === "string") return document.createTextNode(row);
+		const old = previous.get(row.dataset.row);
+		if (old === row || !old?.isEqualNode(row)) return row;
+		// Equal markup can still carry newer command arguments or checkbox state.
+		const buttons = old.querySelectorAll("button");
+		row.querySelectorAll("button").forEach((b, i) => {
+			buttons[i].onclick = b.onclick;
+		});
+		const check = row.querySelector("input");
+		if (check) old.querySelector("input").checked = check.checked;
+		return old;
+	});
+	const retained = new Set(next);
+	for (const child of Array.from(panel.childNodes))
+		if (!retained.has(child)) child.remove();
+	next.forEach((row, i) => {
+		const before = panel.childNodes[i] ?? null;
+		if (row !== before) panel.insertBefore(row, before);
+	});
+	if (!focused || (document.activeElement === active && !active.disabled))
+		return;
+	const replacement = next.find(
+		(row) => row.dataset?.row === focused.dataset.row,
+	);
+	const control =
+		active === focused
+			? replacement
+			: Array.from(replacement?.querySelectorAll("input,button") ?? []).find(
+					(b) =>
+						b.tagName === active.tagName &&
+						b.textContent === active.textContent,
+				);
+	if (control && !control.disabled) control.focus({ preventScroll: true });
+	else {
+		// Leave Tab near the completed action, away from unrelated actions.
+		panel.tabIndex = -1;
+		panel.focus({ preventScroll: true });
+	}
+}
 function renderUI() {
 	if (!state) return;
 	renderExpedition();
@@ -676,21 +724,12 @@ function renderUI() {
 	if (hasWorkers) renderCreatures();
 	renderPlayers();
 	if (!hasGenetics) return;
-	const options = state.creatures
-		.map((c, i) => {
-			const s = speciesData[c.species] || {};
-			return `<option value="${c.id}">${s.name || c.species} #${i + 1} (${c.role})</option>`;
-		})
-		.join("");
-	const a = document.getElementById("parent-a"),
-		b = document.getElementById("parent-b"),
-		oldA = a.value,
-		oldB = b.value;
-	a.innerHTML = options;
-	b.innerHTML = options;
-	if ([...a.options].some((o) => o.value === oldA)) a.value = oldA;
-	if ([...b.options].some((o) => o.value === oldB)) b.value = oldB;
-	else b.selectedIndex = 1;
+	const parents = state.creatures.map((c, i) => [
+		c.id,
+		`${speciesData[c.species]?.name || c.species} #${i + 1} (${c.role})`,
+	]);
+	tradeChoices(element("parent-a"), parents, "Sem criaturas");
+	tradeChoices(element("parent-b"), parents, "Sem criaturas", 1);
 	showChances();
 	renderBestiary();
 }
@@ -703,12 +742,14 @@ function renderPlayers() {
 		!world.players.some((p) => p.id === dialog.dataset.owner && p.canVisit)
 	)
 		dialog.close();
-	document.getElementById("players").replaceChildren(
+	updateRows(
+		element("players"),
 		...world.players.map((p) => {
 			const row = document.createElement("div"),
 				label = document.createElement("span"),
 				status = document.createElement("em");
 			row.className = "player";
+			row.dataset.row = p.id;
 			label.textContent = p.name + (p.id === state?.id ? " (voc\u00ea)" : "");
 			status.textContent = `online - Nv. ${p.level}`;
 			row.append(label, status);
@@ -1389,16 +1430,21 @@ function renderCreatures() {
 		? `${text} · Escolha o destino no mapa ou use as setas e Enter. Esc cancela.`
 		: text;
 	if (summary.textContent !== summaryText) summary.textContent = summaryText;
-	list.replaceChildren(
+	const existing = new Map(
+		Array.from(list.children, (row) => [row.dataset.row, row]),
+	);
+	updateRows(
+		list,
 		...state.creatures.map((c, i) => {
-			const row = document.createElement("button");
+			const row = existing.get(c.id) ?? document.createElement("button");
+			row.dataset.row = c.id;
 			row.className = "creature";
 
 			row.setAttribute("aria-pressed", String(c.id === selectedCreatureId));
 			const label = document.createElement("span"),
 				info = document.createElement("small");
 			const portrait = badge("creatures", c.species, 42);
-			if (portrait) row.append(portrait);
+
 			label.textContent = `${speciesData[c.species].name} #${i + 1} · ${speciesData[c.species].rarity} · N${c.level}`;
 			info.textContent = `${c.role} · ${activities[c.activity]} · Energia ${c.energy}${c.cargo ? ` · ${c.cargo.amount} ${c.cargo.resource}` : c.task ? ` · ${c.task}` : ""}`;
 			if (workClocks.has(c.id)) {
@@ -1408,12 +1454,14 @@ function renderCreatures() {
 				info.append(timer);
 			}
 			label.append(info);
-			row.append(label);
-			row.onclick = () => selectCreature(c.id);
+			row.replaceChildren(...(portrait ? [portrait, label] : [label]));
+			if (existing.has(c.id)) return row;
+			const id = c.id;
+			row.onclick = () => selectCreature(id);
 			row.oncontextmenu = (e) => {
 				e.preventDefault();
 				const r = row.getBoundingClientRect();
-				openCreatureMenu(c.id, {
+				openCreatureMenu(id, {
 					x: e.clientX || r.left,
 					y: e.clientY || r.top,
 				});
@@ -1422,7 +1470,7 @@ function renderCreatures() {
 				if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
 					e.preventDefault();
 					const r = row.getBoundingClientRect();
-					openCreatureMenu(c.id, { x: r.left, y: r.top });
+					openCreatureMenu(id, { x: r.left, y: r.top });
 				}
 			};
 			return row;
@@ -1647,9 +1695,10 @@ function renderBestiary() {
 	);
 }
 
-function progressCard(title, description, label, enabled, onClick) {
+function progressCard(key, title, description, label, enabled, onClick) {
 	const card = document.createElement("article");
 	card.className = "goal";
+	card.dataset.row = key;
 	const heading = document.createElement("strong");
 	heading.textContent = title;
 	const detail = document.createElement("small");
@@ -1680,6 +1729,7 @@ function renderProgression() {
 		`Colônia N${r.level} · Laboratório N${r.lab} · ${price(r.cost)}`;
 	const cards = view.projects.map((r) =>
 		progressCard(
+			r.id,
 			r.title,
 			r.description + (r.done ? "" : ` · ${requirements(r)}`),
 			r.done ? "Concluída" : "Pesquisar",
@@ -1693,6 +1743,7 @@ function renderProgression() {
 		const r = view.stages.find((s) => s.target === c.level + 1);
 		cards.push(
 			progressCard(
+				c.id,
 				`${speciesData[c.species].name} #${i + 1} · N${c.level}`,
 				r ? `Logística · ${requirements(r)}` : "Nível máximo",
 				"Evoluir",
@@ -1705,6 +1756,7 @@ function renderProgression() {
 	const recipe = view.refining;
 	cards.push(
 		progressCard(
+			"refine",
 			`Refino · +${recipe.amount} cristal`,
 			price(recipe.cost),
 			recipe.space ? "Refinar" : "Estoque cheio",
@@ -1715,6 +1767,7 @@ function renderProgression() {
 	const event = view.fair;
 	cards.push(
 		progressCard(
+			"fair",
 			event.title,
 			`${price(event.cost)} por 1 cristal e ${event.xp} XP · Renova às 00h UTC`,
 			event.claimed ? "Troca feita" : event.space ? "Trocar" : "Estoque cheio",
@@ -1722,10 +1775,12 @@ function renderProgression() {
 			() => sendAction({ type: "trade", day: event.day }),
 		),
 	);
-	element("projects").replaceChildren(...cards);
-	element("goals").replaceChildren(
+	updateRows(element("projects"), ...cards);
+	updateRows(
+		element("goals"),
 		...view.objectives.map((g) =>
 			progressCard(
+				g.id,
 				g.title,
 				`+${g.xp} XP`,
 				g.claimed ? "Recebido" : g.completed ? "Receber" : "Em andamento",
@@ -1751,11 +1806,14 @@ function renderExpedition() {
 	const roster = element("squad");
 	const legend = document.createElement("legend");
 	legend.textContent = `Equipe · ${squad.size}/3`;
-	roster.replaceChildren(
+	legend.dataset.row = "legend";
+	updateRows(
+		roster,
 		legend,
 		...view.roster.map((c, i) => {
 			const label = document.createElement("label");
 			const check = document.createElement("input");
+			label.dataset.row = c.id;
 			check.type = "checkbox";
 			check.checked = squad.has(c.id);
 			check.disabled =
@@ -1765,9 +1823,6 @@ function renderExpedition() {
 				if (check.checked) squad.add(c.id);
 				else squad.delete(c.id);
 				renderExpedition();
-				element("squad")
-					.querySelectorAll("input")
-					[i].focus({ preventScroll: true });
 			};
 			const detail = document.createElement("small");
 			detail.textContent = `Vida ${c.hp} · Ataque ${c.attack} · Defesa ${c.armor} · ${c.ability}`;
@@ -1781,9 +1836,11 @@ function renderExpedition() {
 	);
 	element("treasures").textContent =
 		`Achados · ${view.treasures.join(" · ") || "Nenhum"}`;
-	element("paths").replaceChildren(
+	updateRows(
+		element("paths"),
 		...view.paths.map((r) =>
 			progressCard(
+				r.id,
 				r.title,
 				`${r.enemy} · Vida ${r.hp} · Ataque ${r.attack} · Defesa ${r.armor}${r.defense ? ` · Proteção da torre +${r.cover}` : ""} · ${r.cleared ? "Sem nova recompensa" : `${r.loot} · ${r.xp} XP · ${state.eggMarket?.firstWins[r.id] ?? 0} selos`}`,
 				r.locked ||
@@ -1809,12 +1866,23 @@ function renderExpedition() {
 	);
 }
 
-function tradeChoices(select, items, empty) {
-	const selected = select.value;
-	select.replaceChildren(...items.map(([id, name]) => new Option(name, id)));
-	if (!items.length) select.add(new Option(empty, ""));
-	else if (items.some(([id]) => id === selected)) select.value = selected;
+function tradeChoices(select, items, empty, initial = 0) {
+	const choices = items.length ? items : [["", empty]];
 	select.disabled = !items.length;
+	if (
+		select.options.length === choices.length &&
+		choices.every(
+			([id, name], i) =>
+				select.options[i].value === id &&
+				select.options[i].textContent === name,
+		)
+	)
+		return;
+	const selected = select.value;
+	select.replaceChildren(...choices.map(([id, name]) => new Option(name, id)));
+	if (items.some(([id]) => id === selected)) select.value = selected;
+	else if (items.length)
+		select.selectedIndex = Math.min(initial, items.length - 1);
 }
 let marketData = null;
 function renderTrades() {
@@ -1833,11 +1901,13 @@ function renderTrades() {
 		market(0);
 	}
 	const { page, items, more, loading } = marketData;
-	element("market-list").replaceChildren(
+	updateRows(
+		element("market-list"),
 		...items.map((item) => {
 			const own = item.seller === state.id;
 			const row = document.createElement("article");
 			const title = document.createElement("strong");
+			row.dataset.row = item.listing;
 			title.textContent = `${item.rarity} · ${seals(item.price)}`;
 			const owner = document.createElement("small");
 			owner.textContent = own ? "Seu anúncio" : item.name;
@@ -1912,9 +1982,11 @@ function renderTrades() {
 	}
 	priceInput.oninput = preview;
 	preview();
-	element("trade-offers").replaceChildren(
+	updateRows(
+		element("trade-offers"),
 		...book.listings.map((l) => {
 			const row = document.createElement("article");
+			row.dataset.row = l.id;
 			row.textContent = `${l.rarity} · ${seals(l.price)} · Taxa ${l.fee} · Líquido ${seals(l.price - l.fee)} `;
 			const close = document.createElement("button");
 			close.textContent = "Retirar anúncio";
@@ -2033,10 +2105,12 @@ function renderSocial() {
 	if (panel.hidden) return;
 	const { links, notifications, blocked = [] } = state.social;
 	element("blocked-count").textContent = `Bloqueados · ${blocked.length}`;
-	element("blocked").replaceChildren(
+	updateRows(
+		element("blocked"),
 		...blocked.map((b) => {
 			const row = document.createElement("div");
 			row.className = "player";
+			row.dataset.row = b.peer;
 			row.append(
 				b.name,
 				socialButton("Desbloquear", () =>
@@ -2058,6 +2132,7 @@ function renderSocial() {
 			name = document.createElement("strong"),
 			status = document.createElement("small");
 		row.className = "player";
+		row.dataset.row = link.id;
 		name.textContent = link.name;
 		const peer = online.get(link.peer);
 		row.append(name, status);
@@ -2090,8 +2165,8 @@ function renderSocial() {
 		moderation(row, link.peer, link.name);
 		return row;
 	}
-	element("invites").replaceChildren(...invitations.map(entry));
-	element("friends").replaceChildren(...friends.map(entry));
+	updateRows(element("invites"), ...invitations.map(entry));
+	updateRows(element("friends"), ...friends.map(entry));
 	const unread = notifications.filter((n) => !n.read).length;
 	element("notification-count").textContent = unread
 		? `Notificações · ${unread} por ler`
@@ -2152,11 +2227,12 @@ function setupSound() {
 	const enabled = element("sound-enabled");
 	const effectsVolume = element("sound-volume");
 	const musicVolume = element("music-volume");
-	const file = element("music-file");
 	const toggle = element("music-toggle");
 	const status = element("sound-status");
-	const music = new Audio();
-	music.loop = true;
+	let buffer, source, musicGain;
+	let started = 0;
+	let offset = 0;
+	let request = 0;
 	const key = "habitarium.sound.v1";
 	function save() {
 		try {
@@ -2183,9 +2259,8 @@ function setupSound() {
 	} catch {
 		// Use the markup defaults if preferences are unavailable.
 	}
-	music.volume = musicVolume.valueAsNumber / 100;
 	musicVolume.oninput = () => {
-		music.volume = musicVolume.valueAsNumber / 100;
+		if (musicGain) musicGain.gain.value = musicVolume.valueAsNumber / 100;
 		save();
 	};
 	effectsVolume.oninput = save;
@@ -2248,36 +2323,58 @@ function setupSound() {
 	effectsVolume.onchange = () => signal("gain");
 
 	function pause() {
-		music.pause();
+		request++;
+		if (source) {
+			offset = (context.currentTime - started) % buffer.duration;
+			source.stop();
+			source.disconnect();
+			source = null;
+		}
 		toggle.textContent = "Reproduzir";
+		toggle.disabled = false;
+		status.textContent = "";
 	}
 	document.addEventListener("visibilitychange", () => {
 		if (document.hidden) pause();
 	});
-	file.onchange = () => {
-		const track = file.files[0];
-		if (!track) return;
-		pause();
-		if (music.src) URL.revokeObjectURL(music.src);
-		music.src = URL.createObjectURL(track);
-		toggle.disabled = false;
-		status.textContent = "";
-	};
-	music.onerror = () => {
-		pause();
-		toggle.disabled = true;
-		status.textContent =
-			"Não foi possível ler a faixa. Escolha outro arquivo de áudio.";
-	};
+	// Loop the decoded PCM buffer at the sample boundary.
+	async function playTheme(id) {
+		context ??= new AudioContext();
+		await context.resume();
+		if (id !== request) return;
+		if (!buffer) {
+			const response = await fetch("/assets/astounding-habitarium.mp3");
+			if (!response.ok) throw new Error("Música indisponível");
+			buffer = await context.decodeAudioData(await response.arrayBuffer());
+		}
+		if (id !== request) return;
+		if (!musicGain) {
+			musicGain = context.createGain();
+			musicGain.connect(context.destination);
+		}
+		musicGain.gain.value = musicVolume.valueAsNumber / 100;
+		source = context.createBufferSource();
+		source.buffer = buffer;
+		source.loop = true;
+		source.connect(musicGain);
+		started = context.currentTime - offset;
+		source.start(0, offset);
+	}
 	toggle.onclick = async () => {
-		if (!music.paused) return pause();
-		status.textContent = "";
+		if (source) return pause();
+		const id = ++request;
+		toggle.disabled = true;
+		status.textContent = "Carregando música…";
 		try {
-			await music.play();
+			await playTheme(id);
+			if (id !== request) return;
+			status.textContent = "";
 			toggle.textContent = "Pausar";
-		} catch (error) {
-			if (error.name !== "AbortError" && !music.error)
+		} catch {
+			if (id === request)
 				status.textContent = "O navegador não conseguiu reproduzir a música.";
+		} finally {
+			if (id === request) toggle.disabled = false;
 		}
 	};
 	return { signal, pause };

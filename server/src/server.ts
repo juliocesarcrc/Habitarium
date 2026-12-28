@@ -24,6 +24,7 @@ const files = new Map(
 		"/assets/walking.png": "client/assets/walking.png",
 		"/assets/creatures.png": "client/assets/creatures.png",
 		"/assets/colony.png": "client/assets/colony.png",
+		"/assets/astounding-habitarium.mp3": "client/assets/astounding-habitarium.mp3",
 		"/assets/icons.png": "client/assets/icons.png",
 		"/assets/eggs.png": "client/assets/eggs.png",
 		"/assets/terrain.svg": "client/assets/terrain.svg",
@@ -40,15 +41,17 @@ const server = createServer((req, res) => {
 			console.error("static_error", err.code);
 			return res.writeHead(500).end();
 		}
-		const mime = file.endsWith(".png")
-			? "image/png"
-			: file.endsWith(".svg")
-				? "image/svg+xml"
-				: file.endsWith(".html")
-					? "text/html; charset=utf-8"
-					: file.endsWith(".js")
-						? "text/javascript; charset=utf-8"
-						: "text/css; charset=utf-8";
+		const mime = file.endsWith(".mp3")
+			? "audio/mpeg"
+			: file.endsWith(".png")
+				? "image/png"
+				: file.endsWith(".svg")
+					? "image/svg+xml"
+					: file.endsWith(".html")
+						? "text/html; charset=utf-8"
+						: file.endsWith(".js")
+							? "text/javascript; charset=utf-8"
+							: "text/css; charset=utf-8";
 		res
 			.writeHead(200, {
 				"Content-Type": mime,

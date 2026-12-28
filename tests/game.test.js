@@ -66,6 +66,11 @@ test("HTTP, duas sessões, isolamento e retomada", {
 	])
 		assert.equal((await fetch(url + path)).status, 200);
 	assert.equal((await fetch(`${url}/%ZZ`)).status, 404);
+	const theme = await fetch(`${url}/assets/astounding-habitarium.mp3`);
+	assert.equal(theme.status, 200);
+	assert.equal(theme.headers.get("content-type"), "audio/mpeg");
+	const mp3 = Buffer.from(await theme.arrayBuffer());
+	assert.equal(mp3.toString("ascii", 0, 3), "ID3");
 	for (const file of [
 		"terrain.svg",
 		"icons.png",

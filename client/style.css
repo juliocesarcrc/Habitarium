@@ -144,3 +144,6 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds,#egg-status{line-he
 .depot-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #e4ece8;font-size:12px;white-space:nowrap}
 .depot-stock{display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0;list-style:none}
 .depot-stock li{display:inline-flex;align-items:center;gap:4px;background:#f1f6f4;border:1px solid #dceae2;border-radius:10px;padding:4px 7px;color:#234b3e;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+main :is(button,input,select,summary,[tabindex="-1"]):focus-visible{outline:3px solid #185983;outline-offset:2px}
+main :is(.creature,.players button):focus-visible{outline-offset:-3px}

@@ -30,6 +30,10 @@ O processo aceita a interface configurada e clientes da mesma sub-rede IPv4, al�
 - Ovos, fusão por receita, genes herdados e bestiário.
 - Estado autoritativo do servidor para ações do protótipo.
 
+## Navegação durante a partida
+
+Use **Tab** e **Shift + Tab** para percorrer os controles. Durante uma atualização, o foco acompanha a criatura, o jogador ou o anúncio selecionado, mesmo que a posição na lista mude. Quando a ação deixa de existir, o painel recebe o foco para que você possa continuar com **Tab**. Na lista de criaturas, **Shift + F10** abre o menu e **Esc** retorna à criatura.
+
 ## Menu das criaturas
 Clique com o botão direito ou mantenha o toque sobre uma criatura no mapa. Também é possível usar Shift + F10 com a criatura selecionada no mapa ou em foco na lista. Se houver várias na mesma célula, use **Alternar criatura**.
 
@@ -48,7 +52,7 @@ Arraste um trabalhador para ver os ícones de água e pedra na grama junto às b
 ## Som da colônia
 Abra **Som da colônia** acima do mapa e ative **Efeitos sonoros**. Use a coleta manual para ouvir o aviso de ganho. O navegador guarda a opção e os dois volumes. Após recarregar, clique na página para liberar os sons.
 
-Para tocar música, escolha um arquivo de áudio do dispositivo e clique em **Reproduzir**. A faixa se repete e pausa ao ocultar a aba ou desconectar. Use **Reproduzir** para continuar. O arquivo fica no dispositivo e deve ser selecionado novamente após recarregar. A trilha própria do jogo ainda está pendente.
+Em **Som da colônia**, clique em **Reproduzir** para ouvir **Astounding Habitarium** (2min07s). A música se repete e pausa ao ocultar a aba ou desconectar. Clique em **Reproduzir** para continuar.
 
 ## Primeiros passos
 Abra **Primeiros passos** acima do mapa. Use **Escolher terreno** e toque em uma célula livre de grama. Pelo teclado, use as setas com o mapa em foco e pressione **Enter** para construir ou **Esc** para cancelar. Resgate o XP da casa e do laboratório no guia e pesquise Logística. O guia acompanha as mesmas metas do painel de progresso e pode ser recolhido a qualquer momento.
@@ -75,7 +79,7 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 
 ## Próximas entregas recomendadas
 1. Abra [Atlas da colônia](docs/sprites.html) diretamente no navegador para inspecionar os sprites, alternar o fundo e conferir a escala de 32 px. Veja o [guia visual](docs/guia-visual.html).
-2. Integrar a trilha original e concluir a F10. Retomar a estabilização funcional pela F09.04 em seguida.
+2. Retomar a estabilização funcional pela F09.04, incluindo os testes em dispositivo móvel físico.
 
 Consulte `GDD.md` para o documento de design.
 ## Verificação local

@@ -99,7 +99,7 @@ Dependências: F03–F04.
 - [x] F05.04 Implementar coleta, transporte, depósito e produtividade.
   - [x] Reduzir o ciclo de coleta e mineração conforme o nível do trabalhador e mostrar o tempo por nível.
   - [x] Fixar a classe carregador por espécie, ajustar tempos por raridade e cobrir as quatro classes nas cinco raridades com artes provisórias.
-  - [ ] F10 — substituir as 14 variantes provisórias conforme o [plano de arte](docs/artes-classes.md).
+  - [ ] Melhoria futura — substituir as 14 variantes provisórias conforme o [plano de arte](docs/artes-classes.md).
   - [x] Documentar configuração, módulos, fluxos e manutenção em [SISTEMA.md](docs/SISTEMA.md).
   - [x] Reunir os sete arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
   - [x] Centralizar receitas, custo, construção e XP em [fusion.config.ts](server/src/config/fusion.config.ts), aceitando os pais em qualquer ordem.
@@ -170,17 +170,19 @@ Dependências: F04, F07, F08.
   - [x] Registrar denúncias de jogadores e mensagens com validação de autoria e entrega, sem punição automática.
 - [ ] F09.04 Executar testes ponta a ponta, carga, segurança, recuperação e compatibilidade mobile.
   - [x] Antecipar configuração opcional de rede local e verificar HTTP e WebSocket pelo IP da interface no servidor.
+  - [ ] Medir desempenho e verificar navegação por toque em dispositivo móvel físico.
   - [ ] Confirmar acesso a partir de outro dispositivo físico da mesma sub-rede.
 - [ ] F09.05 Corrigir falhas críticas e balancear economia, genética e combate.
   - [ ] Avaliar se a retirada de selos pelas taxas reduz demais o volume de compras, especialmente nos anúncios de baixo valor e após as quatro primeiras vitórias.
 - [ ] F09.06 Consolidar contratos de assets, dimensões, pontos de ancoragem e estados de animação.
+  - [ ] Revisar as licenças dos demais assets, medir carregamento, memória e desempenho e avaliar a transição da música por escuta.
 
 **Aceite do mercado** — Se duas contas tentarem comprar o mesmo ovo, apenas uma compra pode ser concluída. Uma falha de gravação deve preservar o anúncio, o ovo e os saldos originais. Após reconectar, cada participante deve ver o resultado correto e o comprador deve poder iniciar a incubação manualmente.
 
-**Aceite (v0.8):** jogo funcional completo com gráficos temporários; nenhuma falha crítica conhecida; fluxos centrais cobertos por testes. A pedido do usuário, a F10 foi antecipada. O aceite da v0.8 continua pendente e será retomado pela F09.04 após a F10.
+**Aceite (v0.8):** jogo funcional completo com gráficos temporários; nenhuma falha crítica conhecida; fluxos centrais cobertos por testes. A pedido do usuário, a F10 foi antecipada. O aceite da v0.8 continua pendente e será retomado pela F09.04.
 
-### F10 — Arte final, áudio e polimento (prioridade atual)
-Ordem excepcional solicitada pelo usuário em 27/12/2026. Executar F10 antes de retomar F09.04–06. As dimensões e âncoras usadas nos estudos são referências provisórias até a consolidação na F09.06.
+### F10 — Arte final, áudio e polimento (reaberta)
+Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verificações restantes seguem na F09.04 e na F09.06. As dimensões e âncoras usadas nos estudos são referências provisórias até a consolidação na F09.06.
 - [x] F10.01 Definir direção artística e guia visual original.
   - [x] Estudo anterior [Jardim de orvalho](docs/jardim-de-orvalho.html) com [prévia em PNG](docs/prancha.png), paleta, luz, cena isométrica, seis espécies e cinco categorias de ovo.
   - [x] Revisar a direção com as duas referências do usuário e criar [seis conceitos de insetos por classe](docs/classes.png).
@@ -189,23 +191,28 @@ Ordem excepcional solicitada pelo usuário em 27/12/2026. Executar F10 antes de 
   - [x] Fixar uma classe por espécie na criação, eclosão, fusão e restauração de colônias existentes.
   - [x] Preparar sprites individuais e catálogo de aparências exclusivas por classe, com suporte a variantes por raridade.
 - [x] F10.03 Substituir placeholders sem alterar regras do jogo.
-- [ ] F10.04 Implementar animações, efeitos, áudio e música original ou licenciada.
+- [x] F10.04 Implementar animações, efeitos, áudio e música original ou licenciada.
   - [x] Arrastar criaturas no mapa, escolher destino ou fonte e validar as ordens no servidor.
   - [x] Gerar relevo por colônia, desenhar lago e serra contínuos e permitir coleta na grama junto às bordas.
   - [x] Sortear árvore, flor, pedras e mina na criação de cada colônia e conservar as coordenadas.
   - [x] Separar o movimento de um segundo da produção de dez segundos e animar os percursos das seis espécies.
   - [x] Usar os novos guerreiros bípedes e manter a arte anterior dos trabalhadores e reprodutores nos retratos e nas animações.
   - [x] Mostrar carga transportada, ganhos de estoque e efeitos locais para edifícios, evolução, reprodução e fusão.
-  - [x] Sinalizar eventos confirmados com sons de interface e oferecer volumes independentes para efeitos e música local.
-  - [ ] Recuperar a trilha original de 48 s, integrar ao jogo e conferir a reprodução e a transição entre repetições.
+  - [x] Sinalizar eventos confirmados com sons de interface e oferecer volumes independentes para efeitos e música.
+  - [x] Manter apenas Astounding Habitarium no painel de som, com volume, reprodução e pausa.
+  - [x] Integrar Astounding Habitarium, fornecida pelo usuário, e verificar a reprodução e a repetição.
+  - [x] Registrar a distribuição livre de Astounding Habitarium conforme informação do usuário.
+  - [x] Substituir definitivamente a gravação de 48 s do Sound por Astounding Habitarium.
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
+  - [ ] Refazer a interface para reduzir o excesso de informações na tela. Aguardar as orientações do usuário.
   - [x] Guiar construção da casa e do laboratório, resgate de metas e pesquisa de Logística conforme o progresso real.
   - [x] Permitir seleção de célula e construção pelo teclado com foco visível, indicação de terreno e cancelamento.
   - [x] Abrir o menu contextual de construções por clique direito, toque prolongado e Shift + F10.
   - [x] Oferecer menu contextual de criaturas com informações, tarefas, destino, evolução, reprodução e equipe.
-  - [ ] Revisar foco e navegação nos painéis que se atualizam durante a partida e medir o desempenho mobile.
+  - [x] Revisar foco e navegação nos painéis que se atualizam durante a partida. Preservar a identidade do controle e o retorno do menu da criatura.
+  - [x] Medir o custo de atualização da interface em 390 × 844 px com uma colônia simulada.
   - [x] Antecipar zoom com roda e pinça, arraste e seleção direta das criaturas da colônia, inclusive em células compartilhadas.
-- [ ] F10.06 Validar licenças, carregamento, memória e desempenho dos assets.
+- [x] F10.06 Registrar a autorização informada para a trilha e transferir as verificações restantes dos assets para a F09.06.
 
 **Aceite (v0.9):** apresentação final integrada sem regressões funcionais.
 
@@ -237,10 +244,9 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 ## 8. Registro de progresso (manter atualizado)
 
-- Fase atual: F10 (antecipada pelo usuário)
-- Última tarefa concluída: F10.03
-- Próxima tarefa: F10.04
-- Retomada após F10: F09.04, F09.05 e F09.06 antes da F11.
+- Fase atual: F10 — revisão da interface
+- Próxima tarefa: F10.05
+- Ordem de execução: F09.04, F09.05 e F09.06 antes da F11.
 
 ### Histórico de execução
 
@@ -615,6 +621,34 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 - Criado [docs/SISTEMA.md](docs/SISTEMA.md) com índice de configurações, funções, regras, fluxos de dados, persistência, diagnóstico e roteiro de manutenção. README e instruções do roadmap apontam para o guia.
 - Verificados 71 links locais e referências aos arquivos de código, testes e migrações. Lint, typecheck e build passaram. Os 98 testes passaram com PostgreSQL isolado e as probabilidades salvas na revisão, sem substituição de valores.
+
+#### 28/12/2026 — F10.05, foco nos painéis dinâmicos
+
+- A gravação original de 48 s da F10.04 segue indisponível no projeto e nesta sessão. A F10.05 avançou de forma independente. A trilha permanece pendente.
+- O cliente mantém o foco por identidade nas listas de criaturas, equipe, metas, pesquisa, expedições, jogadores, contatos e anúncios. Seletores preservam opções estáveis. Se uma ação desaparece, o foco retorna ao painel sem acionar o próximo item.
+- A pedido do usuário, validação focada neste incremento. Lint, typecheck e build passaram. No Edge local com colônia simulada, foram conferidos seleção de criatura, Shift + F10, fechamento do menu, equipe, pais, projetos, expedição, reordenação e saída de jogadores, remoção de anúncio e estabilidade de rolagem.
+- Em área de 390 × 844 px no Edge de desktop, 24 atualizações de uma colônia de três criaturas tiveram mediana de 7,1 ms e percentil 95 de 9,7 ms. A medição inclui aplicação do estado e cálculo do layout, sem rede nem medição da apresentação dos quadros. Sem aparelho físico e sem suíte completa.
+
+#### 28/12/2026 — F10.04, investigação da origem da trilha de 48 s
+
+- [ ] Localizar a gravação original ou o anexo da sessão do Sound de 27/12/2026. Nome, extensão, caminho de origem e identificador do áudio continuam desconhecidos.
+- O commit `ed13cee` previa música genericamente. A primeira referência à gravação aparece em `c705f75` (WIP 3, 27/12/2026 às 21h08, UTC−3), no ROADMAP.md daquela revisão, linhas 184 e 489. O registro atribui a geração ao Sound e informa que a sessão não permitiu transferir o arquivo. O WAV silencioso da linha 495 serviu apenas ao teste de repetição. Em `2c52b7a` a transferência continuava pendente.
+- A pesquisa por nomes, referências e assinaturas de áudio não localizou a faixa nos arquivos atuais nem nos 223 objetos de conteúdo do Git. Os seis commits e as duas branches locais foram conferidos. As pontas de main e update-0.1.0 coincidem com as do remoto. Os registros locais de sessões deste projeto começam após o commit e não identificam o áudio. Nenhuma faixa foi criada, reproduzida ou integrada nesta investigação.
+
+#### 28/12/2026 — F10.04, música principal fornecida pelo usuário
+- [x] A pedido do usuário, usar o arquivo `Astounding Habitarium.mp3` da raiz como música principal. Movido sem alteração para `client/assets/astounding-habitarium.mp3` (3.048.237 bytes, SHA-256 `15c44c9cee81a1a97a78423990014fa4ed74b51b54c2c5169d95c3489448feb4`). A composição provisória ficou fora do jogo.
+- O [catálogo do KHInsider](https://downloads.khinsider.com/game-soundtracks/album/neopets-ost-1999) lista Astounding Habitarium com 2min07s. O usuário também indicou o [vídeo no YouTube](https://www.youtube.com/watch?v=H4tGG42d9aQ). A origem exata do download e a licença de distribuição seguem sem confirmação. A gravação de 48 s do Sound continua desaparecida.
+- Build, lint, typecheck e teste HTTP direcionado passaram. No Edge em modo silencioso, o MP3 decodificou em 126,94 s. Verificadas pausa, retomada, troca de arquivo e restauração. A renderização offline da passagem pelo fim mediu diferença zero entre as amostras na emenda do primeiro canal. Mantido o trecho de baixo volume nas extremidades. Avaliação auditiva pendente.
+
+#### 28/12/2026 — F10.04, trilha única
+- Removidos a seleção de arquivos locais e o botão de restauração da trilha a pedido do usuário. Mantidos o volume independente, a pausa, a retomada e a repetição de Astounding Habitarium.
+
+#### 28/12/2026 — Encerramento da F10
+- O usuário aprovou o encerramento da fase e informou que a distribuição de Astounding Habitarium é livre. A faixa substitui definitivamente a gravação de 48 s do Sound. A busca pela gravação anterior foi encerrada sem recuperação.
+- A validação em celular físico passou para a F09.04. As verificações restantes dos assets e a escuta da transição passaram para a F09.06. As 14 variantes de arte permanecem como melhoria futura.
+
+#### 28/12/2026 — Reabertura da F10.05
+- O usuário solicitou a revisão da interface devido ao excesso de informações na tela. As subtarefas já concluídas foram preservadas. Apenas o roadmap foi alterado, sem execução de testes a pedido do usuário.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.
