@@ -24,8 +24,18 @@
     <section class="game-panel">
       <div class="world-heading"><div><h1>Sua colônia</h1><p>Construa, colete e descubra novas espécies.</p></div><div class="level" id="level">NÍVEL 1</div></div>
       <p id="compatibility" role="alert" hidden>Servidor de uma versão anterior. Encerre o servidor antigo antes de executar npm start. Quando o endereço aparecer no terminal, recarregue esta página.</p>
-      <progress id="level-progress" hidden aria-label="Progresso do nível"></progress>
+      <progress id="level-progress" aria-label="Experiência do nível" hidden aria-label="Progresso do nível"></progress>
       <div class="resources" id="resources"></div>
+      <details id="guide" hidden>
+        <summary>Primeiros passos <span id="guide-count"></span></summary>
+        <div class="guide-row">
+          <div aria-live="polite" aria-atomic="true">
+            <strong id="guide-title"></strong>
+            <p id="guide-tip"></p>
+          </div>
+          <button class="primary" type="button" id="guide-action"></button>
+        </div>
+      </details>
       <details id="sound-panel">
         <summary>Som da colônia</summary>
         <div class="sound-row">
@@ -46,10 +56,10 @@
 <button id="in" aria-label="Ampliar mapa">+</button>
 <span id="tile" role="status">Grama livre · Água e rocha bloqueadas</span>
 </div>
-<div class="canvas-wrap" tabindex="0" aria-label="Mapa com rolagem"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas>
+<div class="canvas-wrap" tabindex="0" role="group" aria-label="Mapa da colônia" aria-describedby="map-keys tile"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas>
 
       </div>
-      <div class="map-controls"><strong id="map-creature" role="status"></strong><span>Arraste a criatura até a grama ou leve um trabalhador a uma fonte. Arraste o fundo para navegar. Use a roda ou a pinça para ampliar.</span></div>
+      <div class="map-controls"><strong id="map-creature" role="status"></strong><span>Arraste a criatura até a grama ou leve um trabalhador a uma fonte. Arraste o fundo para navegar. Use a roda ou a pinça para ampliar.</span><span id="map-keys">Com o mapa em foco, use as setas para escolher uma célula, Enter para construir e Esc para cancelar.</span></div>
       <div class="toolbar">
         <button class="active" data-tool="select">⌖ Selecionar</button>
         <button data-tool="casa">⌂ Casa <small>35 madeira</small></button>

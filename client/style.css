@@ -103,3 +103,13 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds,#egg-status{line-he
 .sound-row button:disabled{opacity:.6;cursor:default}
 #sound-panel p{font-size:12px;margin:6px 0}
 #sound-status{color:#90352e}
+
+#guide{margin:12px 0 6px;border:1px solid #bbd9c6;border-radius:12px;background:#eff8f1;color:#204c38;font-size:14px}
+#guide summary{cursor:pointer;padding:12px 14px;font-weight:800}
+#guide-count{float:right;color:#34654f;font-size:13px}
+.guide-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:0 14px 14px}
+.guide-row div{flex:1 1 300px}
+.guide-row p{margin:4px 0 0;line-height:1.45;font-size:13px}
+.guide-row button{min-height:44px}
+#guide :focus-visible,.canvas-wrap:focus-visible,.toolbar button:focus-visible{outline:3px solid #185983;outline-offset:2px}
+@media(max-width:520px){.guide-row button{width:100%}}

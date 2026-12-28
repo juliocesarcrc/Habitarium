@@ -79,6 +79,8 @@ const {
 		}
 		trackMovement(previous, msg.player);
 		state = { nests: [], eggs: [], sources: [], ...msg.player };
+		if (guidedTool && state.buildings.some((b) => b.type === guidedTool))
+			document.querySelector('[data-tool="select"]').click();
 		if (msg.world) world = msg.world;
 		if (msg.species) speciesData = msg.species;
 		// O mapa não depende da disponibilidade dos painéis de tarefas ou genética.
@@ -692,7 +694,7 @@ setupCamera(
 			sendAction({ type: "move", ...selected, toX: t.x, toY: t.y });
 			moving = false;
 		} else if (tool !== "select") {
-			sendAction({ type: "build", x: t.x, y: t.y, building: tool });
+			buildAt(t);
 		}
 		selected = t;
 		renderSelection();
@@ -701,7 +703,9 @@ setupCamera(
 	creatureDrag,
 );
 document.querySelectorAll("[data-tool]").forEach((btn) => {
+	btn.setAttribute("aria-pressed", String(btn.dataset.tool === tool));
 	btn.addEventListener("click", () => {
+		guidedTool = null;
 		tool = btn.dataset.tool;
 		moving = false;
 		selected = null;
@@ -711,6 +715,7 @@ document.querySelectorAll("[data-tool]").forEach((btn) => {
 		}
 		document.querySelectorAll("[data-tool]").forEach((b) => {
 			b.classList.toggle("active", b === btn);
+			b.setAttribute("aria-pressed", String(b === btn));
 		});
 		notice(
 			tool === "select"
@@ -761,8 +766,14 @@ function renderSelection() {
 			? source.resource === "cristal"
 				? `Mina de cristais · ${state.mine.stock}/${state.mining.capacity}`
 				: `Coleta de ${source.resource}`
-			: { grass: "Grama", water: "Água", rock: "Rocha" }[state.terrain[y][x]];
-	element("tile").textContent = `(${x}, ${y}) ${label}`;
+			: state.creatures.some((c) => sameTile(c.position, selected))
+				? "Célula com criatura"
+				: { grass: "Grama", water: "Água", rock: "Rocha", flowers: "Flores" }[
+						state.terrain[y][x]
+					];
+	const tileText = `(${x}, ${y}) ${label}`;
+	if (element("tile").textContent !== tileText)
+		element("tile").textContent = tileText;
 	if (building) {
 		const busy = !!facilityJob(building);
 		element("move").disabled = busy;
@@ -779,6 +790,7 @@ element("move").onclick = () => {
 	tool = "select";
 	document.querySelectorAll("[data-tool]").forEach((btn) => {
 		btn.classList.toggle("active", btn.dataset.tool === "select");
+		btn.setAttribute("aria-pressed", String(btn.dataset.tool === "select"));
 	});
 	notice("Toque na grama livre para mover. Selecionar cancela.");
 	renderSelection();
@@ -1030,6 +1042,7 @@ function progressCard(title, description, label, enabled, onClick) {
 }
 function renderProgression() {
 	const view = state.progression;
+	renderGuide(view);
 	element("progression").hidden = !view;
 	element("level-progress").hidden = !view;
 	if (!view) return;
@@ -1645,4 +1658,147 @@ function setupSound() {
 		}
 	};
 	return { signal, pause };
+}
+
+let guidedTool = null;
+const mapViewport = canvas.parentElement;
+function buildAt(tile) {
+	sendAction({ type: "build", x: tile.x, y: tile.y, building: tool });
+}
+mapViewport.addEventListener("keydown", (event) => {
+	if (!state || event.altKey || event.ctrlKey || event.metaKey) return;
+	if (event.key === "Escape") {
+		document.querySelector('[data-tool="select"]').click();
+		return;
+	}
+	if (moving) return;
+	if (event.key === "Enter" && selected && tool !== "select") {
+		event.preventDefault();
+		if (!event.repeat) buildAt(selected);
+		return;
+	}
+	const delta = {
+		ArrowLeft: [-1, 0],
+		ArrowRight: [1, 0],
+		ArrowUp: [0, -1],
+		ArrowDown: [0, 1],
+	}[event.key];
+	if (!delta) return;
+	event.preventDefault();
+	const from = selected ?? state.buildings.find((b) => b.type === "centro");
+	if (!from) return;
+	selected = {
+		x: Math.min(COLS - 1, Math.max(0, from.x + delta[0])),
+		y: Math.min(ROWS - 1, Math.max(0, from.y + delta[1])),
+	};
+	renderSelection();
+	draw();
+	if (mapViewport.classList.contains("zoomed")) {
+		const p = iso(selected.x, selected.y);
+		mapViewport.scrollTo(
+			(p.x * canvas.clientWidth) / 960 - mapViewport.clientWidth / 2,
+			((p.y + 16) * canvas.clientHeight) / 650 - mapViewport.clientHeight / 2,
+		);
+	}
+});
+
+let guideOwner;
+function renderGuide(view) {
+	const guide = element("guide");
+	const house = view?.objectives.find((g) => g.id === "shelter");
+	const lab = view?.objectives.find((g) => g.id === "lab");
+	const research = view?.projects.find((r) => r.id === "logistics");
+	guide.hidden = !(house && lab && research);
+	if (guide.hidden) return;
+	const count =
+		Number(house.claimed) + Number(lab.claimed) + Number(research.done);
+	if (guideOwner !== state.id) {
+		guideOwner = state.id;
+		guide.open = count < 3;
+	}
+	const write = (id, value) => {
+		const node = element(id);
+		if (node.textContent !== value) node.textContent = value;
+	};
+	write("guide-count", `${count} de 3`);
+	const action = element("guide-action");
+	function show(title, tip, label, run) {
+		write("guide-title", title);
+		write("guide-tip", tip);
+		action.hidden = !run;
+		write("guide-action", label ?? "");
+		action.onclick = run ?? null;
+	}
+	function missing(cost) {
+		const needed = Object.entries(cost).filter(
+			([key, value]) => value > state.resources[key],
+		);
+		if (!needed.length) return false;
+		const list = needed
+			.map(([key, value]) => `${value - state.resources[key]} ${key}`)
+			.join(", ");
+		show(
+			"Complete o estoque",
+			`Ainda falta reunir ${list}. Selecione um trabalhador e escolha a tarefa de coleta.`,
+			"Ver criaturas",
+			() => {
+				element("worker-panel").scrollIntoView({ block: "center" });
+				element("creatures")
+					.querySelector("button")
+					?.focus({ preventScroll: true });
+			},
+		);
+		return true;
+	}
+	for (const goal of [house, lab]) {
+		if (goal.claimed) continue;
+		if (goal.completed) {
+			return show(
+				goal.title,
+				"A construção está pronta. Resgate a recompensa para avançar de nível.",
+				`Receber ${goal.xp} XP`,
+				() => sendAction({ type: "claim", goal: goal.id }),
+			);
+		}
+		return offerBuilding(goal);
+	}
+	function offerBuilding(goal) {
+		const cost = state.costs[goal.building];
+		if (missing(cost)) return;
+		const benefit =
+			goal === house
+				? "A casa aumenta o limite da população."
+				: "O laboratório permite pesquisar melhorias.";
+		show(
+			goal.title,
+			`${benefit} Custo de ${price(cost)}. Toque na grama livre ou use as setas e Enter no mapa.`,
+			"Escolher terreno",
+			() => {
+				document.querySelector(`[data-tool="${goal.building}"]`).click();
+				guidedTool = goal.building;
+				mapViewport.focus({ preventScroll: true });
+				mapViewport.scrollIntoView({ block: "center" });
+			},
+		);
+	}
+	if (research.done)
+		return show(
+			"Primeiros passos concluídos",
+			"Selecione um trabalhador ou reprodutor e consulte Pesquisa e evolução para ver a próxima melhoria.",
+		);
+	if (!lab.completed) return offerBuilding(lab);
+	if (!research.available)
+		return show(
+			"Prepare a pesquisa",
+			`Alcance o nível ${research.level} da colônia e o nível ${research.lab} do laboratório. Consulte as metas em Progresso da colônia.`,
+			"Ver metas",
+			() => element("goals").scrollIntoView({ block: "center" }),
+		);
+	if (missing(research.cost)) return;
+	show(
+		`Pesquise ${research.title}`,
+		`${research.description}. Custo de ${price(research.cost)}.`,
+		"Pesquisar Logística",
+		() => sendAction({ type: "research", project: research.id }),
+	);
 }

@@ -183,6 +183,9 @@ Ordem excepcional solicitada pelo usuário em 27/12/2026. Executar F10 antes de 
   - [x] Sinalizar eventos confirmados com sons de interface e oferecer volumes independentes para efeitos e música local.
   - [ ] Recuperar a trilha original de 48 s, integrar ao jogo e conferir a reprodução e a transição entre repetições.
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
+  - [x] Guiar construção da casa e do laboratório, resgate de metas e pesquisa de Logística conforme o progresso real.
+  - [x] Permitir seleção de célula e construção pelo teclado com foco visível, indicação de terreno e cancelamento.
+  - [ ] Revisar foco e navegação nos painéis que se atualizam durante a partida e medir o desempenho mobile.
   - [x] Antecipar zoom com roda e pinça, arraste e seleção direta das criaturas da colônia, inclusive em células compartilhadas.
 - [ ] F10.06 Validar licenças, carregamento, memória e desempenho dos assets.
 
@@ -498,6 +501,13 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 - O servidor escutava apenas em loopback e a validação do WebSocket rejeitava o IPv4 da rede. LAN_IP opcional ativa o filtro de interface e sub-rede para HTTP e WebSocket. Mantida a validação de origem e porta. Configuração local aplicada e servidor reiniciado com autorização. Sem mudança nas regras de firewall ou no PostgreSQL.
 - Lint do servidor e build passaram. Na máquina do servidor, HTTP 200 e WebSocket em modo de contas pelo loopback e pelo IPv4 da rede. Origem externa recusada com 401. Firewall do perfil ativo já possui permissão TCP para a porta 3000. Teste em segundo aparelho pendente. A F10.04 continua em andamento.
+
+#### 27/12/2026 — F10.05, tutorial e construção por teclado
+
+- A transferência segura da trilha da F10.04 continua indisponível. Avanço independente na F10.05, sem encerrar a F10.04.
+- O guia recolhível usa as metas, os custos e o estado da pesquisa recebidos do servidor. Mostra materiais em falta e permite resgatar XP e estudar Logística pelos comandos existentes. Colônias com as três etapas concluídas abrem o guia recolhido. Sem progresso paralelo ou bônus adicional.
+- Setas movem a seleção da grade. Enter envia a construção e Esc cancela a ferramenta. O modo guiado retorna à seleção após a confirmação do edifício. Foco visível e indicação da célula para leitores de tela.
+- Verificação restrita ao incremento, conforme solicitado. Lint de game.js e build passaram. Edge em 390 px, com convidado temporário, confirmou cancelamento, construção da casa e do laboratório por teclado, resgates, pesquisa e recarga com 3 de 3 e guia recolhido. Sem suíte completa ou teste físico.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

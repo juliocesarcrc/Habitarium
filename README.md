@@ -33,6 +33,9 @@ Abra **Som da colônia** acima do mapa e ative **Efeitos sonoros**. Use a coleta
 
 Para tocar música, escolha um arquivo de áudio do dispositivo e clique em **Reproduzir**. A faixa se repete e pausa ao ocultar a aba ou desconectar. Use **Reproduzir** para continuar. O arquivo fica no dispositivo e deve ser selecionado novamente após recarregar. A trilha própria do jogo ainda está pendente.
 
+## Primeiros passos
+Abra **Primeiros passos** acima do mapa. Use **Escolher terreno** e toque em uma célula livre de grama. Pelo teclado, use as setas com o mapa em foco e pressione **Enter** para construir ou **Esc** para cancelar. Resgate o XP da casa e do laboratório no guia e pesquise Logística. O guia acompanha as mesmas metas do painel de progresso e pode ser recolhido a qualquer momento.
+
 ## Como testar a progressão
 Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas abaixo do mapa. No nível 2, pesquise Logística. Selecione um trabalhador ou reprodutor em **Suas criaturas** e use **Evoluir** em **Pesquisa e evolução**. Ao selecionar um reprodutor, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
 
