@@ -7,13 +7,22 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="stat-hp" viewBox="0 0 24 24"><path fill="#ff727c" d="M12 21 3 12C-2 5 7 0 12 6 17 0 26 5 21 12Z"/><path stroke="#fff" d="M6 9Q6 7 8 7"/></symbol>
+  <symbol id="stat-attack" viewBox="0 0 24 24"><path fill="#afe1f7" d="M6 14 16 3 22 2 21 8 10 18Z"/><path stroke="#a66231" stroke-width="4" d="m4 20 5-5"/><path fill="#ffbd44" d="m3 12 2-2 9 9-2 2Z"/></symbol>
+  <symbol id="stat-armor" viewBox="0 0 24 24"><path fill="#6ab5f1" d="M12 2Q7 5 3 5V11Q3 18 12 22 21 18 21 11V5Q17 5 12 2Z"/><path fill="#ffe693" d="M12 6 16 11 12 17 8 11Z"/></symbol>
+  <symbol id="stat-speed" viewBox="0 0 24 24"><path fill="#58d4a6" d="M3 19Q2 13 8 8L22 3 20 9 14 11 18 11 15 16 10 16 12 18Q9 22 3 19Z"/><path d="M3 7H6M1 11H3"/></symbol>
+  <symbol id="stat-energy" viewBox="0 0 24 24"><path fill="#ffcf42" d="M14 1 3 14H11L9 23 21 9H13Z"/></symbol>
+  <symbol id="stat-time" viewBox="0 0 24 24"><circle fill="#ffb36b" cx="12" cy="14" r="8.5"/><path d="M9 2H15M12 2V5M12 9V14L16 16M18 7 21 4"/></symbol>
+  <symbol id="stat-genes" viewBox="0 0 24 24"><path d="M5 6H19M8 10H16M8 14H16M5 18H19"/><path stroke="#7944bf" stroke-width="3" d="M5 2C5 13 19 11 19 22"/><path stroke="#168e83" stroke-width="3" d="M19 2C19 13 5 11 5 22"/></symbol>
+</svg>
   <header class="topbar">
     <div class="brand"><span class="brand-mark">✦</span><div><strong>HABITARIUM</strong><small>EVOLUTION · PROTÓTIPO 0.7</small></div></div>
     <div id="connection" class="connection">Conectando...</div>
   </header>
   <button id="logout" hidden>Sair</button>
 <form id="auth" class="side-card" hidden>
-<h2>Minha conta</h2>
+<h2>Minha conta <button type="button" id="login-music">Desativar música</button></h2>
 <label>Usu&aacute;rio <input name="username" autocomplete="username" required pattern="[a-zA-Z0-9_]{3,32}" placeholder="3 a 32 letras, n&uacute;meros ou _"></label>
 <label>Senha <input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="12 a 128 caracteres"></label>
 <button class="primary" value="login">Entrar</button>
@@ -22,116 +31,189 @@
 </form>
 <main class="layout" hidden>
     <section class="game-panel">
-      <div class="world-heading"><div><h1>Sua colônia</h1><p>Construa, colete e descubra novas espécies.</p></div><div class="level" id="level">NÍVEL 1</div></div>
+      <div class="world-heading"><div><h1>Sua colônia</h1><p>Construa, colete e descubra novas espécies.</p></div></div>
       <p id="compatibility" role="alert" hidden>Servidor de uma versão anterior. Encerre o servidor antigo antes de executar npm start. Quando o endereço aparecer no terminal, recarregue esta página.</p>
-      <progress id="level-progress" aria-label="Experiência do nível" hidden aria-label="Progresso do nível"></progress>
-      <div class="resources" id="resources"></div>
-      <details id="guide" hidden>
-        <summary>Primeiros passos <span id="guide-count"></span></summary>
-        <div class="guide-row">
-          <div aria-live="polite" aria-atomic="true">
-            <strong id="guide-title"></strong>
-            <p id="guide-tip"></p>
-          </div>
-          <button class="primary" type="button" id="guide-action"></button>
-        </div>
-      </details>
-      <details id="sound-panel">
-        <summary>Som da colônia</summary>
-        <div class="sound-row">
-          <label><input id="sound-enabled" type="checkbox"> Efeitos sonoros</label>
-          <label>Volume dos efeitos <input id="sound-volume" type="range" min="0" max="100" value="35"></label>
-        </div>
-        <div class="sound-row">
-          <strong id="music-title">Astounding Habitarium</strong>
-          <label>Volume da música <input id="music-volume" type="range" min="0" max="100" value="20"></label>
-          <button type="button" class="primary" id="music-toggle">Reproduzir</button>
-        </div>
-        <p>A música se repete e pausa quando você oculta a aba.</p>
-        <span id="sound-status" role="status"></span>
-      </details>
       <div class="toolbar camera">
 <button id="out" aria-label="Reduzir zoom">−</button>
 <button id="reset" title="Ajustar o mapa à tela">100% · ajustar</button>
 <button id="in" aria-label="Ampliar mapa">+</button>
 <span id="tile" role="status">Grama livre · Água e rocha bloqueadas</span>
 </div>
-<div class="canvas-wrap" tabindex="0" role="group" aria-label="Mapa da colônia" aria-describedby="map-keys tile"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas>
-
+      <div class="map-frame">
+        <div class="map-strip">
+          <div class="resources" id="resources" role="group" aria-label="Materiais da colônia"></div>
+          <details id="sound-panel">
+            <summary aria-label="Som da colônia" title="Som da colônia">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 4 5 9H2v6h3l6 5z" fill="currentColor"/>
+                <path d="M15 8a6 6 0 0 1 0 8M18 4a11 11 0 0 1 0 16"/>
+              </svg>
+            </summary>
+            <div class="sound-options">
+              <strong>Som da colônia</strong>
+              <div class="sound-row">
+                <label><input id="sound-enabled" type="checkbox"> Efeitos sonoros</label>
+                <label>Volume dos efeitos <input id="sound-volume" type="range" min="0" max="100" value="35"></label>
+              </div>
+              <div class="sound-row">
+                <strong id="music-title">Astounding Habitarium</strong>
+                <label>Volume da música <input id="music-volume" type="range" min="0" max="100" value="20"></label>
+                <button type="button" class="primary" id="music-toggle">Desativar música</button>
+              </div>
+              <p>A música pausa ao sair da aba e continua ao voltar, se estiver ativada.</p>
+              <span id="sound-status" role="status"></span>
+            </div>
+          </details>
+        </div>
+        <div class="map-stage">
+          <div class="canvas-wrap" tabindex="0" role="group" aria-label="Mapa da colônia" aria-describedby="map-keys tile"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas></div>
+          <button type="button" id="open-guide" class="map-shortcut" aria-label="Primeiros passos" title="Primeiros passos" aria-haspopup="dialog" aria-controls="guide" hidden>
+            <svg width="30" height="30" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="32" cy="9" r="6" fill="#ffcf59"/>
+              <circle cx="32" cy="35" r="26" fill="#ffbd43"/>
+              <circle cx="32" cy="35" r="20" fill="#fff4ce" stroke-width="2.5"/>
+              <path d="M32 16v4M32 50v4M13 35h4M47 35h4" stroke-linecap="round"/>
+              <path d="M44 22 38 41 26 29Z" fill="#ff6653" stroke-width="2.5"/>
+              <path d="M20 48 26 29 38 41Z" fill="#40c1be" stroke-width="2.5"/>
+              <circle cx="32" cy="35" r="3.5" fill="#fff" stroke-width="2"/>
+            </svg>
+          </button>
+          <button type="button" id="open-build" class="map-shortcut" aria-label="Construir" title="Construir" aria-haspopup="dialog" aria-controls="build-dialog">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M10 27H52V54H10Z" fill="#ffda87"/>
+              <path d="M4 26L31 4 58 26 52 33 31 16 10 33Z" fill="#fb7150"/>
+              <path d="M18 54V42Q18 34 25 34T32 42V54Z" fill="#a55c32"/>
+              <path d="M13 23L29 10" stroke="#ffc297" stroke-width="3"/>
+              <path d="M40 32H52V41H61V53H52V62H40V53H31V41H40Z" fill="#64dd7f" stroke-width="3.5"/>
+              <path d="M44 36H48" stroke="white" stroke-width="2"/>
+            </svg>
+          </button>
+          <button type="button" id="open-expedition" class="map-shortcut" aria-label="Exploração e defesa" title="Exploração e defesa" aria-haspopup="dialog" aria-controls="expedition" hidden>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M4 14 22 6 41 13 58 6V48L41 55 22 48 4 56Z" fill="#ffdf91"/>
+              <path d="M22 8V46M41 14V37" stroke="#cb883d" stroke-width="3"/>
+              <path d="M10 41Q9 27 22 34T37 23" stroke-dasharray="3 7"/>
+              <path d="M31 15 41 25M41 15 31 25" stroke="#d24238" stroke-width="5"/>
+            </svg>
+          </button>
+          <button type="button" id="open-research" class="map-shortcut" aria-label="Pesquisa e evolução" title="Pesquisa e evolução" aria-haspopup="dialog" aria-controls="research-dialog" hidden>
+            <svg aria-hidden="true" width="28" height="28" viewBox="-4 0 64 64" stroke="#39283b" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M19 12H34V25L51 49Q57 59 45 59H8Q0 59 5 49L21 25V12Z" fill="#c0f5ff"/>
+              <path d="M14 36Q21 32 28 36T41 35L51 50Q56 59 45 59H9Q0 59 5 49Z" fill="#ab72ed"/>
+              <rect x="16" y="5" width="22" height="10" rx="4" fill="#ffb547"/>
+              <path d="M12 49 16 43" stroke="white"/>
+              <circle cx="25" cy="47" r="3" fill="#faeaff" stroke="none"/>
+            </svg>
+          </button>
+          <button type="button" id="open-missions" class="map-shortcut" aria-label="Progresso da colônia" title="Progresso da colônia" aria-haspopup="dialog" aria-controls="missions-dialog" hidden>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M8 6H49Q60 6 59 19H44L42 56H7Q0 56 5 44L11 17Z" fill="#da8542"/>
+              <path d="M8 6H51Q45 7 45 16L40 51H10L15 16Q16 7 8 6Z" fill="#ffe5a0"/>
+              <path d="M4 44H40L38 57H11Q2 57 4 44Z" fill="#ffbb5e"/>
+              <path d="M23 18H37M21 27H34M20 36H28" stroke="#95542e"/>
+            </svg>
+          </button>
+          <button type="button" id="open-bestiary" class="map-shortcut" aria-label="Bestiário" title="Bestiário" aria-haspopup="dialog" aria-controls="bestiary-dialog" hidden>
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M3 15L35 5L48 47L15 57Z" fill="#66ddc0"/>
+              <path d="M15 7L48 4L52 50L19 53Z" fill="#fcb340"/>
+              <g transform="rotate(8 40 34)">
+              <rect x="23" y="12" width="36" height="47" rx="5" fill="#fff3cc"/>
+              <circle cx="41" cy="31" r="13" fill="#4596ae" stroke-width="2.5"/>
+              <g transform="translate(13 6) scale(.82)">
+              <g fill="#ffdf7c" stroke="none">
+              <ellipse cx="26" cy="27" rx="3.5" ry="4.5" transform="rotate(-22 26 27)"/>
+              <ellipse cx="34" cy="23" rx="3.7" ry="5"/>
+              <ellipse cx="42" cy="27" rx="3.5" ry="4.5" transform="rotate(22 42 27)"/>
+              <path d="M25 39Q34 22 43 39Q45 46 37 43Q34 42 31 43Q23 46 25 39Z"/>
+              </g>
+              </g>
+              <path d="M31 51H51" stroke-width="3"/>
+              </g>
+            </svg>
+          </button>
+          <button type="button" id="open-creatures" class="map-shortcut" aria-label="Suas criaturas" title="Suas criaturas" aria-haspopup="dialog" aria-controls="worker-panel" hidden>
+            <svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="#30243c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M25 19Q24 9 14 6M39 19Q40 9 50 6M17 32L6 26M15 41H4M18 48L9 56M47 32L58 26M49 41H60M46 48L55 56"/>
+              <circle cx="14" cy="6" r="3" fill="#ffd45b"/>
+              <circle cx="50" cy="6" r="3" fill="#ffd45b"/>
+              <ellipse cx="32" cy="40" rx="21" ry="20" fill="#20b8ac"/>
+              <path d="M32 38V59M15 43Q32 30 49 43" stroke-width="3"/>
+              <ellipse cx="32" cy="26" rx="22" ry="15" fill="#73e0bd"/>
+              <ellipse cx="22" cy="25" rx="4" ry="6" fill="#30243c" stroke="none"/>
+              <ellipse cx="42" cy="25" rx="4" ry="6" fill="#30243c" stroke="none"/>
+              <path d="M29 31Q32 34 35 31" stroke-width="2.5"/>
+              <path d="M22 47L24 49M42 47L40 49" stroke="#ffe17a" stroke-width="6"/>
+              <path d="M22 22H22.5M42 22H42.5M24 16L30 15" stroke="white" stroke-width="3"/>
+            </svg>
+          </button>
+          <button type="button" id="open-fusion" class="map-shortcut" aria-label="Realizar fusão" title="Realizar fusão" aria-haspopup="dialog" aria-controls="fusion-dialog" hidden>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 64 64" stroke="#32263f" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.5">
+              <defs>
+                <radialGradient id="fusion-sky" cx="32%" cy="22%" r="80%">
+                  <stop offset="0" stop-color="#fff"/>
+                  <stop offset="0.32" stop-color="#5cf9ff"/>
+                  <stop offset="1" stop-color="#0071d4"/>
+                </radialGradient>
+                <radialGradient id="fusion-pink" cx="32%" cy="22%" r="80%">
+                  <stop offset="0" stop-color="#fff"/>
+                  <stop offset="0.32" stop-color="#ff91df"/>
+                  <stop offset="1" stop-color="#c51479"/>
+                </radialGradient>
+                <radialGradient id="fusion-gold" cx="32%" cy="22%" r="80%">
+                  <stop offset="0" stop-color="#fffbc3"/>
+                  <stop offset="0.32" stop-color="#ffdb28"/>
+                  <stop offset="1" stop-color="#ff8422"/>
+                </radialGradient>
+              </defs>
+              <path d="M15 45Q12 30 32 28Q52 30 49 45" fill="none" stroke-width="10"/>
+              <path d="M15 45Q12 30 32 28Q52 30 49 45" fill="none" stroke="#ffd253" stroke-width="4"/>
+              <circle cx="15" cy="47" r="12" fill="url(#fusion-sky)"/>
+              <circle cx="49" cy="47" r="12" fill="url(#fusion-pink)"/>
+              <path fill="url(#fusion-gold)" d="M32 3L38 15L51 20L38 25L32 38L26 25L13 20L26 15Z"/>
+              <path d="M32 13L34 18L39 20L32 22L27 20L31 18Z" fill="#fff" stroke="none"/>
+            </svg>
+          </button>
+          <button type="button" id="open-eggs" class="map-shortcut" aria-label="Inventário de ovos" title="Inventário de ovos" aria-haspopup="dialog" aria-controls="egg-inventory" hidden>
+            <svg width="28" height="28" viewBox="0 0 64 64" fill="none" stroke="#39283b" stroke-linejoin="round" stroke-width="4" aria-hidden="true">
+              <path d="M23 14V9Q23 3 32 3T41 9V14" stroke-width="5"/>
+              <rect x="3" y="30" width="58" height="25" rx="6" fill="#b96032"/>
+              <rect x="10" y="11" width="44" height="49" rx="10" fill="#e59243"/>
+              <path d="M11 27V20Q11 11 22 11H42Q53 11 53 20V27Q32 39 11 27Z" fill="#69c6a4"/>
+              <path d="M17 23V20Q17 16 24 16H39" stroke="#b9f5cc" stroke-width="3" stroke-linecap="round"/>
+              <rect x="17" y="37" width="30" height="17" rx="5" fill="#ffcc65" stroke-width="3"/>
+              <rect x="27" y="25" width="10" height="12" rx="3" fill="#ffdf67" stroke-width="3"/>
+              <path d="M22 44H42" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <span id="egg-count" hidden></span>
+          </button>
+          <button type="button" id="open-market" class="map-shortcut" aria-label="Mercado de ovos" title="Mercado de ovos" aria-haspopup="dialog" aria-controls="egg-trades" hidden>
+            <svg width="28" height="28" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="22" width="46" height="36" rx="4" fill="#ffcf78"/>
+              <path d="M36 58V37H48V58" fill="#a85c39"/>
+              <rect x="15" y="36" width="15" height="14" rx="2" fill="#82e0df"/>
+              <path d="M18 44L23 39" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M4 23L12 7H52L60 23V26Q53 37 46 26Q39 37 32 26Q25 37 18 26Q11 37 4 26Z" fill="#fff1bd"/>
+              <path d="M4 23L12 7H22L18 23V26Q11 37 4 26ZM32 7H42L46 23V26Q39 37 32 26Z" fill="#ff6558"/>
+              <path d="M4 23H60" stroke-width="2.5"/>
+            </svg>
+          </button>
+        </div>
+        <div class="map-xp">
+          <strong id="level">Nível 1</strong>
+          <progress id="level-progress" aria-label="Experiência da colônia" hidden></progress>
+          <span id="level-xp"></span>
+        </div>
       </div>
       <div class="map-controls"><strong id="map-creature" role="status"></strong><span>Arraste a criatura até a grama ou leve um trabalhador a uma fonte, à margem do lago ou ao sopé das montanhas. Para abrir o menu de uma criatura ou construção, clique com o botão direito ou mantenha o toque. Arraste o fundo para navegar. Use a roda ou a pinça para ampliar.</span><span id="map-keys">Com o mapa em foco, use as setas para escolher uma célula, Enter para construir, Shift + F10 para abrir o menu e Esc para cancelar.</span></div>
-      <div class="toolbar">
-        <button class="active" data-tool="select">⌖ Selecionar</button>
-        <button data-tool="casa">⌂ Casa <small>35 madeira</small></button>
-        <button data-tool="deposito">▤ Depósito <small>25 madeira</small></button>
-        <button data-tool="laboratorio">⚗ Laboratório <small></small></button>
-        <button data-tool="ninho">◉ Ninho <small></small></button>
-<button data-tool="incubadora">◇ Incubadora <small></small></button>
-<button data-tool="torre">♜ Torre <small>30 madeira</small></button>
-      </div>
       <div id="building-actions" class="toolbar" hidden>
 <button id="move">Mover</button>
 <button id="upgrade">Melhorar</button>
 <button id="remove">Demolir</button>
 </div>
-<section id="facility" hidden>
-<strong id="facility-title"></strong>
-<p id="facility-status"></p>
-<button class="primary" id="choose-parents" hidden>Escolher pais</button>
-<div id="incubation" hidden>
-<label for="stored-egg">Escolha um ovo guardado</label>
-<select id="stored-egg"></select>
-<button id="incubate" class="primary">Iniciar incubação</button>
-<p class="muted">A incubação impede a venda do ovo.</p></div>
-</section>
 <div class="action-row"><button id="collect" class="primary">＋ Coleta manual bônus</button><span id="notice" role="status">Sua colônia está começando a crescer.</span></div>
-      <section id="progression" hidden>
-        <h2>Progresso da colônia</h2>
-        <p id="unlocks" class="muted"></p>
-        <div class="goals" id="goals"></div>
-        <h2>Pesquisa e evolução</h2><div class="goals" id="projects"></div>
-      </section>
-      <section id="expedition" hidden>
-        <h2>Exploração e defesa</h2>
-        <p>Escolha até três criaturas. A primeira da lista recebe os ataques. Derrotas não causam perdas.</p>
-        <fieldset id="squad"></fieldset>
-        <p id="treasures"></p>
-        <div class="goals" id="paths"></div>
-        <details id="battle-log" hidden><summary></summary><ol></ol></details>
-      </section>
     </section>
     <aside class="side-panel">
-      <section id="worker-panel" class="side-card"><h2>Suas criaturas <span id="creature-count">3</span></h2><div id="creatures" class="creature-list"></div>
-<label for="task" id="task-label">Selecione um trabalhador</label>
-<select id="task" disabled>
-<option value="">Descansar</option><option value="transporte">Transportar ao centro</option><option value="madeira">Madeira</option><option value="pedra">Pedra</option><option value="agua">&Aacute;gua</option><option value="polen">P&oacute;len</option><option value="cristal" disabled>Cristais</option>
-</select><p id="transport-info" class="muted" hidden></p><div id="depot-info" class="muted" hidden></div><p id="mine-info" class="muted" hidden></p></section>
-      <section id="breeding-panel" class="side-card"><h2>Reprodução e fusão</h2><p class="muted">Escolha dois indivíduos. Confira as chances e os requisitos antes de confirmar.</p>
-        <label for="parent-a">Primeira criatura</label><select id="parent-a"></select>
-        <label for="parent-b">Segunda criatura</label><select id="parent-b"></select>
-        <p id="odds" class="muted"></p>
-<label for="nest">Ninho para geração</label><select id="nest"></select>
-<p id="generation" class="muted"></p>
-<button id="breed" class="primary full">Gerar ovo</button>
-<button id="fuse" class="primary full">✧ Realizar fusão</button>
-        <div id="egg-status" class="muted" role="status"></div>
-      </section>
-      <section class="side-card" id="egg-trades" hidden>
-<h2>Mercado de ovos</h2>
-<strong id="seals"></strong>
-<p class="muted">Ganhe selos na primeira vitória de cada encontro. Treinos não rendem selos.</p>
-<div id="market-list"></div>
-<div class="market-nav"><button id="market-prev">Anterior</button><button id="market-reload">Atualizar</button><button id="market-next">Próxima</button></div>
-<details id="sell-panel"><summary>Vender um ovo</summary>
-<label for="trade-egg">Ovo guardado</label><select id="trade-egg"></select>
-<label for="egg-price">Preço em selos</label><input type="number" id="egg-price" min="1" step="1" value="2">
-<p id="sale-preview" aria-live="polite"></p>
-<button id="trade-send" class="primary full">Anunciar</button>
-</details>
-<div id="trade-offers"></div>
-<details><summary>Últimas negociações</summary><ol id="trade-history"></ol></details>
-</section>
-      <details class="side-card"><summary id="discovery-count">Bestiário</summary><div id="bestiary"></div></details>
       <section class="side-card" id="social-panel" hidden>
 <details id="ranking"><summary>Ranking · 20 melhores colônias</summary>
 <p class="muted">Por nível e XP no nível atual</p>
@@ -163,11 +245,129 @@
 <section class="side-card"><h2>Jogadores online</h2><div id="players" class="players"><span class="muted">Aguardando jogadores...</span></div></section>
     </aside>
   </main>
+  <dialog id="expedition" aria-labelledby="expedition-title">
+    <header><h2 id="expedition-title">Exploração e defesa</h2><form method="dialog"><button aria-label="Fechar exploração e defesa">×</button></form></header>
+    <p>Escolha até três criaturas. A primeira da lista recebe os ataques. Derrotas não causam perdas.</p>
+    <fieldset id="squad"></fieldset>
+    <p id="treasures"></p>
+    <div class="goals" id="paths"></div>
+    <details id="battle-log" hidden><summary></summary><ol></ol></details>
+  </dialog>
+  <dialog id="research-dialog" aria-labelledby="research-title">
+    <header><h2 id="research-title">Pesquisa e evolução</h2><form method="dialog"><button aria-label="Fechar pesquisa e evolução">×</button></form></header>
+    <div class="goals" id="projects"></div>
+  </dialog>
+  <dialog id="missions-dialog" aria-labelledby="missions-title">
+    <header><h2 id="missions-title">Progresso da colônia</h2><form method="dialog"><button aria-label="Fechar missões">×</button></form></header>
+    <p id="unlocks" class="muted"></p>
+    <h3>Missões</h3>
+    <div class="goals" id="goals"></div>
+  </dialog>
+  <dialog id="build-dialog" aria-labelledby="build-title">
+    <header><h2 id="build-title">Construir</h2><form method="dialog"><button aria-label="Fechar construções">×</button></form></header>
+    <p>Escolha uma estrutura e toque na grama livre para construir.</p>
+    <div class="build-grid">
+      <button data-tool="casa">⌂ Casa <small></small></button>
+      <button data-tool="deposito">▤ Depósito <small></small></button>
+      <button data-tool="laboratorio">⚗ Laboratório <small></small></button>
+      <button data-tool="ninho">◉ Ninho <small></small></button>
+      <button data-tool="incubadora">◇ Incubadora <small></small></button>
+      <button data-tool="torre">♜ Torre <small></small></button>
+    </div>
+    <button class="active" data-tool="select">⌖ Selecionar · sair do modo de construção</button>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-heading">
+    <header>
+      <h2 id="guide-heading">Primeiros passos <span id="guide-count"></span></h2>
+      <form method="dialog"><button aria-label="Fechar primeiros passos">×</button></form>
+    </header>
+    <div class="guide-row">
+      <div aria-live="polite" aria-atomic="true">
+        <strong id="guide-title"></strong>
+        <p id="guide-tip"></p>
+      </div>
+      <button class="primary" type="button" id="guide-action"></button>
+    </div>
+  </dialog>
+  <dialog id="bestiary-dialog" aria-labelledby="discovery-count">
+    <header>
+      <h2 id="discovery-count">Bestiário</h2>
+      <form method="dialog"><button aria-label="Fechar bestiário">×</button></form>
+    </header>
+    <div id="bestiary" tabindex="0" role="region" aria-label="Criaturas descobertas"></div>
+  </dialog>
+  <dialog id="worker-panel" class="side-card" aria-labelledby="creatures-title">
+    <header>
+      <h2 id="creatures-title">Suas criaturas <span id="creature-count"></span></h2>
+      <form method="dialog"><button aria-label="Fechar lista de criaturas">×</button></form>
+    </header>
+    <div id="creatures" class="creature-list"></div>
+    <label for="task" id="task-label">Selecione um trabalhador</label>
+    <select id="task" disabled>
+      <option value="">Descansar</option>
+      <option value="transporte">Transportar ao centro</option>
+      <option value="madeira">Madeira</option>
+      <option value="pedra">Pedra</option>
+      <option value="agua">&Aacute;gua</option>
+      <option value="polen">P&oacute;len</option>
+      <option value="cristal" disabled>Cristais</option>
+    </select>
+    <p id="transport-info" class="muted" hidden></p>
+    <div id="depot-info" class="muted" hidden></div>
+    <p id="mine-info" class="muted" hidden></p>
+  </dialog>
+  <dialog class="side-card" id="egg-trades" aria-labelledby="market-title">
+    <header>
+      <h2 id="market-title">Mercado de ovos</h2>
+      <form method="dialog"><button aria-label="Fechar mercado">×</button></form>
+    </header>
+    <div id="market-status" role="status"></div>
+    <strong id="seals"></strong>
+    <p class="muted">Ganhe selos na primeira vitória de cada encontro. Treinos não rendem selos.</p>
+    <div id="market-list"></div>
+    <div class="market-nav"><button id="market-prev">Anterior</button><button id="market-reload">Atualizar</button><button id="market-next">Próxima</button></div>
+    <details id="sell-panel"><summary>Vender um ovo</summary>
+    <h3 id="sale-eggs-title">Ovos disponíveis para venda</h3>
+    <div id="trade-egg" role="group" aria-labelledby="sale-eggs-title"></div>
+    <p id="sale-empty" class="muted" hidden>Sem ovos guardados disponíveis.</p>
+    <label for="egg-price">Preço em selos</label><input type="number" id="egg-price" min="1" step="1" value="2">
+    <p id="sale-preview" aria-live="polite"></p>
+    <button id="trade-send" class="primary full">Anunciar</button>
+    </details>
+    <section id="own-listings" hidden>
+      <h3>Meus anúncios</h3>
+      <div id="trade-offers"></div>
+    </section>
+    <details><summary>Últimas negociações</summary><ol id="trade-history"></ol></details>
+  </dialog>
+  <dialog id="egg-inventory" aria-labelledby="inventory-title">
+    <header>
+      <h2 id="inventory-title">Inventário de ovos</h2>
+      <form method="dialog"><button aria-label="Fechar inventário">×</button></form>
+    </header>
+    <p id="egg-summary"></p>
+    <div id="egg-slots" role="group" aria-label="Ovos da colônia"></div>
+    <div id="egg-detail" role="status"></div>
+    <div id="egg-nests" hidden></div>
+    <p id="egg-housing" hidden>Sem vagas. Construa ou melhore uma casa.</p>
+  </dialog>
+  <dialog id="fusion-dialog" class="side-card" aria-labelledby="fusion-title">
+    <h2 id="fusion-title">Fusão de criaturas</h2>
+    <div class="pair-fields">
+      <label>Primeira criatura<select id="fusion-a"></select></label>
+      <label>Segunda criatura<select id="fusion-b"></select></label>
+    </div>
+    <div id="fusion-odds" role="group" aria-label="Resultados possíveis"></div>
+    <p id="fusion-reason" role="status"></p>
+    <button id="fuse" class="primary full">Fundir</button>
+    <form method="dialog"><button class="primary full cancel-action">Cancelar</button></form>
+  </dialog>
   <dialog class="map-menu" id="creature-menu" aria-labelledby="creature-name">
     <header><div id="creature-icon"></div><div><strong id="creature-name"></strong><small id="creature-role"></small></div>
       <button class="map-close" id="creature-close" aria-label="Fechar menu">×</button>
     </header>
     <p id="creature-status"></p>
+    <div id="creature-attributes"></div>
     <button id="creature-next">Alternar criatura</button>
     <button id="creature-nest">Abrir ninho</button>
     <details id="creature-info"><summary>Ver informações</summary><p></p></details>
@@ -178,7 +378,8 @@
     </div>
     <button id="creature-move">Escolher destino</button>
     <button id="creature-evolve">Evoluir<small></small></button>
-    <button id="creature-pair">Reprodução e fusão</button>
+    <button id="creature-pair">Reproduzir no ninho</button>
+    <button id="creature-fusion">Realizar fusão</button>
     <button id="creature-team"></button>
   </dialog>
   <dialog class="map-menu" id="building-menu" aria-labelledby="building-name">
@@ -192,6 +393,23 @@
       <button id="building-upgrade">Melhorar<small></small></button>
       <button id="building-move">Mover</button>
       <button id="building-remove">Demolir<small></small></button>
+    </div>
+    <div id="incubation" hidden>
+      <button id="incubator-back" type="button">‹ Voltar à incubadora</button>
+      <p id="incubation-label">Escolha um ovo guardado</p>
+      <div id="stored-egg" role="group" aria-labelledby="incubation-label"></div>
+      <p id="incubation-hint" class="muted"></p>
+      <button type="button" id="incubate" class="primary">Iniciar incubação</button>
+    </div>
+    <div id="nest-parents" hidden>
+      <button id="nest-back" type="button">‹ Voltar ao ninho</button>
+      <div class="pair-fields">
+        <label>Primeiro progenitor<select id="parent-a"></select></label>
+        <label>Segundo progenitor<select id="parent-b"></select></label>
+      </div>
+      <p id="generation"></p>
+      <details><summary>Chances e incubação</summary><div id="odds"></div></details>
+      <button id="breed" class="primary">Gerar ovo</button>
     </div>
     <div id="building-confirm" hidden>
       <p>Demolir esta construção? Os recursos não serão devolvidos.</p>

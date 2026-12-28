@@ -2,12 +2,13 @@ import type { Player } from "./game.js";
 import { logistics } from "./hauling.js";
 import { capacity, grant } from "./economy.js";
 import { bonuses } from "./config/progression.config.js";
-import { traits, type Creature } from "./creatures.js";
+import { maxEnergy, traits, type Creature } from "./creatures.js";
 import { navigation, neighbors } from "./navigation.js";
 import { mining } from "./config/mining.config.js";
 import { sources, banksFor } from "./world.js";
 
 import {
+	canReturnLoad,
 	dropPoint,
 	precision,
 	substeps,
@@ -55,6 +56,46 @@ export function discardFullCargo(p: Player, c: Creature, limit = capacity(p)) {
 	return true;
 }
 
+// Tickets are stored with each creature so a temporary harvest survives a reload.
+export function queueMiner(p: Player, c: Creature) {
+	if (c.mineOrder !== undefined) return;
+	c.mineOrder =
+		1 + Math.max(0, ...p.creatures.map((other) => other.mineOrder ?? 0));
+}
+
+function commonTask(
+	p: Player,
+	c: Creature,
+	{ paths, storage }: ReturnType<typeof workRoutes>,
+	limit: number,
+) {
+	let next: Creature["task"] = null;
+	if (!storage(c.position, 0)) return null;
+	for (const [resource, path] of paths) {
+		if (
+			p.resources[resource] >= limit ||
+			(next && p.resources[resource] >= p.resources[next])
+		)
+			continue;
+		if (path(c.position, 0)) next = resource;
+	}
+	return next;
+}
+
+function hasMineTurn(p: Player, order: number, limit: number) {
+	const stock = p.mine?.stock ?? 0;
+	if (!stock) return false;
+	let space = limit - p.resources.cristal;
+	let reserved = 0;
+	for (const other of p.creatures) {
+		if (other.cargo?.resource === "cristal") space -= other.cargo.amount;
+		if (other.mineOrder !== undefined && other.mineOrder < order)
+			reserved += mining.load;
+		if (reserved >= stock || reserved >= space) return false;
+	}
+	return true;
+}
+
 // Recheck all workers when a delivery fills a store, including those already
 // processed in this tick. Keep outstanding travel costs and explicit pauses.
 export function redirectFullWorkers(
@@ -65,6 +106,7 @@ export function redirectFullWorkers(
 	for (const c of p.creatures) {
 		if (c.activity === "nesting") continue;
 		discardFullCargo(p, c, limit);
+		if (p.resources.cristal >= limit) delete c.mineOrder;
 		if (c.cargo || c.role !== "trabalhador" || !c.task) continue;
 		if (p.resources[c.task] < limit) {
 			if (c.activity === "full") c.activity = "walking";
@@ -73,28 +115,22 @@ export function redirectFullWorkers(
 		delete c.miningTicks;
 		delete c.gatherAt;
 		routes ??= workRoutes(p);
-		const { paths, storage, minePath } = routes;
-		let next: Creature["task"] = null;
-		if (storage(c.position, 0)) {
-			for (const [resource, path] of paths) {
-				if (
-					p.resources[resource] >= limit ||
-					(next && p.resources[resource] >= p.resources[next])
-				)
-					continue;
-				if (path(c.position, 0)) next = resource;
-			}
-			if (
-				!next &&
-				p.resources.cristal < limit &&
-				p.mine?.stock &&
-				minePath?.(c.position, 0)
-			)
-				next = "cristal";
-		}
+		let next: Creature["task"] = commonTask(p, c, routes, limit);
+		if (
+			!next &&
+			p.resources.cristal < limit &&
+			(p.mine?.stock || c.mineOrder !== undefined) &&
+			routes.storage(c.position, 0) &&
+			routes.minePath?.(c.position, 0)
+		)
+			next = "cristal";
 		if (next) c.task = next;
 		if (c.activity !== "resting") c.activity = next ? "walking" : "full";
 	}
+}
+
+function recoverEnergy(c: Creature) {
+	c.energy = Math.min(maxEnergy(c), c.energy + 4);
 }
 
 export function advance(p: Player, steps: number) {
@@ -152,6 +188,15 @@ export function advance(p: Player, steps: number) {
 		if ((i === 0 && !phase) || work) redirectFullWorkers(p, routes, limit);
 		for (const c of p.creatures) {
 			if (c.activity === "nesting") continue;
+			// Fractional loads skip phase zero, the only tick that restores energy.
+			if (work && c.cargo?.phase) {
+				if (c.energy === 0 || c.activity === "resting") {
+					recoverEnergy(c);
+					c.activity = "resting";
+				} else if (c.activity === "full" && p.resources[c.cargo.resource] >= limit) {
+					recoverEnergy(c);
+				}
+			}
 			// Movement and unloading keep their one-second cadence, including after a fractional pickup.
 			const collectionTick =
 				c.task && instant % Math.round(collectionSteps(c) * units) === 0;
@@ -208,34 +253,55 @@ export function advance(p: Player, steps: number) {
 			}
 			// A reclassified worker may finish delivering its last load.
 			if (!c.cargo && !c.transport && (c.role !== "trabalhador" || !c.task)) {
-				if (work) c.energy = Math.min(stats.energy, c.energy + 4);
+				if (work) recoverEnergy(c);
 				c.activity = "idle";
 				continue;
 			}
 			if (
 				c.energy === 0 ||
-				(c.activity === "resting" && c.energy < stats.energy)
+				(c.activity === "resting" && c.energy < maxEnergy(c))
 			) {
-				if (work) c.energy = Math.min(stats.energy, c.energy + 4);
+				if (work) recoverEnergy(c);
 				c.activity = "resting";
 				continue;
 			}
 			if (c.transport && !c.cargo) {
 				pickup(c, units, phase);
+				if (work && c.activity === "waiting") recoverEnergy(c);
 				continue;
+			}
+			if (!c.cargo && c.task === "cristal" && p.resources.cristal < limit)
+				queueMiner(p, c);
+			if (!c.cargo && c.mineOrder !== undefined && p.resources.cristal < limit) {
+				if (hasMineTurn(p, c.mineOrder, limit) && minePath?.(c.position, 0)) {
+					c.task = "cristal";
+				} else if (c.task === "cristal" || c.activity === "blocked") {
+					const alternative = commonTask(p, c, routes, limit);
+					if (!alternative) {
+						if (work) recoverEnergy(c);
+						c.activity = "depleted";
+						continue;
+					}
+					delete c.miningTicks;
+					c.task = alternative;
+				}
 			}
 			const resource = c.cargo?.resource ?? c.task;
 			if (!resource) {
 				c.activity = "idle";
 				continue;
 			}
-			if (p.resources[resource] >= limit) {
+			const back = c.cargo && canReturnLoad(p, c, limit)
+				? destination(c.cargo, storage, true)
+				: undefined;
+			if (p.resources[resource] >= limit && !back) {
+				if (work) recoverEnergy(c);
 				c.activity = "full";
 				continue;
 			}
 
 			let path = c.cargo
-				? destination(c.cargo, storage)
+				? back ?? destination(c.cargo, storage)
 				: resource === "cristal"
 					? minePath
 					: paths.get(resource);
@@ -309,6 +375,8 @@ export function advance(p: Player, steps: number) {
 				if (c.miningTicks >= mining.extractionCycles) {
 					const amount = Math.min(mining.load, mine.stock);
 					mine.stock -= amount;
+					delete c.mineOrder;
+					queueMiner(p, c);
 					c.cargo = { resource, amount, ...(phase ? { phase } : {}) };
 					delete c.miningTicks;
 					c.activity = unloadStepsLeft(p, c) ? "unloading" : "carrying";

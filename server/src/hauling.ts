@@ -5,6 +5,7 @@ import {
 	accepts,
 	loadingTime,
 	transportRules,
+	transportSpace,
 	unloadStepsLeft,
 } from "./workTiming.js";
 
@@ -23,20 +24,19 @@ export function logistics(
 	function destination(
 		cargo: NonNullable<Creature["cargo"]>,
 		storage: ReturnType<typeof route>,
+		returning = false,
 	) {
-		if (cargo.fromDepot) return center;
-		const available = depots.filter((b) => accepts(p, b, cargo));
-		if (available.length === depots.length) return storage;
-		if (!available.length) return center;
-		const key = available.map((b) => `${b.x},${b.y}`).join(";");
+		if (cargo.fromDepot && !returning) return center;
+		const available = depots.filter((b) => accepts(p, b, cargo, returning));
+		if (!returning && available.length === depots.length) return storage;
+		if (!available.length) return returning ? undefined : center;
+		const key = (returning ? "return:" : "") +
+			available.map((b) => `${b.x},${b.y}`).join(";");
 		let path = deliveries.get(key);
 		if (!path) {
-			path = route(
-				[
-					...p.buildings.filter((b) => b.type === "centro"),
-					...available,
-				].flatMap(neighbors),
-			);
+			if (!returning)
+				available.push(...p.buildings.filter((b) => b.type === "centro"));
+			path = route(available.flatMap(neighbors));
 			deliveries.set(key, path);
 		}
 		return path;
@@ -64,7 +64,7 @@ export function logistics(
 				c.pickup?.x === b.x && c.pickup.y === b.y ? c.pickup : undefined;
 			if (!previous && selected && distance >= selected.distance) continue;
 			const available = (r: Resource) =>
-				(b.stock?.[r] ?? 0) > 0 && p.resources[r] < limit;
+				(b.stock?.[r] ?? 0) > 0 && transportSpace(p, r, limit) > 0;
 			const resource =
 				previous && available(previous.resource)
 					? previous.resource
@@ -110,7 +110,7 @@ export function logistics(
 		const stock = b.stock[resource] ?? 0;
 		const amount = Math.min(
 			stock,
-			limit - p.resources[resource],
+			transportSpace(p, resource, limit),
 			transportRules[c.role === "carregador" ? "carregador" : "trabalhador"]
 				.amount,
 		);

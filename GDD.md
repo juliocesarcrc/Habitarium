@@ -291,9 +291,9 @@ PvP desativado. Visitar uma colônia não dá permissão para combater. A única
 
 ## 24. Direção de arte da F10
 
-[Insetos da colônia](docs/guia-visual.html) é a direção atual. A [prancha cartunesca](docs/classes-cartoon.png) usa contornos marcados, olhos expressivos e volumes arredondados. As sombras em poucos tons substituem as texturas finas do [estudo realista](docs/classes.png). A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo identifica guerreiros. A proposta é oferecer várias aparências por classe e raridade, sem criar receitas ou alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. A escolha de variantes ainda está pendente.
+[Insetos da colônia](docs/guia-visual.html) é a direção atual. A prancha cartunesca usa contornos marcados, olhos expressivos e volumes arredondados. As sombras em poucos tons substituem as texturas finas do estudo realista. A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo identifica guerreiros. A proposta é oferecer várias aparências por classe e raridade, sem criar receitas ou alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. A escolha de variantes ainda está pendente.
 
-O estudo anterior [Jardim de orvalho](docs/jardim-de-orvalho.html) apresenta a colônia como um jardim em miniatura. Os estudos vetoriais usam massas de cor e poucos detalhes para preservar a leitura no mapa. A silhueta distingue a espécie, um ícone separado identifica a profissão e uma marca na casca indica a raridade junto do rótulo. Consulte também a [prancha estática](docs/prancha.png).
+O estudo anterior Jardim de orvalho apresenta a colônia como um jardim em miniatura. Os estudos vetoriais usam massas de cor e poucos detalhes para preservar a leitura no mapa. A silhueta distingue a espécie, um ícone separado identifica a profissão e uma marca na casca indica a raridade junto do rótulo. O histórico do Git preserva a prancha estática.
 
 O [atlas da colônia](docs/sprites.html) reúne as folhas em client/assets. Quadros PNG de 192 × 192 têm margem transparente. O SVG de terreno usa quadros de 256 × 128. O catálogo client/src/sprites.ts define a ordem, a aparência padrão e as variantes permitidas. Há uma aparência por espécie nesta entrega. A prévia usa um mapa ilustrativo de 10 × 10.
 

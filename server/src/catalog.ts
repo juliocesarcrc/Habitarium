@@ -132,6 +132,12 @@ export const SPECIES = {
 		rarity: "Lendária",
 		genes: founderGenes.aurora,
 	},
+	bjorn: {
+		name: "Bjorn",
+		color: "#80dcff",
+		rarity: "Rara",
+		genes: founderGenes.bjorn,
+	},
 	aureol: {
 		name: "Auréol",
 		color: "#f4bd4c",

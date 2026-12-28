@@ -1,5 +1,5 @@
 import { motionMs } from "../../shared/src/protocol.js";
-import type { Creature } from "./creatures.js";
+import type { Creature, Resource } from "./creatures.js";
 import type { Player } from "./game.js";
 import { mining } from "./config/mining.config.js";
 import { depositBonus, capacity } from "./economy.js";
@@ -45,15 +45,36 @@ export function loadingTime(c: Creature) {
 		SPECIES[c.species].rarity,
 	);
 }
+export function transportSpace(p: Player, resource: Resource, limit: number) {
+	let free = limit - p.resources[resource];
+	for (const { cargo } of p.creatures) {
+		if (cargo?.fromDepot && cargo.resource === resource) free -= cargo.amount;
+	}
+	return free;
+}
+
+export function canReturnLoad(p: Player, c: Creature, limit: number) {
+	if (!c.transport || !c.cargo?.fromDepot || p.resources[c.cargo.resource] < limit)
+		return false;
+	return p.buildings.some(
+		(b) =>
+			b.type === "deposito" &&
+			(Object.keys(b.stock ?? {}) as Resource[]).some(
+				(r) => (b.stock?.[r] ?? 0) > 0 && transportSpace(p, r, limit) > 0,
+			),
+	);
+}
+
 export function accepts(
 	p: Player,
 	b: Player["buildings"][number],
 	cargo: NonNullable<Creature["cargo"]>,
+	returning = false,
 ) {
 	return (
-		b.type === "centro" ||
+		(b.type === "centro" && !returning) ||
 		(b.type === "deposito" &&
-			!cargo.fromDepot &&
+			(!cargo.fromDepot || returning) &&
 			(b.stock?.[cargo.resource] ?? 0) + cargo.amount <=
 				depositBonus(p) * b.level)
 	);
@@ -61,12 +82,14 @@ export function accepts(
 export function dropPoint(p: Player, c: Creature) {
 	const cargo = c.cargo;
 	if (!cargo) return;
+	const returning = cargo.fromDepot && canReturnLoad(p, c, capacity(p));
 	let deposit: Player["buildings"][number] | undefined;
 	for (const b of p.buildings) {
 		if (Math.abs(b.x - c.position.x) + Math.abs(b.y - c.position.y) !== 1)
 			continue;
+		if (!accepts(p, b, cargo, returning)) continue;
 		if (b.type === "centro") return b;
-		if (accepts(p, b, cargo)) deposit = b;
+		deposit = b;
 	}
 	return deposit;
 }

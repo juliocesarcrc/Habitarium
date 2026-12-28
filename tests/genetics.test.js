@@ -78,8 +78,10 @@ test("ovo reserva vaga e nasce uma vez pelo tempo do servidor", () => {
 	assert.ok(act(p, { type: "incubate", ...incubator, egg: id }, 60100).ok);
 	const cursor = settle(p, 60100, 120099);
 	assert.equal(p.creatures.length, 3);
-	settle(p, cursor, 120100);
-	settle(p, cursor, 120100);
+	const bornAt = settle(p, cursor, 120100);
+	const child = snapshotPlayer(p).creatures.at(-1);
+	assert.equal(child.energy, child.maxEnergy);
+	settle(p, bornAt, 120100);
 	assert.equal(p.eggs.length, 0);
 	assert.equal(p.creatures.filter((c) => c.id === id).length, 1);
 });
@@ -175,6 +177,7 @@ test("sorteio injetado no servidor e comandos sem campos de resultado", () => {
 	assert.equal(p.creatures.at(-1).species, "starwhisp");
 	assert.equal(p.creatures.at(-1).role, "guerreiro");
 	assert.deepEqual(p.creatures.at(-1).genes, p.creatures[1].genes);
+	assert.equal(p.creatures.at(-1).energy, 29);
 });
 
 test("linhagem preserva pais, custos e resultado do catalogo sem descobrir ovo antecipadamente", () => {
@@ -342,7 +345,7 @@ test("o resultado épico fica salvo e eclode como Ametilo após dez minutos", ()
 	const child = saved.creatures.at(-1);
 	assert.equal(child.species, "amethyst");
 	assert.equal(child.role, "trabalhador");
-	assert.equal(child.origin.version, 9);
+	assert.equal(child.origin.version, rules.version);
 });
 function forceSpecies(species) {
 	const rank = rules.eggRanks.indexOf(SPECIES[species].rarity);
@@ -592,6 +595,7 @@ test("classe por espécie em ovos antigos, novos e indivíduos salvos", () => {
 		azurim: "trabalhador",
 		zafiro: "guerreiro",
 		marol: "carregador",
+		bjorn: "carregador",
 		violeta: "reprodutor",
 		noctis: "guerreiro",
 		nebul: "carregador",

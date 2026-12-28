@@ -97,11 +97,15 @@ Dependências: F03–F04.
 - [x] F05.02 Implementar seleção e atribuição de tarefas.
 - [x] F05.03 Implementar movimentação lógica e busca de caminhos em grade.
 - [x] F05.04 Implementar coleta, transporte, depósito e produtividade.
+  - [x] Padronizar energia por raridade e nível com bônus genético individual e exibir saldo e limite.
+  - [x] Distribuir os cristais por ordem de entrada e permitir coleta temporária durante a espera.
+  - [x] Recuperar energia enquanto se espera a regeneração da mina, material ou espaço para transporte.
+  - [x] Evitar que uma carga bloqueada no centro interrompa a retirada de outros materiais quando há espaço para devolução.
   - [x] Reduzir o ciclo de coleta e mineração conforme o nível do trabalhador e mostrar o tempo por nível.
   - [x] Fixar a classe carregador por espécie, ajustar tempos por raridade e cobrir as quatro classes nas cinco raridades com artes provisórias.
   - [ ] Melhoria futura — substituir as 14 variantes provisórias conforme o [plano de arte](docs/artes-classes.md).
   - [x] Documentar configuração, módulos, fluxos e manutenção em [SISTEMA.md](docs/SISTEMA.md).
-  - [x] Reunir os sete arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
+  - [x] Reunir os oito arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
   - [x] Centralizar receitas, custo, construção e XP em [fusion.config.ts](server/src/config/fusion.config.ts), aceitando os pais em qualquer ordem.
   - [x] Mostrar décimos no contador de tarefas apenas abaixo de um segundo.
   - [x] Exibir ícones e quantidades positivas no menu do depósito e no painel de criaturas.
@@ -184,10 +188,11 @@ Dependências: F04, F07, F08.
 ### F10 — Arte final, áudio e polimento (reaberta)
 Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verificações restantes seguem na F09.04 e na F09.06. As dimensões e âncoras usadas nos estudos são referências provisórias até a consolidação na F09.06.
 - [x] F10.01 Definir direção artística e guia visual original.
-  - [x] Estudo anterior [Jardim de orvalho](docs/jardim-de-orvalho.html) com [prévia em PNG](docs/prancha.png), paleta, luz, cena isométrica, seis espécies e cinco categorias de ovo.
-  - [x] Revisar a direção com as duas referências do usuário e criar [seis conceitos de insetos por classe](docs/classes.png).
-  - [x] Adaptar os seis personagens ao [estilo cartunesco](docs/classes-cartoon.png) com silhuetas e equipamentos preservados.
+  - [x] Estudo anterior Jardim de orvalho com prévia em PNG, paleta, luz, cena isométrica, seis espécies e cinco categorias de ovo.
+  - [x] Revisar a direção com as duas referências do usuário e criar seis conceitos de insetos por classe.
+  - [x] Adaptar os seis personagens ao estilo cartunesco com silhuetas e equipamentos preservados.
 - [x] F10.02 Produzir terrenos, edifícios, criaturas, spritesheets e ícones.
+  - [x] Integrar Bjorn, carregador raro, com retrato e três quadros de caminhada da arte fornecida.
   - [x] Fixar uma classe por espécie na criação, eclosão, fusão e restauração de colônias existentes.
   - [x] Preparar sprites individuais e catálogo de aparências exclusivas por classe, com suporte a variantes por raridade.
 - [x] F10.03 Substituir placeholders sem alterar regras do jogo.
@@ -195,7 +200,7 @@ Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verifi
   - [x] Arrastar criaturas no mapa, escolher destino ou fonte e validar as ordens no servidor.
   - [x] Gerar relevo por colônia, desenhar lago e serra contínuos e permitir coleta na grama junto às bordas.
   - [x] Sortear árvore, flor, pedras e mina na criação de cada colônia e conservar as coordenadas.
-  - [x] Separar o movimento de um segundo da produção de dez segundos e animar os percursos das seis espécies.
+  - [x] Separar o movimento de um segundo da produção de dez segundos e animar os percursos das 22 espécies.
   - [x] Usar os novos guerreiros bípedes e manter a arte anterior dos trabalhadores e reprodutores nos retratos e nas animações.
   - [x] Mostrar carga transportada, ganhos de estoque e efeitos locais para edifícios, evolução, reprodução e fusão.
   - [x] Sinalizar eventos confirmados com sons de interface e oferecer volumes independentes para efeitos e música.
@@ -204,7 +209,28 @@ Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verifi
   - [x] Registrar a distribuição livre de Astounding Habitarium conforme informação do usuário.
   - [x] Substituir definitivamente a gravação de 48 s do Sound por Astounding Habitarium.
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
-  - [ ] Refazer a interface para reduzir o excesso de informações na tela. Aguardar as orientações do usuário.
+  - [ ] Refazer a interface para reduzir o excesso de informações na tela.
+  - [x] Integrar nível, XP e barra de progresso à borda inferior do mapa.
+  - [x] Abrir o Bestiário pelo ícone de fichas de espécies na lateral direita do mapa.
+  - [x] Abrir Suas criaturas pelo ícone de besouro no mapa e manter os atalhos de gestão da colônia.
+  - [x] Selecionar ovos disponíveis por ícone de raridade e agrupar cada anúncio próprio em um cartão quadrado.
+  - [x] Abrir o Mercado de ovos pelo ícone de loja abaixo da mochila, preservando os controles e o histórico.
+  - [x] Substituir a lista lateral de ovos por uma mochila com inventário em grade à direita do mapa.
+  - [x] Exibir retrato e chance de cada resultado da fusão, estilizar Cancelar e fechar a janela por clique externo.
+  - [x] Abrir a fusão pelo ícone colorido Convergência, flutuante no centro da borda direita do mapa.
+  - [x] Separar as chances e os tempos de incubação por raridade, com ícones de ovos e retratos das espécies comuns possíveis.
+  - [x] Escolher e confirmar o ovo dentro do menu flutuante da incubadora.
+  - [x] Exibir os seletores dentro do menu flutuante do ninho ao clicar em **Escolher pais e reproduzir**.
+  - [x] Pausar ao ocultar a aba e retomar do mesmo ponto ao voltar se a música estiver ativada.
+  - [x] Iniciar a trilha ao abrir a página e lembrar a escolha do jogador ao desativá-la.
+  - [x] Abrir os ajustes de som pelo ícone de alto-falante flutuante abaixo da barra de materiais.
+  - [x] Integrar os cinco materiais à borda superior do mapa, com quantidade e capacidade.
+  - [x] Integrar Exploração e defesa ao mapa e exibir retratos e atributos na seleção da equipe.
+  - [x] Exibir atributos com ícones, descrições e bônus de energia por gene no menu da criatura.
+  - [x] Integrar Pesquisa e evolução ao mapa com o elixir roxo e colocar pesquisas concluídas no fim.
+  - [x] Abrir Progresso da colônia pelo pergaminho no mapa e listar as missões concluídas ao final.
+  - [x] Reunir as seis estruturas e seus custos no menu Construir na lateral direita do mapa, mantendo o posicionamento e o tutorial.
+  - [x] Mostrar a bússola de Primeiros passos no mapa somente enquanto houver etapas pendentes.
   - [x] Guiar construção da casa e do laboratório, resgate de metas e pesquisa de Logística conforme o progresso real.
   - [x] Permitir seleção de célula e construção pelo teclado com foco visível, indicação de terreno e cancelamento.
   - [x] Abrir o menu contextual de construções por clique direito, toque prolongado e Shift + F10.
@@ -244,9 +270,17 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 ## 8. Registro de progresso (manter atualizado)
 
-- Fase atual: F10 — revisão da interface
-- Próxima tarefa: F10.05
-- Ordem de execução: F09.04, F09.05 e F09.06 antes da F11.
+**Em andamento — F10.05.** A revisão de interface, acessibilidade, tutorial, câmera e desempenho móvel continua aberta. O protótipo 0.7 usa o protocolo 1 e as regras de reprodução v10.
+
+| Área | Estado atual |
+| --- | --- |
+| Colônia | Materiais no topo, XP na base e atalhos no mapa. O ninho e a incubadora concentram os seletores. |
+| Automação | A fila da mina permite coleta temporária. Transportadores consideram o espaço reservado por cargas em trânsito. A espera recupera energia. |
+| Criaturas | 22 espécies em quatro classes. O menu mostra atributos e bônus por gene. Bjorn é o segundo carregador raro. |
+| Reprodução | Cinco resultados raros equiprováveis. Com dois pais comuns, cada espécie rara representa 1% de todos os ovos. |
+| Manutenção | Oito arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
+
+Antes da F11, permanecem abertas a validação em dispositivo físico e rede local (F09.04), a revisão de balanceamento (F09.05) e a revisão dos recursos visuais e sonoros (F09.06). O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
 
 ### Histórico de execução
 
@@ -478,13 +512,13 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 #### 27/12/2026 — F10.02 Sprites e catálogo
 
-- [Atlas da colônia](docs/sprites.html) e [prévia](docs/previa-colonia.png). Quatro folhas PNG criadas com base na prancha aprovada, seis PNGs individuais e um SVG de terrenos. São 40 quadros estáticos, incluindo sete edifícios, cinco fontes, cinco raridades de ovos, casca, doze ícones, seis criaturas e quatro terrenos. Um desenho por edifício, com nível indicado separadamente na integração.
+- [Atlas da colônia](docs/sprites.html) e prévia. Quatro folhas PNG criadas com base na prancha aprovada, seis PNGs individuais e um SVG de terrenos. São 40 quadros estáticos, incluindo sete edifícios, cinco fontes, cinco raridades de ovos, casca, doze ícones, seis criaturas e quatro terrenos. Um desenho por edifício, com nível indicado separadamente na integração.
 - client/src/sprites.ts separa as variantes por espécie, classe e raridade. Musguito lenhador, Lumifox mineiro, Aquafin de seda, Cristalume lunar, Estelisco vespa e Brasecub formiga. As ferramentas ilustram as aparências e não restringem tarefas. A primeira versão tem uma aparência por espécie.
 - A leitura direta de pixels de arquivos locais foi bloqueada pelo navegador. Usados PNGs em memória para medir as margens e exportar os quadros. Edge em 390 e 1280 px confirmou carregamento, fundo e escala sem estouro horizontal. Ajustado posicionamento na cena ilustrativa. Após correções no lint, passaram lint, tipos, build e 57/57 testes em PostgreSQL isolado. Próxima tarefa F10.03.
 
 #### 27/12/2026 — F10.03 Integração dos sprites
 
-- [Captura do mapa inicial](docs/mapa-inicial.png). O cliente desenha terrenos, fontes, edifícios e criaturas com as novas folhas. Contador em células compartilhadas, prioridade para o indivíduo selecionado e número nas melhorias. Painéis de recursos, construção, criaturas, bestiário, ovos e mercado usam os mesmos quadros. Sem mudança de regras ou de dados persistentes.
+- Captura do mapa inicial. O cliente desenha terrenos, fontes, edifícios e criaturas com as novas folhas. Contador em células compartilhadas, prioridade para o indivíduo selecionado e número nas melhorias. Painéis de recursos, construção, criaturas, bestiário, ovos e mercado usam os mesmos quadros. Sem mudança de regras ou de dados persistentes.
 - O servidor libera apenas as rotas explícitas dos módulos e das cinco folhas, com tipos MIME verificados. As imagens carregam independentemente. Na falha de uma folha, o mapa conserva o desenho de reserva daquela categoria.
 - Lint, tipos, build, git diff --check e 57/57 testes passaram em PostgreSQL temporário. Edge em 390 e 1280 px confirmou 196 terrenos, seis objetos da colônia inicial, três criaturas, ícones, seleção e zoom. Teste com duas contas confirmou visita sem criaturas privadas, revogação e reconexão. Com todas as imagens bloqueadas, a lista e o mapa permaneceram visíveis. Sem teste físico nem validação visual de todas as raridades no mercado.
 - Servidor local reiniciado. HTTP 200 nos módulos e folhas, WebSocket em modo de contas. A próxima tarefa é F10.04. Animações, efeitos e áudio seguem pendentes.
@@ -631,7 +665,7 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 #### 28/12/2026 — F10.04, investigação da origem da trilha de 48 s
 
-- [ ] Localizar a gravação original ou o anexo da sessão do Sound de 27/12/2026. Nome, extensão, caminho de origem e identificador do áudio continuam desconhecidos.
+- Busca encerrada por substituição, conforme F10.04. A gravação original da sessão do Sound de 27/12/2026 não foi localizada. Nome, extensão, caminho de origem e identificador do áudio continuam desconhecidos.
 - O commit `ed13cee` previa música genericamente. A primeira referência à gravação aparece em `c705f75` (WIP 3, 27/12/2026 às 21h08, UTC−3), no ROADMAP.md daquela revisão, linhas 184 e 489. O registro atribui a geração ao Sound e informa que a sessão não permitiu transferir o arquivo. O WAV silencioso da linha 495 serviu apenas ao teste de repetição. Em `2c52b7a` a transferência continuava pendente.
 - A pesquisa por nomes, referências e assinaturas de áudio não localizou a faixa nos arquivos atuais nem nos 223 objetos de conteúdo do Git. Os seis commits e as duas branches locais foram conferidos. As pontas de main e update-0.1.0 coincidem com as do remoto. Os registros locais de sessões deste projeto começam após o commit e não identificam o áudio. Nenhuma faixa foi criada, reproduzida ou integrada nesta investigação.
 
@@ -649,6 +683,158 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 #### 28/12/2026 — Reabertura da F10.05
 - O usuário solicitou a revisão da interface devido ao excesso de informações na tela. As subtarefas já concluídas foram preservadas. Apenas o roadmap foi alterado, sem execução de testes a pedido do usuário.
+
+#### 28/12/2026 — F10.05, materiais no mapa
+- A faixa de materiais passou para a parte superior da moldura do mapa, fora da área de rolagem e zoom. Em telas menores, os ícones identificam os materiais e os nomes permanecem disponíveis para leitores de tela. Testes adiados a pedido do usuário.
+
+#### 28/12/2026 — F10.05, som integrado ao mapa
+- O alto-falante à direita dos materiais abre as opções sobre o mapa. O painel fecha pelo ícone, por clique externo ou com Esc. Mantidos os controles de efeitos, música e volume. Testes adiados a pedido do usuário.
+
+#### 28/12/2026 — F10.05, posição do alto-falante
+- Conforme a referência do usuário, o ícone preto flutua sem fundo no canto superior direito do mapa, abaixo dos materiais. O painel abre abaixo do ícone. Testes adiados a pedido do usuário.
+
+#### 28/12/2026 — F10.05, música automática
+- Música ativada por padrão, com preferência persistida por navegador e controle na entrada e no mapa. O jogo deixou de pausar por troca de aba ou desconexão. Se o navegador suspender o áudio, uma interação tenta liberá-lo. Testes adiados a pedido do usuário.
+
+#### 28/12/2026 — F10.05, pausa por troca de aba
+- A pausa automática preserva a posição e a preferência do jogador. A música desativada manualmente permanece desligada ao voltar. Testes adiados a pedido do usuário.
+
+#### 28/12/2026 — F10.05, início da música sem abrir o painel
+- A trilha usa o reprodutor nativo, independente do contexto dos efeitos. O jogo tenta iniciar a reprodução na abertura da página e, se bloqueada, tenta novamente com cliques, toques ou teclas antes do processamento dos controles do mapa. A preferência manual e a pausa por aba continuam valendo. Testes adiados a pedido do usuário.
+
+#### 28/12/2026 — F10.05, escolha de pais no ninho
+- Cada ninho livre apresenta os dois seletores, a prévia de chances e o botão de geração. A lateral mantém o acompanhamento dos ovos e um atalho para a janela de fusão. O menu de criatura permite preparar cada ação separadamente.
+- Build, lint, typecheck e três testes de genética passaram. No Edge com colônia simulada, foram verificados o foco pelo menu do ninho, o bloqueio de pais repetidos, as coordenadas do segundo ninho, a ocultação dos campos durante a ocupação e a fusão sem ninho com vaga livre.
+
+#### 28/12/2026 — F10.05, reprodução dentro do menu flutuante
+- Corrigida a posição dos seletores conforme as referências do usuário. A escolha dos pais ocupa o próprio menu, com retorno às ações do ninho. O painel abaixo do mapa permanece reservado à incubadora.
+- Build, lint, typecheck e dois testes de genética passaram. No Edge com colônia simulada, conferidos o menu aberto sem rolagem da página, o retorno, a geração no ninho selecionado, a ocupação, o atalho de criatura, a incubadora e a fusão.
+
+#### 28/12/2026 — F10.05, chances e incubação no ninho
+- Cada raridade tem uma linha com ícone e percentual e outra com o tempo de incubação. Cada espécie possível no caso comum tem retrato, classe e chance condicional. A mutação por gene aparece separadamente. Regras do servidor preservadas.
+- Build, lint, typecheck e dois testes de probabilidades passaram. No Edge a 390 × 844 px com colônia simulada, conferidos os cinco ovos, os retratos de Aquafin e Lumifox, os percentuais e a ausência de rolagem horizontal.
+
+#### 28/12/2026 — F10.05, atalho de fusão no mapa
+- O ícone de fusão usa o estilo do alto-falante e permanece centralizado na borda direita durante o zoom e a rolagem. A lateral mantém os ovos e o menu de criatura preserva seu atalho.
+- Build, lint e typecheck passaram. No Edge com colônia simulada, conferidos posicionamento, fundo transparente e abertura e fechamento da janela com os dois seletores em larguras internas de 492 e 1256 px.
+
+#### 28/12/2026 — F10.05, ícone de fusão
+- Aplicada a opção 01, Convergência. Desenho e gradientes conferidos com a prévia de 24 px. Mantidos o botão transparente de 44 px, a posição e a ação de abertura da fusão.
+
+#### 28/12/2026 — F10.05, resultados da fusão
+- A janela usa as mesmas linhas de probabilidade do ninho. Cancelar segue o formato de Fundir em verde claro. Clicar fora fecha a janela.
+- Build, lint, typecheck e dois testes de fusão passaram. Em colônia simulada no Edge, conferidos os três resultados de Musguito e Aquafin, a troca de par, os botões e os cliques interno e externo em larguras internas de 492 e 1256 px.
+
+#### 28/12/2026 — F10.05, cores de Cancelar
+- [x] Aplicar as cores solicitadas ao botão Cancelar da fusão e manter o fundo em tom rosado ao passar o mouse.
+
+#### 28/12/2026 — F10.05, mochila de ovos
+- A mochila abaixo do ícone de fusão mostra o total de ovos e abre uma grade por ovo com ícone, raridade, estado e detalhes da seleção. Ninhos em produção aparecem separadamente. A incubação e o mercado mantêm os fluxos existentes.
+- Build, lint, typecheck e dois testes de genética passaram. No Edge com colônia simulada, em larguras internas de 492 e 1256 px, conferidos o estado vazio, as cinco raridades, ovos guardados, anunciados e incubando, a seleção após mudanças na lista e o fechamento por botão e clique externo.
+
+#### 28/12/2026 — F10.05, loja no mapa
+- O Mercado de ovos saiu da lateral e passou para uma janela aberta pelo ícone de loja. Mantidos saldo, anúncios paginados, compra, venda, prévia da taxa, retirada e histórico. O acesso segue as mesmas condições de conta e disponibilidade.
+- Build, lint, typecheck e dois testes de mercado passaram. No Edge em larguras internas de 492 e 1256 px, foram verificados a posição, abertura, fechamento, saldo, histórico, navegação e comandos de compra, anúncio e retirada com dados simulados.
+
+#### 28/12/2026 — F10.05, retirada de anúncio
+- [x] Compartilhar largura, espaçamento, tipografia, cores e efeito ao passar o mouse entre **Retirar anúncio** no mercado e **Cancelar** na fusão.
+
+#### 28/12/2026 — F10.05, seleção visual de ovos e cartões de venda
+- A grade de venda mantém os números da mochila e exclui ovos em incubação ou anunciados. Cada cartão de anúncio próprio reúne ícone, raridade, preço, taxa, líquido e retirada.
+- Build, lint, typecheck e dois testes de mercado passaram. No Edge com mercado simulado, foram conferidos a grade vazia, a filtragem, a seleção persistente, os valores, os cartões quadrados e os IDs enviados ao anunciar e retirar.
+
+#### 28/12/2026 — F10.05, janela de criaturas
+- O painel lateral Suas criaturas foi movido para uma janela aberta pelo besouro acima da fusão. Em mapas de até 330 px o ícone fica ao lado do som. A janela mantém ocupação, lista, atividades, tarefas, transporte, depósitos e mina. Os atalhos de construções e do tutorial foram atualizados.
+- Build, lint, typecheck e dois testes de criaturas passaram. No Edge com colônia simulada em larguras de 496 e 1256 px, conferidos seleção, atribuição de tarefa, bloqueio para reprodutor, foco pelo teclado, atalhos de casa e depósito, clique externo e retorno ao mapa para movimentação.
+
+#### 28/12/2026 — F05.04, recuperação de energia durante transporte
+- [x] Corrigir a espera permanente de criaturas exaustas com carga iniciada fora do segundo inteiro. A energia volta a subir no ciclo geral sem alterar a duração da descarga ou descartar materiais.
+- O teste de regressão reproduziu energia zero antes da correção. Após a mudança, cinco testes de transporte e simulação, build, lint e typecheck passaram. Após reiniciar o servidor, a colônia existente registrou a entrega das 12 pedras e a liberação do carregador sem ajuste manual do banco.
+
+#### 28/12/2026 — F10.05, incubação no menu da construção
+- A ação Incubar ovo abre a grade dentro do próprio menu. Os ovos disponíveis mostram número da mochila, ícone, raridade e duração. Removido o painel abaixo do mapa.
+- Build, lint, typecheck e dois testes de genética passaram. No Edge com duas incubadoras simuladas e larguras internas de 496 e 1256 px, foram conferidos o estado vazio, o retorno ao menu, a filtragem, a remoção do ovo selecionado, o ID e as coordenadas do comando e a ocupação após atualização.
+
+#### 28/12/2026 — F10.05, Bestiário no mapa
+- A opção 05, Fichas de espécies, abre o Bestiário acima do besouro ou junto ao som em mapas estreitos. A janela mantém o contador, retratos, classes, raridades, genes e origem das criaturas.
+- Build, lint e typecheck passaram. No Edge com colônia simulada, foram conferidos os atalhos sem sobreposição em quatro larguras de mapa, a atualização do contador, a origem e o fechamento por botão e clique externo.
+
+#### 28/12/2026 — F10.05, experiência na moldura do mapa
+- O nível, a barra de experiência e a meta de XP ficam na faixa inferior, fora da área de zoom. Até 400 px de largura, a barra ocupa uma linha própria.
+- Build, lint e typecheck passaram. Em colônia simulada no Edge, verificados o progresso, a mudança de nível, o zoom e a disposição em quatro larguras de mapa.
+
+#### 28/12/2026 — F10.05, bússola do tutorial
+- Primeiros passos abre por uma bússola no canto superior esquerdo do mapa. O contador, as orientações e as ações foram mantidos. A bússola desaparece após os dois resgates e a pesquisa de Logística.
+- Build, lint, typecheck e dois testes de progressão passaram. No Edge com colônia simulada foram verificados abertura, fechamento, atalhos, resgate, pesquisa e ocultação após a terceira etapa.
+
+#### 28/12/2026 — F10.05, menu de construção
+
+- O ícone 02 (Casa nova) abre o menu no canto superior esquerdo do mapa. A escolha fecha a janela e mantém a seleção de terreno existente.
+- Build, lint, typecheck e dois testes de progressão passaram. No Edge com colônia simulada em 496 e 1256 px, foram verificados os seis ícones e custos, foco, comando de construção pelo teclado, cancelamento, clique externo e tutorial.
+
+#### 28/12/2026 — F10.05, posição do atalho Construir
+
+- Atalho movido para baixo do mercado, ao lado dele em mapas de até 460 px. Verificados limites e ausência de sobreposição em oito larguras com todos os atalhos visíveis no Edge.
+
+#### 28/12/2026 — F10.05, missões no mapa
+
+- O pergaminho 01 sem marca de seleção abre a janela de progresso. As missões concluídas com XP a receber precedem as já resgatadas. O centro e o tutorial apontam para a mesma janela.
+- Build, lint, typecheck e dois testes de progressão passaram. No Edge com colônia simulada, foram verificados abertura, ordenação, envio de claim, fechamento externo e posição do ícone em dez larguras de mapa.
+
+#### 28/12/2026 — F10.05, resumo de progresso
+
+- [x] Exibir apenas os desbloqueios acima das missões, sem repetir o XP restante para o próximo nível. A barra do mapa e as recompensas foram preservadas.
+
+#### 28/12/2026 — F10.05, pesquisa e evolução no mapa
+
+- O elixir 01 sem estrela abre a janela com pesquisas, evolução, refino e feira. Os atalhos do laboratório usam a mesma janela. Itens concluídos ficam após os pendentes.
+- Build, lint, typecheck e três testes de progressão passaram. No Edge com colônia simulada, conferidos posicionamento do ícone em dez larguras, abertura, cartões, comando de pesquisa, ordenação e clique externo.
+
+#### 28/12/2026 — F10.05, exploração e defesa no mapa
+
+- A opção 02, mapa com X vermelho sem escudo, abre a janela com equipe, achados, encontros e último relatório. Retratos clicáveis acompanham nome, vida, ataque, defesa e habilidade. A torre e o menu de criatura abrem a mesma janela.
+- Build, lint, typecheck e cinco testes de combate passaram. No Edge com colônia simulada, verificados posicionamento em doze larguras de mapa, retratos, seleção, envio do comando de batalha e fechamento externo.
+
+#### 28/12/2026 — F05.04, estoque cheio durante transporte
+
+- Retiradas consideram cargas em trânsito por material. Se o centro encher e houver outro material disponível, o transportador ativo pode devolver o excedente ao depósito com espaço antes de buscar o próximo recurso. Sem espaço para a devolução, preserva a carga.
+- Dois testes reproduziram o bloqueio e a disputa pela última vaga antes da correção. Após o ajuste, passaram os 34 testes de criaturas, incluindo retomada, entrega parcial e simulação offline, além de build, lint e typecheck.
+
+#### 28/12/2026 — F05.04, recuperação durante a espera
+
+- A espera por cristais, materiais e espaço no centro recupera até 4 pontos por ciclo geral, respeitando a energia máxima e os custos de percurso na mina.
+- Os dois cenários relatados falharam antes da correção. Passaram build, lint, typecheck e 37 testes de criaturas, incluindo espera com carga em fases inteiras e fracionárias.
+
+#### 28/12/2026 — F05.04, fila de mineração e coleta temporária
+
+- A mina distribui as unidades disponíveis por ordem de entrada. Quem extrai vai ao fim da fila. Os demais coletam um material acessível com espaço no centro ou recuperam energia quando não há alternativa. A entrega pendente é preservada e uma nova ordem manual para outra tarefa cancela a fila.
+- Build, lint, typecheck e 39 testes de criaturas passaram, incluindo disputa, retomada, troca manual e simulação offline. O Edge com colônia simulada confirmou o texto da fila, a tarefa principal no seletor e o envio de uma nova ordem.
+
+#### 28/12/2026 — F05.04, energia por raridade, nível e genes
+
+- A tabela em energy.config.ts vale para todas as classes. Afinidade e forma diferentes do padrão da espécie conferem +1 cada. A restauração preserva saldos válidos. Nascimentos e fusões usam os genes herdados para iniciar com energia completa.
+- Build, lint, typecheck e 70 testes de criaturas, genética e progressão passaram. O Edge com colônia simulada confirmou energia atual/máxima e o bônus genético no menu.
+
+#### 28/12/2026 — F10.05, atributos das criaturas
+
+- O menu exibe vida, ataque, defesa, velocidade, energia, redução do tempo por raridade e bônus por gene. Suas criaturas e a equipe de expedição reaproveitam os ícones.
+- Build, lint, typecheck e dois testes de energia e combate passaram. No Edge com colônia simulada, verificados os sete ícones, dados com e sem bônus, lista, equipe e larguras de 284 e 360 px.
+
+#### 28/12/2026 — F10.02, Bjorn
+
+- Espécie 22, carregador raro com genes fundadores cristal e besouro. A versão 10 de reprodução inclui Bjorn entre cinco resultados raros, preservando as probabilidades de raridade e os ovos já gerados. Atributos seguem Marol. Retrato e caminhada foram adicionados ao final das folhas existentes.
+- Build, lint, typecheck e 72 testes de criaturas, genética, sprites e combate passaram. Conferidos o retrato, os três quadros e o menu e bestiário no Edge com colônia simulada.
+
+#### 28/12/2026 — Limpeza do projeto
+
+- [x] Remover 127 arquivos auxiliares da raiz de `dist/` e a pasta vazia `tools/`. Preservar os módulos compilados e o PDF mestre.
+- [x] Retirar do índice do Git os 20 arquivos de dependências instaladas e manter a instalação local. Verificados o inventário, as dependências e a tipagem.
+- [x] Retirar seis estudos e capturas antigos da documentação e atualizar os links. Os originais permanecem no histórico do Git.
+
+#### 28/12/2026 — Revisão da documentação
+
+- [x] Sincronizar README.md, docs/SISTEMA.md e o resumo de progresso com o catálogo de 22 espécies, as regras v10, os oito arquivos de configuração, os atalhos do mapa e a limpeza do projeto.
+- [x] Validar as referências locais e conferir no servidor a distribuição interna da faixa rara. Cada uma das cinco espécies recebeu 2.000 dos 10.000 resultados possíveis. Verificados os três tempos de carregamento do Bjorn.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

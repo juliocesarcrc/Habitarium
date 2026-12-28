@@ -1,13 +1,19 @@
 # Plano de arte das criaturas
 
-O [atlas](sprites.html) permite comparar os retratos em tamanho de jogo e alternar o fundo. As sete artes existentes são as bases. As 14 novas variantes usam cores provisórias e os cinco carregadores recebem uma mochila. A arte final fica para F10.
+O [atlas](sprites.html) permite comparar os retratos em tamanho de jogo e alternar o fundo. As sete artes existentes são as bases. As 14 novas variantes usam cores provisórias e os cinco carregadores dessas variantes recebem uma mochila. Bjorn usa arte própria.
 
 | Classe | Comum | Incomum | Rara | Épica | Lendária |
 | --- | --- | --- | --- | --- | --- |
-| Carregador | Cargol | Trévol | Marol | Nébul | Auréol |
+| Carregador | Cargol | Trévol | Marol e Bjorn | Nébul | Auréol |
 | Trabalhador | Lumifox e Musguito | Brotim | Azurim | Ametilo | Solário |
 | Reprodutor | Aquafin | Folina | Cristalume | Violeta | Aurora |
 | Guerreiro | Bronzim | Brasecub | Zafiro | Noctis | Estelisco |
+
+## Bjorn
+
+![Bjorn, carregador raro](../client/assets/creatures/bjorn.png)
+
+Besouro-rinoceronte azul-gelo com chifre de cristal, detalhes dourados e bolsas de carga. O retrato e os três quadros de caminhada foram adaptados da imagem fornecida `Besouro_Azul_Aventureiro_com_Cristais.png`. O identificador `bjorn` ocupa a posição 22 nas duas folhas. Os genes fundadores são cristal e besouro.
 
 ## Direção para F10
 

@@ -137,8 +137,7 @@ export function hatch(p: Player, now: number) {
 	p.eggs = p.eggs.filter((e) => {
 		if (e.readyAt === null || e.readyAt > now) return true;
 		p.creatures.push({
-			...individual(e.species, p.creatures.length, e.id),
-			genes: e.genes,
+			...individual(e.species, p.creatures.length, e.id, e.genes),
 			origin: {
 				method: "breed",
 				version: e.version,

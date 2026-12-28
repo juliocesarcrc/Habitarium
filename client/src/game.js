@@ -51,13 +51,16 @@ document.getElementById("visit").addEventListener("close", () => {
 });
 loadArt(refreshMaps).then(() => {
 	for (const btn of document.querySelectorAll("[data-tool]")) {
-		const icon = badge("colony", btn.dataset.tool, 28);
+		const icon = badge("colony", btn.dataset.tool, 48);
 		if (icon) {
 			btn.firstChild.textContent = btn.firstChild.textContent.slice(1);
 			btn.prepend(icon);
 		}
 	}
 	if (state) renderUI();
+	if (buildingMenu.open && !element("nest-parents").hidden)
+		showChances(selectedNest());
+	if (buildingMenu.open && !element("incubation").hidden) renderIncubation();
 });
 let selectedCreatureId = null;
 let walkOrder = null;
@@ -144,6 +147,11 @@ const {
 	}
 	if (msg.type === "reported" || msg.type === "error" || msg.type === "notice")
 		element("community-status").textContent = msg.message;
+	if (
+		(msg.type === "notice" || msg.type === "error") &&
+		element("egg-trades").open
+	)
+		element("market-status").textContent = msg.message;
 	if (msg.type === "market") {
 		marketData = msg;
 		renderTrades();
@@ -155,7 +163,6 @@ const {
 		buildingMenu.close();
 		creatureMenu.close();
 		walkOrder = null;
-		sound.pause();
 		effects.clear();
 		travel.clear();
 		dragPreview = null;
@@ -164,6 +171,17 @@ const {
 		marketData = null;
 		element("chat-lines").replaceChildren();
 		element("report-dialog").close();
+		element("fusion-dialog").close();
+		element("egg-inventory").close();
+		bestiaryDialog.close();
+		expeditionDialog.close();
+		researchDialog.close();
+		missionsDialog.close();
+		buildDialog.close();
+		guide.close();
+		workerPanel.close();
+		element("egg-trades").close();
+		selectedEggId = null;
 	}
 	if (msg.message) notice(msg.message);
 });
@@ -690,15 +708,13 @@ function renderUI() {
 	if (!state) return;
 	renderExpedition();
 	renderProgression();
-	document.getElementById("level").textContent =
-		`NÍVEL ${state.level} · ${state.xp} XP`;
 
 	document.getElementById("resources").innerHTML = Object.entries(
 		resourceLabels,
 	)
 		.map(
 			([k, v]) =>
-				`<div class="resource"><span>${v[0]}</span>${v[1]}: ${state.resources[k] || 0}/${state.capacity}</div>`,
+				`<div class="resource" title="${v[1]}"><span aria-hidden="true">${v[0]}</span><b>${v[1]}</b><strong>${state.resources[k] || 0}<small>/${state.capacity}</small></strong></div>`,
 		)
 		.join("");
 	document.getElementById("creature-count").textContent =
@@ -718,20 +734,18 @@ function renderUI() {
 		!!state.progression &&
 		!!state.expedition &&
 		!!state.exchange;
-	element("worker-panel").hidden = !hasWorkers;
-	element("breeding-panel").hidden = !hasGenetics;
-	element("discovery-count").parentElement.hidden = !hasGenetics;
+	element("open-creatures").hidden = !hasWorkers;
+	if (!hasWorkers) workerPanel.close();
+	element("open-eggs").hidden = !hasGenetics;
+	element("open-fusion").hidden = !hasGenetics;
+	element("open-bestiary").hidden = !hasGenetics;
+	if (!hasGenetics) bestiaryDialog.close();
 	if (hasWorkers) renderCreatures();
 	renderPlayers();
 	if (!hasGenetics) return;
-	const parents = state.creatures.map((c, i) => [
-		c.id,
-		`${speciesData[c.species]?.name || c.species} #${i + 1} (${c.role})`,
-	]);
-	tradeChoices(element("parent-a"), parents, "Sem criaturas");
-	tradeChoices(element("parent-b"), parents, "Sem criaturas", 1);
-	showChances();
-	renderBestiary();
+	if (element("fusion-dialog").open) showFusion();
+	renderEggs();
+	if (bestiaryDialog.open) renderBestiary();
 }
 function renderPlayers() {
 	renderTrades();
@@ -851,6 +865,11 @@ setupCamera(
 			moving = false;
 		} else if (tool !== "select") {
 			buildAt(t);
+		} else {
+			const facility = state.buildings.find(
+				(b) => ["ninho", "incubadora"].includes(b.type) && sameTile(b, t),
+			);
+			if (facility) return openBuildingMenu(facility, buildingScreen(facility));
 		}
 		selected = t;
 		renderSelection();
@@ -859,9 +878,16 @@ setupCamera(
 	creatureDrag,
 	openMapMenu,
 );
+const buildDialog = element("build-dialog");
+const buildButton = element("open-build");
+buildButton.onclick = () => buildDialog.showModal();
 document.querySelectorAll("[data-tool]").forEach((btn) => {
 	btn.setAttribute("aria-pressed", String(btn.dataset.tool === tool));
 	btn.addEventListener("click", () => {
+		if (buildDialog.open) {
+			buildDialog.close();
+			mapViewport.focus({ preventScroll: true });
+		}
 		guidedTool = null;
 		if (walkOrder) {
 			walkOrder = null;
@@ -881,20 +907,22 @@ document.querySelectorAll("[data-tool]").forEach((btn) => {
 		notice(
 			tool === "select"
 				? "Modo de seleção."
-				: `Selecione um quadrado vazio para construir: ${tool}.`,
+				: `Toque na grama livre para construir ${buildingNames[tool]}.`,
 		);
 	});
 });
 document
 	.getElementById("collect")
 	.addEventListener("click", () => sendAction({ type: "collect" }));
-document.getElementById("fuse").addEventListener("click", () => {
+element("open-fusion").onclick = () => openFusion();
+element("fuse").onclick = () => {
 	sendAction({
 		type: "fuse",
-		first: document.getElementById("parent-a").value,
-		second: document.getElementById("parent-b").value,
+		first: element("fusion-a").value,
+		second: element("fusion-b").value,
 	});
-});
+	element("fusion-dialog").close();
+};
 
 function price(cost) {
 	if (!Object.values(cost).some(Boolean)) return "Sem custo";
@@ -903,6 +931,9 @@ function price(cost) {
 		.join(" · ");
 }
 function renderSelection() {
+	buildButton.classList.toggle("building-active", tool !== "select");
+	buildButton.title = tool === "select" ? "Construir" : `Construir · ${buildingNames[tool]}`;
+	buildButton.setAttribute("aria-label", buildButton.title);
 	for (const [type, cost] of Object.entries(state.costs)) {
 		document.querySelector(`[data-tool="${type}"] small`).textContent =
 			price(cost);
@@ -910,7 +941,6 @@ function renderSelection() {
 	const building =
 		selected &&
 		state.buildings.find((b) => b.x === selected.x && b.y === selected.y);
-	renderFacility(building);
 	if (buildingMenu.open) refreshBuildingMenu(building);
 	element("building-actions").hidden =
 		!building || building.type === "centro" || moving;
@@ -1028,6 +1058,47 @@ function positionMenu(dialog, { x, y }) {
 	dialog.style.left = `${Math.max(8, Math.min(left, innerWidth - dialog.offsetWidth - 8))}px`;
 	dialog.style.top = `${Math.max(8, Math.min(y - 22, innerHeight - dialog.offsetHeight - 8))}px`;
 }
+const guide = element("guide");
+const guideButton = element("open-guide");
+guideButton.onclick = () => guide.showModal();
+const expeditionDialog = element("expedition");
+function openExpedition() {
+	if (!state?.expedition) return;
+	expeditionDialog.showModal();
+	expeditionDialog.scrollTop = 0;
+}
+element("open-expedition").onclick = openExpedition;
+const researchDialog = element("research-dialog");
+function openResearch() {
+	if (!state?.progression) return;
+	researchDialog.showModal();
+	researchDialog.scrollTop = 0;
+}
+element("open-research").onclick = openResearch;
+const missionsDialog = element("missions-dialog");
+function openMissions() {
+	if (!state?.progression) return;
+	missionsDialog.showModal();
+	missionsDialog.scrollTop = 0;
+}
+element("open-missions").onclick = openMissions;
+const bestiaryDialog = element("bestiary-dialog");
+element("open-bestiary").onclick = () => {
+	renderBestiary();
+	bestiaryDialog.showModal();
+};
+const workerPanel = element("worker-panel");
+function openCreatures() {
+	if (!synced || element("open-creatures").hidden) return;
+	workerPanel.showModal();
+	workerPanel.scrollTop = 0;
+	const list = element("creatures");
+	const row =
+		list.querySelector('[aria-pressed="true"]') ?? list.querySelector("button");
+	row?.focus({ preventScroll: true });
+	row?.scrollIntoView({ block: "nearest" });
+}
+element("open-creatures").onclick = openCreatures;
 function focusPanel(panel) {
 	if (!panel) return;
 	panel.tabIndex = -1;
@@ -1053,43 +1124,46 @@ function openBuildingMenu(b, screen, confirming = false) {
 	element("building-name").textContent = buildingNames[b.type];
 	element("building-level").textContent = `Nível ${b.level} · (${b.x}, ${b.y})`;
 	element("building-info").open = false;
+	element("nest-parents").hidden = true;
+	element("incubation").hidden = true;
 	const links = element("building-links");
 	links.replaceChildren();
-	function link(title, action) {
+	function link(title, action, keepOpen = false) {
 		const button = document.createElement("button");
 		button.textContent = title;
 		button.onclick = () => {
-			buildingMenu.close();
+			if (!keepOpen) buildingMenu.close();
 			action();
 		};
 		links.append(button);
 	}
 	switch (b.type) {
 		case "centro":
-			link("Progresso da colônia", () => focusPanel(element("progression")));
+			link("Progresso da colônia", openMissions);
 			break;
 		case "casa":
-			link("Ver criaturas", () => focusPanel(element("worker-panel")));
+			link("Ver criaturas", openCreatures);
 			break;
 		case "deposito":
-			link("Organizar transporte", () => focusPanel(element("worker-panel")));
+			link("Organizar transporte", openCreatures);
 			break;
 		case "laboratorio":
-			link("Pesquisar", () => focusPanel(element("projects")));
-			link("Evoluir criatura", () =>
-				focusPanel(element("evolution-card") ?? element("worker-panel")),
-			);
+			link("Pesquisar", openResearch);
+			link("Evoluir criatura", () => {
+				const card = element("evolution-card");
+				if (!card) return openCreatures();
+				openResearch();
+				focusPanel(card);
+			});
 			break;
 		case "ninho":
-			link("Escolher pais e reproduzir", () =>
-				element("choose-parents").click(),
-			);
+			link("Escolher pais e reproduzir", () => openParents(), true);
 			break;
 		case "incubadora":
-			link("Incubar ovo", () => focusPanel(element("stored-egg")));
+			link("Incubar ovo", openIncubation, true);
 			break;
 		case "torre":
-			link("Preparar defesa", () => focusPanel(element("squad")));
+			link("Preparar defesa", openExpedition);
 			break;
 	}
 	element("building-options").hidden = confirming;
@@ -1110,7 +1184,8 @@ function refreshBuildingMenu(b) {
 		buildingMenu.close();
 		return;
 	}
-	const busy = !!facilityJob(b),
+	const job = facilityJob(b),
+		busy = !!job,
 		fixed = b.type === "centro";
 	const stock = element("building-stock");
 	stock.hidden = b.type !== "deposito";
@@ -1124,18 +1199,29 @@ function refreshBuildingMenu(b) {
 			"Permite pesquisar tecnologias e evoluir a criatura selecionada.",
 		torre:
 			"Protege a colônia contra o enxame. A defesa usa a torre de maior nível.",
-		ninho: element("facility-status").textContent,
-		incubadora: element("facility-status").textContent,
+		ninho: b.type === "ninho" ? nestStatus(b) : "",
+		incubadora: job
+			? `Ovo ${job.rarity} em incubação até ${clockTime(job.readyAt)}.`
+			: "Livre. A espécie determina a classe ao nascer.",
 	};
 	element("building-info").querySelector("p").textContent = info[b.type];
 	const special = element("building-links").firstElementChild;
 	if (b.type === "ninho" || b.type === "incubadora") {
-		special.disabled =
-			busy || (b.type === "incubadora" && element("incubate").disabled);
+		special.disabled = busy;
 		if (special.disabled) special.textContent = info[b.type];
 		else
 			special.textContent =
 				b.type === "ninho" ? "Escolher pais e reproduzir" : "Incubar ovo";
+	}
+	if (!element("incubation").hidden) {
+		if (busy) closeFacilityOptions();
+		else renderIncubation();
+	} else if (!element("nest-parents").hidden) {
+		if (busy) closeFacilityOptions();
+		else {
+			choosePair("parent");
+			showChances(b);
+		}
 	}
 	const upgrade = element("building-upgrade");
 	upgrade.hidden = fixed || b.type === "incubadora";
@@ -1178,7 +1264,20 @@ element("building-close").onclick = () => buildingMenu.close();
 element("building-info").ontoggle = positionBuildingMenu;
 window.addEventListener("resize", positionBuildingMenu);
 const creatureMenu = element("creature-menu");
-for (const dialog of [buildingMenu, creatureMenu])
+for (const dialog of [
+	expeditionDialog,
+	researchDialog,
+	missionsDialog,
+	buildDialog,
+	guide,
+	bestiaryDialog,
+	workerPanel,
+	buildingMenu,
+	creatureMenu,
+	element("fusion-dialog"),
+	element("egg-inventory"),
+	element("egg-trades"),
+])
 	dialog.addEventListener("click", (e) => {
 		const r = dialog.getBoundingClientRect();
 		if (
@@ -1219,11 +1318,61 @@ function openCreatureMenu(id, screen) {
 	task.replaceChildren(
 		...Array.from(element("task").options, (o) => o.cloneNode(true)),
 	);
-	task.value = c.transport ? "transporte" : (c.task ?? "");
+	task.value = assignedTask(c);
 	if (!creatureMenu.open) creatureMenu.showModal();
 	refreshCreatureMenu();
 	creatureMenu.scrollTop = 0;
 	return true;
+}
+function statItem(icon, label, value, description) {
+	const item = document.createElement("span");
+	item.className = "stat-item";
+	const ns = "http://www.w3.org/2000/svg";
+	const svg = document.createElementNS(ns, "svg");
+	svg.setAttribute("aria-hidden", "true");
+	const use = document.createElementNS(ns, "use");
+	use.setAttribute("href", `#stat-${icon}`);
+	svg.append(use);
+	const text = document.createElement("span");
+	text.textContent = `${label} ${value}`;
+	item.append(svg, text);
+	if (description) {
+		const note = document.createElement("small");
+		note.textContent = description;
+		text.append(note);
+	}
+	return item;
+}
+function attributes(c, stats, detailed = false) {
+	const group = document.createElement("span");
+	group.className = detailed ? "stat-grid" : "stat-line";
+	const add = (icon, label, value, description) =>
+		group.append(statItem(icon, label, value, detailed && description));
+	if (stats) {
+		add("hp", "Vida", stats.hp, "Pontos de vida em combate");
+		add("attack", "Ataque", stats.attack, "Dano base por golpe");
+		add("armor", "Defesa", stats.armor, "Reduz o dano recebido");
+	}
+	if (!c) return group;
+	if (c.speed) add("speed", "Velocidade", c.speed, c.speed === 1 ? "Casa por segundo" : "Casas por segundo");
+	add("energy", "Energia", c.maxEnergy ? `${c.energy}/${c.maxEnergy}` : c.energy, "Atual / máxima");
+	if (detailed) {
+		add("time", "Tempo", c.taskReduction ? `−${c.taskReduction}%` : "0%", "Redução por raridade");
+		const bonus = c.energyByGene;
+		const genes = c.genes;
+		const source = bonus && genes
+			? `Afinidade (${genes[0]}) +${bonus.affinity} · Forma (${genes[1]}) +${bonus.form}`
+			: "";
+		group.append(statItem("genes", "Genética", c.geneticEnergy ? `+${c.geneticEnergy} de energia máxima` : "sem bônus", source));
+	} else if (c.geneticEnergy) add("genes", "Energia genética", `+${c.geneticEnergy}`);
+	return group;
+}
+function assignedTask(c) {
+	if (c.transport) return "transporte";
+	return c.mineOrder !== undefined ? "cristal" : (c.task ?? "");
+}
+function waitingForMine(c) {
+	return c.mineOrder !== undefined && c.task !== "cristal";
 }
 function refreshCreatureMenu() {
 	const { id, owner, screen } = creatureTarget;
@@ -1241,24 +1390,23 @@ function refreshCreatureMenu() {
 		`${c.role} · ${speciesData[c.species].rarity} · Nível ${c.level}`;
 	element("creature-status").textContent = [
 		activities[c.activity],
-		`Energia ${c.energy}`,
-		c.taskReduction > 0 && `Tempo de tarefas −${c.taskReduction}%`,
 		c.transport && "Transporte ao centro",
 		c.task && resource(c.task),
+		waitingForMine(c) && "Na fila da mina",
 		c.cargo && `Carga de ${c.cargo.amount} · ${resource(c.cargo.resource)}`,
 		busy && "Aguarde a conclusão do ninho.",
 	]
 		.filter(Boolean)
 		.join(" · ");
 	const stats = state.expedition?.roster[index];
+	element("creature-attributes").replaceChildren(attributes(c, stats, true));
 	const target = c.destination ?? c.gatherAt;
 	element("creature-info").querySelector("p").textContent = [
 		`Posição (${c.position.x}, ${c.position.y})`,
 		target && `Destino (${target.x}, ${target.y})`,
-		stats &&
-			`Vida ${stats.hp} · Ataque ${stats.attack} · Defesa ${stats.armor} · ${stats.ability}`,
+		stats?.ability,
 		c.cargo?.fromDepot
-			? "A carga aguarda espaço no centro se o estoque encher."
+			? "Se o centro encher, a criatura pode devolver a carga ao depósito para transportar outro material."
 			: c.cargo &&
 				"A entrega vem primeiro. Se o estoque encher, o excedente será descartado.",
 	]
@@ -1269,6 +1417,7 @@ function refreshCreatureMenu() {
 		button.disabled = disabled;
 		button.onclick = () => {
 			creatureMenu.close();
+			if (name !== "assign" && name !== "evolve") workerPanel.close();
 			run();
 		};
 		return button;
@@ -1321,34 +1470,32 @@ function refreshCreatureMenu() {
 	evolve.querySelector("small").textContent = stage
 		? `Logística · Colônia N${stage.level} · Laboratório N${stage.lab} · ${price(stage.cost)}`
 		: "Nível máximo";
-	action(
+	const nestForPair =
+		selectedNest() ??
+		state.buildings.find((b) => b.type === "ninho" && !facilityJob(b));
+	const noPair =
+		busy ||
+		!state.creatures.some(
+			(other) => other !== c && other.activity !== "nesting",
+		);
+	const pair = action(
 		"pair",
 		() => {
-			const first = element("parent-a"),
-				second = element("parent-b");
-			first.value = id;
-			const options = state.creatures.filter(
-				(other) => other.id !== id && other.activity !== "nesting",
-			);
-			const mate =
-				options.find((other) => other.role === state.genetics.rules.breeder) ??
-				options[0];
-			if (mate) second.value = mate.id;
-			showChances();
-			focusPanel(second);
+			openBuildingMenu(nestForPair, buildingScreen(nestForPair));
+			openParents(id);
 		},
-		busy ||
-			!state.creatures.some(
-				(other) => other !== c && other.activity !== "nesting",
-			),
-	).hidden = !state.genetics;
+		noPair || !nestForPair,
+	);
+	pair.hidden = !state.genetics;
+	pair.textContent = nestForPair ? "Reproduzir no ninho" : "Sem ninho livre";
+	action("fusion", () => openFusion(id), noPair).hidden = !state.genetics;
 	const member = squad.has(id);
 	const full = !member && squad.size >= 3;
 	action("team", () => {
 		if (member) squad.delete(id);
 		else if (!full) squad.add(id);
 		renderExpedition();
-		focusPanel(element("squad"));
+		openExpedition();
 	}).textContent = member
 		? "Retirar da equipe"
 		: full
@@ -1446,14 +1593,15 @@ function renderCreatures() {
 			const portrait = badge("creatures", c.species, 42);
 
 			label.textContent = `${speciesData[c.species].name} #${i + 1} · ${speciesData[c.species].rarity} · N${c.level}`;
-			info.textContent = `${c.role} · ${activities[c.activity]} · Energia ${c.energy}${c.cargo ? ` · ${c.cargo.amount} ${c.cargo.resource}` : c.task ? ` · ${c.task}` : ""}`;
+			info.textContent = `${c.role} · ${activities[c.activity]}${c.cargo ? ` · ${c.cargo.amount} ${c.cargo.resource}` : c.task ? ` · ${c.task}` : ""}`;
+			if (waitingForMine(c)) info.append(" · Na fila da mina");
 			if (workClocks.has(c.id)) {
 				const timer = document.createElement("span");
 				timer.dataset.work = c.id;
 				timer.textContent = workText(c.id, performance.now());
 				info.append(timer);
 			}
-			label.append(info);
+			label.append(info, attributes(c, state.expedition?.roster[i]));
 			row.replaceChildren(...(portrait ? [portrait, label] : [label]));
 			if (existing.has(c.id)) return row;
 			const id = c.id;
@@ -1511,7 +1659,7 @@ function renderCreatures() {
 	if (canWork) {
 		const rule = state.transportRules[active.role];
 		info.textContent = `Depósito → centro · até ${rule.amount} unidades por viagem · ${active.loadingSeconds.toLocaleString("pt-BR")} s para carregar.`;
-		task.value = active.transport ? "transporte" : (active.task ?? "");
+		task.value = assignedTask(active);
 	} else task.selectedIndex = -1;
 }
 element("task").onchange = (event) => {
@@ -1524,84 +1672,216 @@ element("task").onchange = (event) => {
 	renderCreatures();
 };
 
-function showChances() {
+function selectedNest() {
+	return (
+		!moving &&
+		selected &&
+		state.buildings.find(
+			(b) => b.type === "ninho" && sameTile(b, selected) && !facilityJob(b),
+		)
+	);
+}
+function openParents(preferred) {
+	const nest = selectedNest();
+	if (!buildingMenu.open || !nest) return;
+	element("building-options").hidden = true;
+	element("nest-parents").hidden = false;
+	element("nest-parents").querySelector("details").open = false;
+	choosePair("parent", preferred);
+	showChances(nest);
+	positionBuildingMenu();
+	buildingMenu.scrollTop = 0;
+	element(preferred ? "parent-b" : "parent-a").focus({ preventScroll: true });
+}
+function closeFacilityOptions() {
+	element("nest-parents").hidden = true;
+	element("incubation").hidden = true;
+	element("building-options").hidden = false;
+	const button = element("building-links").firstElementChild;
+	(button.disabled ? element("building-close") : button).focus({
+		preventScroll: true,
+	});
+	positionBuildingMenu();
+}
+element("nest-back").onclick = closeFacilityOptions;
+element("incubator-back").onclick = closeFacilityOptions;
+element("nest-parents").querySelector("details").ontoggle =
+	positionBuildingMenu;
+function choosePair(prefix, preferred) {
+	const first = element(`${prefix}-a`);
+	const second = element(`${prefix}-b`);
+	const choices = state.creatures.flatMap((c, i) =>
+		c.activity === "nesting"
+			? []
+			: [
+					[
+						c.id,
+						`${speciesData[c.species]?.name || c.species} #${i + 1} (${c.role})`,
+					],
+				],
+	);
+	tradeChoices(first, choices, "Sem criaturas livres");
+	tradeChoices(second, choices, "Sem criaturas livres", 1);
+	if (!preferred) return;
+	first.value = preferred;
+	const others = state.creatures.filter(
+		(c) => c.id !== preferred && c.activity !== "nesting",
+	);
+	const mate =
+		others.find((c) => c.role === state.genetics.rules.breeder) ?? others[0];
+	if (mate) second.value = mate.id;
+}
+function openFusion(preferred) {
+	choosePair("fusion", preferred);
+	showFusion();
+	element("fusion-dialog").showModal();
+}
+function showFusion() {
+	choosePair("fusion");
+	const a = state.creatures.find((c) => c.id === element("fusion-a").value);
+	const b = state.creatures.find((c) => c.id === element("fusion-b").value);
+	const { rules, recipes, fusionCost } = state.genetics;
+	const weights = a && b && recipes[[a.species, b.species].sort().join("+")];
+	const reason =
+		!a || !b || a === b
+			? "Selecione duas criaturas diferentes."
+			: !weights
+				? "Par sem receita."
+				: rules.requiredBuilding &&
+						!state.buildings.some((row) => row.type === rules.requiredBuilding)
+					? `A fusão exige ${buildingNames[rules.requiredBuilding] ?? rules.requiredBuilding}.`
+					: populationUsed() >= state.housing
+						? "Sem vagas. Construa ou melhore uma casa."
+						: "";
+	const odds = element("fusion-odds");
+	const results = weights && a !== b ? weights : {};
+	odds.replaceChildren(
+		...Object.entries(results)
+			.filter(([, weight]) => weight > 0)
+			.map(([key, weight]) => {
+				const species = speciesData[key];
+				return chanceRow(
+					badge("creatures", key, 40),
+					species.name,
+					weight / rules.scale,
+					`${rules.fixedRoles[key]} · ${species.rarity}`,
+				);
+			}),
+	);
+	element("fusion-reason").textContent = reason;
+	element("fuse").disabled = !!reason;
+	element("fuse").textContent = `Fundir · ${price(fusionCost)}`;
+}
+const percent = new Intl.NumberFormat("pt-BR", {
+	style: "percent",
+	maximumFractionDigits: 4,
+});
+function chanceRow(icon, name, chance, detail) {
+	const row = document.createElement("div");
+	row.className = "chance-row";
+	const label = document.createElement("span");
+	label.className = "chance-name";
+	label.textContent = name;
+	const value = document.createElement("span");
+	value.className = "chance-value";
+	value.textContent = percent.format(chance);
+	const caption = document.createElement("small");
+	caption.textContent = detail;
+	row.append(icon ?? "", label, value, caption);
+	return row;
+}
+function renderEggOdds(a, b, rules) {
+	const tiers = [a, b].reduce(
+		(total, c) => total + rules.eggRanks.indexOf(speciesData[c.species].rarity),
+		0,
+	);
+	const weights = rules.eggWeights[tiers];
+	const rows = document.createDocumentFragment();
+	for (const rarity of rules.eggRanks) {
+		if (!weights[rarity]) continue;
+		const minutes = (rules.incubationMs[rarity] ?? rules.incubationMs) / 60000;
+		rows.append(
+			chanceRow(
+				badge("eggs", rarity, 32),
+				rarity,
+				weights[rarity] / rules.eggScale,
+				`Incubação de ${minutes.toLocaleString("pt-BR")} min`,
+			),
+		);
+	}
+	if (weights.Comum) {
+		const heading = document.createElement("h3");
+		heading.textContent = "Se o ovo for comum";
+		rows.append(heading);
+		const common = (key) => speciesData[key].rarity === "Comum";
+		const parents = [...new Set([a.species, b.species].filter(common))];
+		const pool = parents.length
+			? parents
+			: Object.keys(speciesData).filter(common);
+		const first = rules.firstSpecies / rules.scale;
+		for (const key of pool) {
+			const chance =
+				parents.length === 2
+					? key === a.species
+						? first
+						: 1 - first
+					: 1 / pool.length;
+			if (chance > 0)
+				rows.append(
+					chanceRow(
+						badge("creatures", key, 32),
+						speciesData[key].name,
+						chance,
+						rules.fixedRoles[key],
+					),
+				);
+		}
+	}
+	if (rules.eggRanks.some((r) => r !== "Comum" && weights[r])) {
+		const note = document.createElement("div");
+		note.className = "chance-note";
+		note.textContent =
+			"Nos ovos de outras raridades, cada espécie da raridade sorteada tem a mesma chance.";
+		rows.append(note);
+	}
+	const mutation = document.createElement("div");
+	mutation.className = "chance-mutation";
+	const value = document.createElement("b");
+	value.textContent = percent.format(rules.mutation / rules.scale);
+	mutation.append("Mutação por gene", value);
+	rows.append(mutation);
+	element("odds").replaceChildren(rows);
+}
+function showChances(nest) {
+	if (!nest) return;
 	const a = state.creatures.find((c) => c.id === element("parent-a").value);
 	const b = state.creatures.find((c) => c.id === element("parent-b").value);
-	const { rules, recipes, fusionCost } = state.genetics;
-	const format = (n) => `${((100 * n) / rules.scale).toLocaleString("pt-BR")}%`;
+	const { rules } = state.genetics;
 	if (!a || !b) {
 		element("breed").disabled = true;
-		element("fuse").disabled = true;
+		element("generation").textContent = "";
 		element("odds").textContent = "São necessários dois indivíduos.";
 		return;
 	}
-	const pair = [a.species, b.species].sort().join("+");
-	const weights = recipes[pair];
 	const distinct = a.id !== b.id;
 	const free = populationUsed() < state.housing;
-	const hasLab =
-		!rules.requiredBuilding ||
-		state.buildings.some((row) => row.type === rules.requiredBuilding);
 	const busy = [a, b].some((c) => c.activity === "nesting");
 	const canBreed =
 		!busy &&
 		distinct &&
 		(!rules.breeder || [a.role, b.role].includes(rules.breeder));
-	const speciesLabel = (key) =>
-		rules.version >= 6
-			? `${speciesData[key].name} · ${rules.fixedRoles[key]}`
-			: speciesData[key].name;
-	const describe = ([key, n]) =>
-		`${speciesLabel(key)} (${speciesData[key].rarity}) ${format(n)}`;
-	const odds = weights
-		? Object.entries(weights).map(describe).join(" · ")
-		: "Par sem receita";
-	const parentRarities = [a, b].map((c) => speciesData[c.species].rarity);
-	const tiers = parentRarities.reduce(
-		(sum, r) => sum + rules.eggRanks.indexOf(r),
-		0,
-	);
-	const chances = Object.entries(rules.eggWeights[tiers]).filter(
-		([, weight]) => weight > 0,
-	);
-	const common = [a, b].filter(
-		(c) => speciesData[c.species].rarity === "Comum",
-	);
-	const inherited =
-		common.length === 0
-			? "uma das espécies comuns com chances iguais"
-			: common.length === 1 || a.species === b.species
-				? speciesLabel(common[0].species)
-				: `${format(rules.firstSpecies)} de ${speciesLabel(a.species)} e ${format(rules.scale - rules.firstSpecies)} de ${speciesLabel(b.species)}`;
-	const eggOdds = !canBreed
-		? `selecione um ${rules.breeder}`
-		: chances
-				.map(
-					([rarity, weight]) =>
-						`${rarity} ${((100 * weight) / rules.eggScale).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%`,
-				)
-				.join(" · ") +
-			(rules.eggWeights[tiers].Comum
-				? `. Se comum, ${inherited}. Nas demais raridades, chances iguais entre as classes`
-				: "");
-	element("odds").textContent = distinct
-		? `Fusão — ${odds}. Ovo — ${eggOdds}. Mutação por gene — ${format(rules.mutation)}.`
-		: "Selecione dois indivíduos diferentes.";
-	const nests = state.buildings.filter((n) => n.type === "ninho");
-	const available = nests.filter((n) => !facilityJob(n));
-	tradeChoices(
-		element("nest"),
-		available.map((n) => [siteId(n), `N${n.level} · (${n.x}, ${n.y})`]),
-		nests.length ? "Todos os ninhos ocupados" : "Construa um ninho",
-	);
-	const nest = available.find((n) => siteId(n) === element("nest").value);
-	element("breed").disabled = !canBreed || !free || !nest;
-	let hint = busy
-		? "Reprodutor ocupado."
-		: !nest
-			? "Escolha um ninho livre."
+	if (canBreed) renderEggOdds(a, b, rules);
+	else
+		element("odds").textContent = !distinct
+			? "Selecione dois indivíduos diferentes."
+			: "Escolha ao menos um reprodutor disponível.";
+	element("breed").disabled = !canBreed || !free;
+	let hint = !free
+		? "Sem vagas. Construa ou melhore uma casa."
+		: !distinct
+			? "Escolha duas criaturas diferentes."
 			: "Escolha ao menos um reprodutor.";
-	if (nest && canBreed) {
+	if (free && canBreed) {
 		const seconds = [a, b].map(
 			(c) => rules.generationSeconds[speciesData[c.species].rarity],
 		);
@@ -1609,52 +1889,112 @@ function showChances() {
 		hint = `Geração em ${Math.ceil(((seconds[0] + seconds[1]) * (100 - discount)) / 200)} s · Redução de ${discount}%. O reprodutor fica no ninho até o fim.`;
 	}
 	element("generation").textContent = hint;
-	const times = chances
-		.map(([rarity]) => rarity)
-		.map(
-			(r) =>
-				`${r} ${(rules.incubationMs[r] ?? rules.incubationMs) / 60000} min`,
-		);
 	element("breed").textContent = `Gerar ovo · ${price(rules.eggCost)}`;
-	if (canBreed)
-		element("odds").textContent += ` Incubação · ${times.join(" ou ")}.`;
-	element("fuse").disabled = busy || !distinct || !free || !hasLab || !weights;
-	if (!hasLab)
-		element("odds").textContent += ` A fusão exige ${rules.requiredBuilding}.`;
-	element("fuse").textContent = `Fundir · ${price(fusionCost)}`;
-	element("egg-status").replaceChildren(
+}
+let selectedEggId = null;
+const inventory = element("egg-inventory");
+element("open-eggs").onclick = () => {
+	inventory.showModal();
+	renderEggs();
+	element("egg-slots")
+		.querySelector('[aria-pressed="true"]')
+		?.scrollIntoView({ block: "nearest" });
+};
+element("egg-slots").onclick = (event) => {
+	const slot = event.target.closest(".egg-slot");
+	if (!slot) return;
+	selectedEggId = slot.dataset.row;
+	renderEggs();
+};
+function eggSlot(egg, i, selected, status) {
+	const slot = document.createElement("button");
+	slot.type = "button";
+	slot.className = "egg-slot";
+	slot.dataset.row = egg.id;
+	slot.setAttribute("aria-pressed", String(selected));
+	const number = document.createElement("small");
+	number.className = "slot-number";
+	number.textContent = `#${i + 1}`;
+
+	slot.append(number, badge("eggs", egg.rarity, 46) ?? "🥚", egg.rarity);
+	if (status) {
+		const label = document.createElement("small");
+		label.textContent = status;
+		slot.append(label);
+	}
+	return slot;
+}
+function renderEggs() {
+	const count = state.eggs.length;
+	const counter = element("egg-count");
+	counter.hidden = !count;
+	counter.textContent = String(count);
+	element("open-eggs").setAttribute(
+		"aria-label",
+		`Inventário de ovos, ${count} ${count === 1 ? "ovo" : "ovos"}`,
+	);
+	if (!inventory.open) return;
+	const listed = new Set(state.exchange.listings.map((offer) => offer.egg));
+	const selected = state.eggs.findIndex((egg) => egg.id === selectedEggId);
+	const index = Math.max(0, selected);
+	const current = state.eggs[index];
+	selectedEggId = current?.id ?? null;
+	const status = (egg) =>
+		egg.readyAt !== null
+			? "Incubando"
+			: listed.has(egg.id)
+				? "Anunciado"
+				: "Guardado";
+	const stored = state.eggs.filter(
+		(egg) => egg.readyAt === null && !listed.has(egg.id),
+	).length;
+	element("egg-summary").textContent =
+		`${count} ${count === 1 ? "ovo" : "ovos"} · ${stored} para incubar`;
+	updateRows(
+		element("egg-slots"),
+		...state.eggs.map((egg, i) =>
+			eggSlot(egg, i, egg === current, status(egg)),
+		),
+	);
+	const detail = element("egg-detail");
+	const title = document.createElement("strong");
+	title.textContent = current
+		? `Ovo ${index + 1} · ${current.rarity}`
+		: "Mochila vazia";
+	let hint = state.nests.length
+		? "Os ovos aparecerão aqui quando a geração terminar."
+		: "Gere um ovo no ninho ou compre um no mercado.";
+	if (current) {
+		if (current.readyAt !== null) {
+			hint = `Em incubação até ${clockTime(current.readyAt)}. Troca bloqueada.`;
+		} else if (listed.has(current.id)) {
+			hint = "Anunciado. Retire o ovo do mercado para incubar.";
+		} else {
+			const minutes = state.genetics.rules.incubationMs[current.rarity] / 60000;
+			hint = `Incubação de ${minutes.toLocaleString("pt-BR")} min. Selecione uma incubadora no mapa.`;
+		}
+	}
+	if (detail.textContent !== title.textContent + hint)
+		detail.replaceChildren(title, hint);
+	const nests = element("egg-nests");
+	nests.hidden = !state.nests.length;
+	const heading = document.createElement("strong");
+	heading.textContent = "Em geração";
+	nests.replaceChildren(
+		heading,
 		...state.nests.map((n) => {
-			const line = document.createElement("article");
+			const line = document.createElement("div");
 			line.textContent = `Ninho (${n.x}, ${n.y}) · Ovo pronto às ${clockTime(n.finishesAt)}`;
 			return line;
 		}),
-		...state.eggs.map((egg, i) => {
-			const row = document.createElement("article");
-			row.textContent = `Ovo ${i + 1} · ${egg.rarity} · `;
-			row.prepend(badge("eggs", egg.rarity) ?? "");
-			if (egg.readyAt !== null) {
-				row.append(
-					`Em incubação até ${new Date(egg.readyAt).toLocaleTimeString("pt-BR")} · Troca bloqueada`,
-				);
-			} else {
-				const offered = state.exchange.listings.some((o) => o.egg === egg.id);
-				row.append(
-					offered
-						? "Anunciado. Retire do mercado para incubar."
-						: "Guardado · Selecione uma incubadora no mapa.",
-				);
-			}
-			return row;
-		}),
-		free ? "" : "Sem vagas. Construa ou melhore uma casa.",
 	);
+	element("egg-housing").hidden = populationUsed() < state.housing;
 }
-for (const id of ["parent-a", "parent-b", "nest"])
-	element(id).onchange = showChances;
+for (const id of ["parent-a", "parent-b"])
+	element(id).onchange = () => showChances(selectedNest());
+for (const id of ["fusion-a", "fusion-b"]) element(id).onchange = showFusion;
 element("breed").onclick = () => {
-	const nest = state.buildings.find(
-		(b) => b.type === "ninho" && siteId(b) === element("nest").value,
-	);
+	const nest = selectedNest();
 	if (!nest) return;
 	sendAction({
 		type: "breed",
@@ -1674,11 +2014,13 @@ function renderBestiary() {
 			`#${i + 1} ${speciesData[c.species].name}`,
 		]),
 	);
-	element("bestiary").replaceChildren(
+	updateRows(
+		element("bestiary"),
 		...state.creatures.map((c) => {
 			const row = document.createElement("article"),
 				title = document.createElement("strong"),
 				info = document.createElement("p");
+			row.dataset.row = c.id;
 			title.textContent = `${labels.get(c.id)} · ${c.role} · ${speciesData[c.species].rarity}`;
 			info.textContent = `Afinidade ${c.genes[0]} · Forma ${c.genes[1]}`;
 			title.prepend(badge("creatures", c.species, 36) ?? "");
@@ -1711,48 +2053,59 @@ function progressCard(key, title, description, label, enabled, onClick) {
 	card.append(heading, detail, button);
 	return card;
 }
+function missionOrder(goal) {
+	return goal.claimed ? 2 : goal.completed ? 1 : 0;
+}
 function renderProgression() {
 	const view = state.progression;
 	renderGuide(view);
-	element("progression").hidden = !view;
-	element("level-progress").hidden = !view;
+	element("open-research").hidden = !view;
+	element("open-missions").hidden = !view;
+	if (!view) {
+		researchDialog.close();
+		missionsDialog.close();
+	}
+	const bar = element("level-progress");
+	element("level").textContent = `Nível ${state.level}`;
+	element("level-xp").textContent = view ? `${state.xp} / ${view.requiredXp} XP` : `${state.xp} XP`;
+	bar.hidden = !view;
 	if (!view) return;
-	element("level-progress").max = view.requiredXp;
-	element("level-progress").value = state.xp;
-	element("unlocks").textContent = [
-		`Faltam ${view.requiredXp - state.xp} XP para o nível ${state.level + 1}`,
-		...view.unlocks.map(
-			(u) => `${u.active ? "✓" : `Nível ${u.level}`} ${u.title}`,
-		),
-	].join(" · ");
+	bar.max = view.requiredXp;
+	bar.value = state.xp;
+	bar.setAttribute("aria-valuetext", `${state.xp} de ${view.requiredXp} XP no nível ${state.level}`);
+	element("unlocks").textContent = view.unlocks
+		.map((u) => `${u.active ? "✓" : `Nível ${u.level}`} ${u.title}`)
+		.join(" · ");
 	const requirements = (r) =>
 		`Colônia N${r.level} · Laboratório N${r.lab} · ${price(r.cost)}`;
-	const cards = view.projects.map((r) =>
-		progressCard(
+	const cards = [];
+	const completed = [];
+	for (const r of view.projects) {
+		const card = progressCard(
 			r.id,
 			r.title,
 			r.description + (r.done ? "" : ` · ${requirements(r)}`),
 			r.done ? "Concluída" : "Pesquisar",
 			r.available && !r.done,
 			() => sendAction({ type: "research", project: r.id }),
-		),
-	);
+		);
+		(r.done ? completed : cards).push(card);
+	}
 	const i = state.creatures.findIndex((c) => c.id === selectedCreatureId);
 	const c = state.creatures[i];
 	if (c && (view.evolutionRoles ?? ["trabalhador"]).includes(c.role)) {
 		const r = view.stages.find((s) => s.target === c.level + 1);
-		cards.push(
-			progressCard(
-				c.id,
-				`${speciesData[c.species].name} #${i + 1} · N${c.level}`,
-				r ? `Logística · ${requirements(r)}` : "Nível máximo",
-				"Evoluir",
-				r?.available && c.activity !== "nesting",
-				() => sendAction({ type: "evolve", creature: c.id, target: r.target }),
-			),
+		const evolution = progressCard(
+			c.id,
+			`${speciesData[c.species].name} #${i + 1} · N${c.level}`,
+			r ? `Logística · ${requirements(r)}` : "Nível máximo",
+			"Evoluir",
+			r?.available && c.activity !== "nesting",
+			() => sendAction({ type: "evolve", creature: c.id, target: r.target }),
 		);
+		evolution.id = "evolution-card";
+		(r ? cards : completed).push(evolution);
 	}
-	if (cards.length > view.projects.length) cards.at(-1).id = "evolution-card";
 	const recipe = view.refining;
 	cards.push(
 		progressCard(
@@ -1765,7 +2118,7 @@ function renderProgression() {
 		),
 	);
 	const event = view.fair;
-	cards.push(
+	(event.claimed ? completed : cards).push(
 		progressCard(
 			"fair",
 			event.title,
@@ -1775,10 +2128,13 @@ function renderProgression() {
 			() => sendAction({ type: "trade", day: event.day }),
 		),
 	);
-	updateRows(element("projects"), ...cards);
+	updateRows(element("projects"), ...cards, ...completed);
+	const missions = [...view.objectives].sort(
+		(a, b) => missionOrder(a) - missionOrder(b),
+	);
 	updateRows(
 		element("goals"),
-		...view.objectives.map((g) =>
+		...missions.map((g) =>
 			progressCard(
 				g.id,
 				g.title,
@@ -1795,8 +2151,11 @@ let squadOwner = null;
 let squad = new Set();
 function renderExpedition() {
 	const view = state.expedition;
-	element("expedition").hidden = !view;
-	if (!view) return;
+	element("open-expedition").hidden = !view;
+	if (!view) {
+		expeditionDialog.close();
+		return;
+	}
 	if (squadOwner !== state.id) {
 		squadOwner = state.id;
 		squad = new Set(view.roster.slice(0, 3).map((c) => c.id));
@@ -1824,13 +2183,15 @@ function renderExpedition() {
 				else squad.delete(c.id);
 				renderExpedition();
 			};
-			const detail = document.createElement("small");
-			detail.textContent = `Vida ${c.hp} · Ataque ${c.attack} · Defesa ${c.armor} · ${c.ability}`;
-			label.append(
-				check,
-				` ${speciesData[state.creatures[i].species].name} #${i + 1}`,
-				detail,
-			);
+			const species = state.creatures[i].species;
+			const info = document.createElement("span");
+			const name = document.createElement("strong");
+			name.textContent = `${speciesData[species].name} #${i + 1}`;
+			const detail = attributes(null, c);
+			const ability = document.createElement("small");
+			ability.textContent = c.ability;
+			info.append(name, detail, ability);
+			label.append(check, badge("creatures", species, 44) ?? "", info);
 			return label;
 		}),
 	);
@@ -1885,14 +2246,57 @@ function tradeChoices(select, items, empty, initial = 0) {
 		select.selectedIndex = Math.min(initial, items.length - 1);
 }
 let marketData = null;
+let saleEggId = null;
+element("trade-egg").onclick = (event) => {
+	const slot = event.target.closest(".egg-slot");
+	if (!slot) return;
+	saleEggId = slot.dataset.row;
+	renderTrades();
+};
+function offerCard(listing, seals) {
+	const card = document.createElement("article");
+	card.dataset.row = listing.id;
+	const header = document.createElement("header");
+	const title = document.createElement("strong");
+	title.textContent = listing.rarity;
+	header.append(badge("eggs", listing.rarity, 44) ?? "🥚", title);
+	const amounts = document.createElement("dl");
+	for (const [name, value] of [
+		["Preço", listing.price],
+		["Taxa", listing.fee],
+		["Líquido", listing.price - listing.fee],
+	]) {
+		const label = document.createElement("dt");
+		const amount = document.createElement("dd");
+		label.textContent = name;
+		amount.textContent = seals(value);
+		amounts.append(label, amount);
+	}
+	const close = document.createElement("button");
+	close.className = "primary full cancel-action";
+	close.textContent = "Retirar anúncio";
+	close.onclick = () => eggTrade({ kind: "cancel", listing: listing.id });
+	card.append(header, amounts, close);
+	return card;
+}
+const marketDialog = element("egg-trades");
+const marketButton = element("open-market");
+marketButton.onclick = () => {
+	element("market-status").textContent = "";
+	marketDialog.showModal();
+	renderTrades();
+};
 function renderTrades() {
 	const book = state?.exchange;
-	const panel = element("egg-trades");
-	panel.hidden =
+	marketButton.hidden =
 		!state?.eggMarket ||
 		!book?.listings ||
 		!world.players.some((p) => typeof p.allowed === "boolean");
-	if (panel.hidden) return;
+	if (marketButton.hidden) {
+		marketDialog.close();
+		return;
+	}
+	if (!marketDialog.open) return;
 	const config = state.eggMarket;
 	const seals = (n) => `${n} ${Math.abs(n) === 1 ? "selo" : "selos"}`;
 	element("seals").textContent = `Selos de Expedição · ${book.seals}`;
@@ -1950,19 +2354,17 @@ function renderTrades() {
 	element("market-prev").onclick = () => market(page - 1);
 	element("market-next").onclick = () => market(page + 1);
 	element("market-reload").onclick = () => market(page);
-	const available = state.eggs.filter(
-		(e) => e.readyAt === null && !book.listings.some((l) => l.egg === e.id),
-	);
-	const egg = element("trade-egg"),
-		priceInput = element("egg-price"),
+	const available = availableEggs();
+	const priceInput = element("egg-price"),
 		send = element("trade-send");
-	tradeChoices(
-		egg,
-		available.map((e) => [
-			e.id,
-			`Ovo ${state.eggs.indexOf(e) + 1} · ${e.rarity}`,
-		]),
-		"Sem ovos guardados disponíveis",
+	if (!available.some((egg) => egg.id === saleEggId))
+		saleEggId = available[0]?.id ?? null;
+	element("sale-empty").hidden = available.length > 0;
+	updateRows(
+		element("trade-egg"),
+		...available.map((egg) =>
+			eggSlot(egg, state.eggs.indexOf(egg), egg.id === saleEggId),
+		),
 	);
 	priceInput.max = config.maxPrice;
 	function preview() {
@@ -1977,23 +2379,15 @@ function renderTrades() {
 		element("sale-preview").textContent =
 			problem ||
 			`Taxa de ${config.feePercent}% · −${seals(fee)}. Você recebe ${seals(price - fee)} quando vender.`;
-		send.disabled = !!problem || !egg.value;
-		send.onclick = () => eggTrade({ kind: "list", egg: egg.value, price, fee });
+		send.disabled = !!problem || !saleEggId;
+		send.onclick = () => eggTrade({ kind: "list", egg: saleEggId, price, fee });
 	}
 	priceInput.oninput = preview;
 	preview();
+	element("own-listings").hidden = !book.listings.length;
 	updateRows(
 		element("trade-offers"),
-		...book.listings.map((l) => {
-			const row = document.createElement("article");
-			row.dataset.row = l.id;
-			row.textContent = `${l.rarity} · ${seals(l.price)} · Taxa ${l.fee} · Líquido ${seals(l.price - l.fee)} `;
-			const close = document.createElement("button");
-			close.textContent = "Retirar anúncio";
-			close.onclick = () => eggTrade({ kind: "cancel", listing: l.id });
-			row.append(close);
-			return row;
-		}),
+		...book.listings.map((listing) => offerCard(listing, seals)),
 	);
 	element("trade-history").replaceChildren(
 		...book.history.map((h) => {
@@ -2015,9 +2409,7 @@ function populationUsed() {
 function sameTile(a, b) {
 	return a?.x === b.x && a?.y === b.y;
 }
-function siteId(b) {
-	return `${b.x},${b.y}`;
-}
+
 function clockTime(t) {
 	return new Date(t).toLocaleTimeString("pt-BR");
 }
@@ -2027,59 +2419,84 @@ function facilityJob(b) {
 		state.eggs.find((e) => sameTile(e.incubator, b))
 	);
 }
-function renderFacility(building) {
-	const panel = element("facility");
-	panel.hidden = moving || !["ninho", "incubadora"].includes(building?.type);
-	if (panel.hidden) return;
-	const { x, y, level } = building;
-	const nest = building.type === "ninho";
+function nestStatus(building) {
 	const job = facilityJob(building);
-	const status = element("facility-status");
-	element("facility-title").textContent =
-		`${nest ? "Ninho" : "Incubadora"} (${x}, ${y}) · N${level}`;
-	element("choose-parents").hidden = !nest || !!job;
-	element("incubation").hidden = nest || !!job;
-	if (job) {
-		status.textContent = nest
-			? `Reprodutor no ninho. Ovo pronto às ${clockTime(job.finishesAt)}.`
-			: `Ovo ${job.rarity} em incubação até ${clockTime(job.readyAt)}.`;
-		return;
-	}
-	const rules = state.genetics.rules;
-	if (nest) {
-		const pct = rules.nestDiscountPercent;
-		status.textContent =
-			`Livre · Redução de ${pct[level - 1]}% no tempo de geração.` +
-			(level < pct.length ? ` Próximo nível: ${pct[level]}%.` : "");
-		element("choose-parents").onclick = () => {
-			element("nest").value = siteId(building);
-			showChances();
-			element("breeding-panel").scrollIntoView({ block: "center" });
-			element("parent-a").focus({ preventScroll: true });
-		};
-		return;
-	}
-	const pick = element("stored-egg");
-	const options = state.eggs.flatMap((e, i) =>
-		e.readyAt === null && !state.exchange.listings.some((o) => o.egg === e.id)
-			? [
-					[
-						e.id,
-						`Ovo ${i + 1} · ${e.rarity} · ${rules.incubationMs[e.rarity] / 60000} min`,
-					],
-				]
-			: [],
+	if (job)
+		return `Reprodutor no ninho. Ovo pronto às ${clockTime(job.finishesAt)}.`;
+	const pct = state.genetics.rules.nestDiscountPercent;
+	const { level } = building;
+	return (
+		`Livre · Redução de ${pct[level - 1]}% no tempo de geração.` +
+		(level < pct.length ? ` Próximo nível: ${pct[level]}%.` : "")
 	);
-	tradeChoices(pick, options, "Sem ovos disponíveis");
-	status.textContent = options.length
-		? rules.version >= 6
-			? "A espécie determina a classe ao nascer."
-			: "Atualize o servidor para habilitar classes fixas."
-		: "Gere um ovo no ninho, compre no mercado ou retire um anúncio.";
-	element("incubate").disabled = !options.length;
-	element("incubate").onclick = () =>
-		sendAction({ type: "incubate", egg: pick.value, x, y });
 }
+function availableEggs() {
+	const listed = new Set(state.exchange.listings.map((offer) => offer.egg));
+	return state.eggs.filter(
+		(egg) => egg.readyAt === null && !listed.has(egg.id),
+	);
+}
+let incubationEggId = null;
+function openIncubation() {
+	element("building-options").hidden = true;
+	element("incubation").hidden = false;
+	incubationEggId = availableEggs()[0]?.id ?? null;
+	renderIncubation();
+	positionBuildingMenu();
+	buildingMenu.scrollTop = 0;
+	const list = element("stored-egg");
+	list.scrollTop = 0;
+	(list.querySelector("button") ?? element("incubator-back")).focus({
+		preventScroll: true,
+	});
+}
+function renderIncubation() {
+	const eggs = availableEggs();
+	if (!eggs.some((egg) => egg.id === incubationEggId)) incubationEggId = null;
+	const times = state.genetics.rules.incubationMs;
+	updateRows(
+		element("stored-egg"),
+		...eggs.map((egg) =>
+			eggSlot(
+				egg,
+				state.eggs.indexOf(egg),
+				egg.id === incubationEggId,
+				`${(times[egg.rarity] / 60000).toLocaleString("pt-BR")} min`,
+			),
+		),
+	);
+	element("incubation-label").textContent = eggs.length
+		? "Escolha um ovo guardado"
+		: "Nenhum ovo disponível";
+	element("incubation-hint").textContent = eggs.length
+		? "A incubação impede a venda do ovo."
+		: "Gere um ovo no ninho, compre no mercado ou retire um anúncio.";
+	element("incubate").disabled = !incubationEggId;
+}
+element("stored-egg").onclick = (event) => {
+	const slot = event.target.closest(".egg-slot");
+	if (!slot) return;
+	incubationEggId = slot.dataset.row;
+	renderIncubation();
+};
+element("incubate").onclick = () => {
+	const incubator = state.buildings.find(
+		(b) => b.type === "incubadora" && sameTile(b, menuTarget),
+	);
+	if (
+		!buildingMenu.open ||
+		!incubator ||
+		facilityJob(incubator) ||
+		!availableEggs().some((egg) => egg.id === incubationEggId)
+	)
+		return;
+	sendAction({
+		type: "incubate",
+		egg: incubationEggId,
+		x: incubator.x,
+		y: incubator.y,
+	});
+};
 
 function socialButton(text, action) {
 	const button = document.createElement("button");
@@ -2224,15 +2641,24 @@ element("ranking").ontoggle = () => {
 element("reload-ranking").onclick = ranking;
 
 function setupSound() {
+	const panel = element("sound-panel");
+	document.addEventListener("click", (event) => {
+		if (panel.open && !panel.contains(event.target)) panel.open = false;
+	});
+	panel.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape" || !panel.open) return;
+		panel.open = false;
+		panel.querySelector("summary").focus({ preventScroll: true });
+	});
 	const enabled = element("sound-enabled");
 	const effectsVolume = element("sound-volume");
 	const musicVolume = element("music-volume");
 	const toggle = element("music-toggle");
 	const status = element("sound-status");
-	let buffer, source, musicGain;
-	let started = 0;
-	let offset = 0;
-	let request = 0;
+	const loginToggle = element("login-music");
+	let musicEnabled = true;
+	const music = new Audio();
+	music.loop = true;
 	const key = "habitarium.sound.v1";
 	function save() {
 		try {
@@ -2242,6 +2668,7 @@ function setupSound() {
 					enabled: enabled.checked,
 					effects: effectsVolume.valueAsNumber,
 					music: musicVolume.valueAsNumber,
+					musicEnabled,
 				}),
 			);
 		} catch {
@@ -2252,6 +2679,7 @@ function setupSound() {
 		const saved = JSON.parse(localStorage.getItem(key));
 		if (saved) {
 			enabled.checked = saved.enabled === true;
+			musicEnabled = saved.musicEnabled !== false;
 			if (Number.isFinite(saved.effects))
 				effectsVolume.valueAsNumber = saved.effects;
 			if (Number.isFinite(saved.music)) musicVolume.valueAsNumber = saved.music;
@@ -2259,8 +2687,9 @@ function setupSound() {
 	} catch {
 		// Use the markup defaults if preferences are unavailable.
 	}
+	music.volume = musicVolume.valueAsNumber / 100;
 	musicVolume.oninput = () => {
-		if (musicGain) musicGain.gain.value = musicVolume.valueAsNumber / 100;
+		music.volume = musicVolume.valueAsNumber / 100;
 		save();
 	};
 	effectsVolume.oninput = save;
@@ -2298,16 +2727,15 @@ function setupSound() {
 		tone.start(now);
 		tone.stop(now + 0.18);
 	}
+	// A browser may leave the context suspended until a user gesture.
 	async function unlock() {
 		if (!enabled.checked || context?.state === "running") return;
 		try {
 			context ??= new AudioContext();
 			await context.resume();
 		} catch {
-			enabled.checked = false;
-			save();
-			status.textContent =
-				"O navegador não conseguiu ativar os efeitos sonoros.";
+			if (enabled.checked)
+				status.textContent = "Interaja com a página para liberar o áudio.";
 		}
 	}
 	enabled.onchange = async () => {
@@ -2318,66 +2746,64 @@ function setupSound() {
 			signal("gain");
 		}
 	};
-	// A saved opt-in still needs a user gesture after a page reload.
-	document.addEventListener("click", unlock);
+	// Capture gestures before the map handles dragging or cancels a click.
+	function onInteraction() {
+		void unlock();
+		if (music.paused) syncMusic();
+	}
+	for (const event of [
+		"pointerdown",
+		"pointerup",
+		"touchend",
+		"keydown",
+		"click",
+	])
+		window.addEventListener(event, onInteraction, {
+			capture: true,
+			passive: true,
+		});
 	effectsVolume.onchange = () => signal("gain");
 
-	function pause() {
-		request++;
-		if (source) {
-			offset = (context.currentTime - started) % buffer.duration;
-			source.stop();
-			source.disconnect();
-			source = null;
-		}
-		toggle.textContent = "Reproduzir";
-		toggle.disabled = false;
+	function updateMusicButtons() {
+		const label = musicEnabled ? "Desativar música" : "Ativar música";
+		toggle.textContent = label;
+		loginToggle.textContent = label;
+	}
+
+	function toggleMusic() {
+		musicEnabled = !musicEnabled;
+		save();
+		updateMusicButtons();
 		status.textContent = "";
+		syncMusic();
 	}
-	document.addEventListener("visibilitychange", () => {
-		if (document.hidden) pause();
-	});
-	// Loop the decoded PCM buffer at the sample boundary.
-	async function playTheme(id) {
-		context ??= new AudioContext();
-		await context.resume();
-		if (id !== request) return;
-		if (!buffer) {
-			const response = await fetch("/assets/astounding-habitarium.mp3");
-			if (!response.ok) throw new Error("Música indisponível");
-			buffer = await context.decodeAudioData(await response.arrayBuffer());
+	function syncMusic() {
+		if (!musicEnabled || document.hidden) {
+			music.pause();
+			return;
 		}
-		if (id !== request) return;
-		if (!musicGain) {
-			musicGain = context.createGain();
-			musicGain.connect(context.destination);
-		}
-		musicGain.gain.value = musicVolume.valueAsNumber / 100;
-		source = context.createBufferSource();
-		source.buffer = buffer;
-		source.loop = true;
-		source.connect(musicGain);
-		started = context.currentTime - offset;
-		source.start(0, offset);
+		if (!music.paused) return;
+		if (!music.src) music.src = "/assets/astounding-habitarium.mp3";
+		// Call play synchronously within the gesture if autoplay was denied.
+		music.play().catch((error) => {
+			if (!musicEnabled || document.hidden || !music.paused) return;
+			if (error.name === "AbortError") return;
+			status.textContent =
+				error.name === "NotAllowedError"
+					? "Clique ou toque na página para iniciar a música."
+					: "Não foi possível reproduzir a música.";
+		});
 	}
-	toggle.onclick = async () => {
-		if (source) return pause();
-		const id = ++request;
-		toggle.disabled = true;
-		status.textContent = "Carregando música…";
-		try {
-			await playTheme(id);
-			if (id !== request) return;
-			status.textContent = "";
-			toggle.textContent = "Pausar";
-		} catch {
-			if (id === request)
-				status.textContent = "O navegador não conseguiu reproduzir a música.";
-		} finally {
-			if (id === request) toggle.disabled = false;
-		}
+	music.onplaying = () => {
+		status.textContent = "";
 	};
-	return { signal, pause };
+	window.addEventListener("pageshow", syncMusic);
+	toggle.onclick = toggleMusic;
+	loginToggle.onclick = toggleMusic;
+	document.addEventListener("visibilitychange", syncMusic);
+	updateMusicButtons();
+	syncMusic();
+	return { signal };
 }
 
 let guidedTool = null;
@@ -2441,20 +2867,18 @@ mapViewport.addEventListener("keydown", (event) => {
 	}
 });
 
-let guideOwner;
 function renderGuide(view) {
-	const guide = element("guide");
 	const house = view?.objectives.find((g) => g.id === "shelter");
 	const lab = view?.objectives.find((g) => g.id === "lab");
 	const research = view?.projects.find((r) => r.id === "logistics");
-	guide.hidden = !(house && lab && research);
-	if (guide.hidden) return;
+	if (!house || !lab || !research) {
+		guideButton.hidden = true;
+		guide.close();
+		return;
+	}
 	const count =
 		Number(house.claimed) + Number(lab.claimed) + Number(research.done);
-	if (guideOwner !== state.id) {
-		guideOwner = state.id;
-		guide.open = count < 3;
-	}
+	guideButton.hidden = count === 3;
 	const write = (id, value) => {
 		const node = element(id);
 		if (node.textContent !== value) node.textContent = value;
@@ -2464,6 +2888,7 @@ function renderGuide(view) {
 	function show(title, tip, label, run) {
 		write("guide-title", title);
 		write("guide-tip", tip);
+		if (!run && document.activeElement === action) guide.querySelector("header button").focus();
 		action.hidden = !run;
 		write("guide-action", label ?? "");
 		action.onclick = run ?? null;
@@ -2481,10 +2906,8 @@ function renderGuide(view) {
 			`Ainda falta reunir ${list}. Selecione um trabalhador e escolha a tarefa de coleta.`,
 			"Ver criaturas",
 			() => {
-				element("worker-panel").scrollIntoView({ block: "center" });
-				element("creatures")
-					.querySelector("button")
-					?.focus({ preventScroll: true });
+				guide.close();
+				openCreatures();
 			},
 		);
 		return true;
@@ -2513,6 +2936,7 @@ function renderGuide(view) {
 			`${benefit} Custo de ${price(cost)}. Toque na grama livre ou use as setas e Enter no mapa.`,
 			"Escolher terreno",
 			() => {
+				guide.close();
 				document.querySelector(`[data-tool="${goal.building}"]`).click();
 				guidedTool = goal.building;
 				mapViewport.focus({ preventScroll: true });
@@ -2531,7 +2955,10 @@ function renderGuide(view) {
 			"Prepare a pesquisa",
 			`Alcance o nível ${research.level} da colônia e o nível ${research.lab} do laboratório. Consulte as metas em Progresso da colônia.`,
 			"Ver metas",
-			() => element("goals").scrollIntoView({ block: "center" }),
+			() => {
+				guide.close();
+				openMissions();
+			},
 		);
 	if (missing(research.cost)) return;
 	show(

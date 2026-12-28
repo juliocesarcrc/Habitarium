@@ -5,7 +5,7 @@ import { expedition } from "./combat.js";
 import { progressionView } from "./progression.js";
 import { rules, recipes, SPECIES } from "./catalog.js";
 
-import { housing } from "./creatures.js";
+import { energyByGene, geneticEnergy, housing, maxEnergy, traits } from "./creatures.js";
 import { upgradeCost, capacity, costs, depositBonus } from "./economy.js";
 import { size } from "../../shared/src/protocol.js";
 import type { Player } from "./game.js";
@@ -236,6 +236,10 @@ export function snapshotPlayer(p: Player) {
 		...visible,
 		creatures: p.creatures.map((c) => ({
 			...c,
+			speed: traits[c.species].speed,
+			energyByGene: energyByGene(c),
+			maxEnergy: maxEnergy(c),
+			geneticEnergy: geneticEnergy(c),
 			taskReduction: taskReduction[SPECIES[c.species].rarity],
 			loadingSeconds:
 				c.role === "carregador" || c.role === "trabalhador"

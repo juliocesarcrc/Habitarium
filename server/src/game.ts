@@ -33,6 +33,7 @@ import { navigation } from "./navigation.js";
 import {
 	advance,
 	discardFullCargo,
+	queueMiner,
 	redirectFullWorkers,
 	simulate,
 	stepsPerCycle,
@@ -169,6 +170,7 @@ export function act(
 		delete c.gatherAt;
 		delete c.transport;
 		delete c.pickup;
+		delete c.mineOrder;
 		c.task = null;
 
 		delete c.miningTicks;
@@ -194,6 +196,8 @@ export function act(
 			return reject("Aguarde a conclusão do ninho.");
 		if (action.task === "cristal" && !p.mine)
 			return reject("Não há espaço para uma mina.");
+		if (action.task === "cristal") queueMiner(p, worker);
+		else delete worker.mineOrder;
 		const discarded = discardFullCargo(p, worker);
 		if (worker.task !== action.task) {
 			delete worker.miningTicks;
@@ -319,8 +323,7 @@ export function act(
 			const species = drawSpecies(distribution, roll);
 			const { genes, mutations } = inherit(a, b, roll);
 			p.creatures.push({
-				...individual(species, p.creatures.length),
-				genes,
+				...individual(species, p.creatures.length, undefined, genes),
 				origin: {
 					method: "fuse",
 					parents: [a.id, b.id],

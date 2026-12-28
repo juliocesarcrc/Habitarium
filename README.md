@@ -1,6 +1,8 @@
 # Habitarium Evolution — Protótipo 0.7
 
-Consulte a [documentação do sistema](docs/SISTEMA.md) para localizar configurações, entender as regras e planejar alterações no servidor, no cliente ou no banco de dados.
+**Regras de reprodução v10 · 22 espécies · 4 classes**
+
+Consulte o [roadmap](ROADMAP.md) para acompanhar as entregas e a [documentação do sistema](docs/SISTEMA.md) para localizar configurações, entender as regras e planejar alterações no servidor, no cliente ou no banco de dados.
 
 ## Requisitos
 - Node.js 24 ou superior
@@ -8,7 +10,7 @@ Consulte a [documentação do sistema](docs/SISTEMA.md) para localizar configura
 
 ## Executar
 1. Use um checkout local.
-2. Abra um terminal na pasta `habitarium_evolution_mvp`.
+2. Abra um terminal na raiz do projeto, onde fica `package.json`.
 3. Execute `npm ci`. Para salvar o progresso, configure e migre o PostgreSQL conforme a seção abaixo antes de iniciar.
 4. Execute `npm start`.
 5. Abra `http://127.0.0.1:3000`.
@@ -22,13 +24,26 @@ Por padrão, o jogo só aceita conexões neste computador. Para testar em uma re
 O processo aceita a interface configurada e clientes da mesma sub-rede IPv4, além do acesso pelo próprio computador. Se o IP mudar, atualize o arquivo e reinicie. Com `LAN_IP` vazio ou indisponível, o jogo volta ao acesso exclusivo pelo próprio computador. HTTP e WebSocket estão sem TLS. Use apenas em rede confiável, sem encaminhar a porta para a internet.
 
 ## O que já funciona
-- Mapa isométrico em grade.
-- Construção de casa, depósito, laboratório e torre.
-- Coleta em ciclos de 10, 8 ou 6 segundos conforme o nível do trabalhador e entrega no centro em 1 segundo após a chegada. O estoque aumenta na entrega.
-- Bônus de coleta manual. Os ganhos líquidos aparecem brevemente sobre o centro da colônia. O ícone acima do trabalhador indica o recurso que ele transporta. A preferência do sistema por movimento reduzido desativa os avisos animados.
-- Lista de jogadores conectados.
-- Ovos, fusão por receita, genes herdados e bestiário.
-- Estado autoritativo do servidor para ações do protótipo.
+
+A colônia tem mapa isométrico procedural, seis construções disponíveis e cinco materiais. A barra superior mostra o saldo do centro e sua capacidade. A barra inferior mostra o nível e o XP. O material nos depósitos fica disponível para gastar após a entrega no centro.
+
+### Atalhos do mapa
+
+| Ícone | Onde usar |
+| --- | --- |
+| Bússola | Acompanhe **Primeiros passos**. A bússola desaparece ao concluir o tutorial. |
+| Alto-falante | Ajuste o volume da música e dos efeitos. |
+| Casa com sinal de mais | Abra **Construir**, consulte os custos e escolha uma estrutura. |
+| Besouro | Abra **Suas criaturas** para consultar atributos, definir tarefas e conferir depósitos e mina. |
+| Fichas de espécies | Consulte o **Bestiário** e a linhagem dos indivíduos. |
+| Convergência | Compare resultados e chances antes de confirmar uma **Fusão**. |
+| Mochila | Veja os ovos guardados, em geração ou em incubação. |
+| Loja | Anuncie e compre ovos com selos no **Mercado de ovos**. |
+| Pergaminho | Consulte as missões em **Progresso da colônia** e resgate XP. |
+| Elixir roxo | Abra **Pesquisa e evolução** para pesquisar, evoluir, refinar e trocar materiais na feira. |
+| Mapa com X vermelho | Monte uma equipe para **Exploração e defesa** e consulte o último combate. |
+
+Os atalhos se reorganizam em telas estreitas. Para escolher os pais, abra o menu do ninho. Para chocar um ovo, abra o menu da incubadora. A reprodução, o comércio e as ações da colônia são validados pelo servidor.
 
 ## Navegação durante a partida
 
@@ -37,7 +52,7 @@ Use **Tab** e **Shift + Tab** para percorrer os controles. Durante uma atualiza�
 ## Menu das criaturas
 Clique com o botão direito ou mantenha o toque sobre uma criatura no mapa. Também é possível usar Shift + F10 com a criatura selecionada no mapa ou em foco na lista. Se houver várias na mesma célula, use **Alternar criatura**.
 
-Consulte energia, carga e atributos. Para trabalhadores, escolha uma tarefa ou **Descansar** e clique em **Aplicar**. Use **Escolher destino** e clique na grama ou use as setas e Enter. Esc cancela. O menu também permite evoluir criaturas elegíveis, preparar um par para reprodução ou fusão e ajustar a equipe. Criaturas ocupadas no ninho podem abrir o menu do próprio ninho.
+Os ícones mostram vida, ataque, defesa, velocidade em casas por segundo, energia e redução do tempo das tarefas por raridade. A faixa de genética mostra o bônus de energia máxima e quanto veio da afinidade e da forma. Para trabalhadores, escolha uma tarefa ou **Descansar** e clique em **Aplicar**. Use **Escolher destino** e clique na grama ou use as setas e Enter. Esc cancela. O menu também permite evoluir criaturas elegíveis, preparar um par para reprodução ou fusão e ajustar a equipe. Criaturas ocupadas no ninho podem abrir o menu do próprio ninho.
 
 ## Menu das construções
 Clique com o botão direito sobre uma construção ou mantenha o dedo parado por pouco mais de meio segundo. Pelo teclado, selecione a célula com as setas e pressione Shift + F10. Use Esc ou clique fora para fechar.
@@ -50,22 +65,26 @@ Cada colônia tem um relevo gerado a partir do seu identificador. A forma e o ta
 Arraste um trabalhador para ver os ícones de água e pedra na grama junto às bordas. Solte sobre um ícone para fixar o ponto de coleta. Para voltar à escolha automática do ponto mais próximo, atribua a tarefa no painel de criaturas. As fontes originais continuam disponíveis. As criaturas contornam a água e as montanhas.
 
 ## Som da colônia
-Abra **Som da colônia** acima do mapa e ative **Efeitos sonoros**. Use a coleta manual para ouvir o aviso de ganho. O navegador guarda a opção e os dois volumes. Após recarregar, clique na página para liberar os sons.
+Clique no ícone de alto-falante no canto superior direito do mapa, abaixo dos materiais, para abrir **Som da colônia** e ative **Efeitos sonoros**. Use a coleta manual para ouvir o aviso de ganho. O navegador guarda a opção e os dois volumes. Após recarregar, clique na página para liberar os sons.
 
-Em **Som da colônia**, clique em **Reproduzir** para ouvir **Astounding Habitarium** (2min07s). A música se repete e pausa ao ocultar a aba ou desconectar. Clique em **Reproduzir** para continuar.
+**Astounding Habitarium** (2min07s) começa ao abrir a página e toca em repetição. Ao trocar de aba, a música pausa. Ao voltar, ela continua do mesmo ponto se estiver ativada. Se o navegador bloquear a reprodução automática, clique, toque ou pressione uma tecla em qualquer parte da página. Não é preciso abrir o alto-falante. Use **Desativar música** na tela de entrada ou no alto-falante do mapa. A opção fica salva neste navegador até você escolher **Ativar música**.
 
 ## Primeiros passos
-Abra **Primeiros passos** acima do mapa. Use **Escolher terreno** e toque em uma célula livre de grama. Pelo teclado, use as setas com o mapa em foco e pressione **Enter** para construir ou **Esc** para cancelar. Resgate o XP da casa e do laboratório no guia e pesquise Logística. O guia acompanha as mesmas metas do painel de progresso e pode ser recolhido a qualquer momento.
+A faixa inferior do mapa mostra o nível da colônia e o XP atual em relação à meta para o próximo nível.
+
+Abra o pergaminho na lateral direita do mapa para consultar **Progresso da colônia**. Depois das missões em andamento, use **Receber** para resgatar XP nas concluídas. As já resgatadas ficam no fim da lista.
+
+Clique na bússola no canto superior esquerdo do mapa para abrir **Primeiros passos**. Use **Escolher terreno** e toque em uma célula livre de grama. Pelo teclado, use as setas com o mapa em foco e pressione **Enter** para construir ou **Esc** para cancelar. Resgate o XP da casa e do laboratório no guia e pesquise Logística. A janela pode ser fechada a qualquer momento. A bússola desaparece quando as três etapas estão concluídas.
 
 ## Como testar a progressão
-Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas abaixo do mapa. No nível 2, pesquise Logística. Selecione um trabalhador, carregador ou reprodutor em **Suas criaturas** e use **Evoluir** em **Pesquisa e evolução**. Ao selecionar um reprodutor, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
+Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas pelo pergaminho. Abra **Pesquisa e evolução** pelo elixir roxo na lateral direita do mapa ou pelo laboratório. No nível 2, pesquise Logística. Selecione um trabalhador, carregador ou reprodutor em **Suas criaturas** e use **Evoluir** em **Pesquisa e evolução**. As pesquisas concluídas ficam no fim da lista. Ao selecionar um reprodutor, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
 
 Para renovar cristais, atribua a coleta de água e use **Refinar**. A feira oferece uma troca por dia, renovada à meia-noite UTC. No nível 3, melhore o laboratório para pesquisar Engenharia.
 
 Edite `server/src/config/progression.config.ts` para ajustar custos, bônus, missões e XP. Preserve os IDs já usados em contas. Reinicie com `npm start` após editar. As regras de reprodução continuam separadas em `server/src/config/reproduction.config.ts`.
 
 ## Exploração e defesa
-Abaixo do mapa, escolha até três criaturas e clique em **Explorar** no Bosque de névoa. A primeira vitória de cada encontro concede XP e um achado exclusivo. A Resina lunar abre o Pântano azul e o Sal azul abre a Serra de vidro. Evolua os dois trabalhadores para enfrentar o guardião. **Treinar** repete a batalha sem novo prêmio.
+Abra **Exploração e defesa** pelo mapa com X vermelho na lateral direita do jogo. Toque nos retratos para selecionar até três criaturas e clique em **Explorar** no Bosque de névoa. A primeira criatura selecionada na ordem da lista recebe os ataques. A primeira vitória de cada encontro concede XP e um achado exclusivo. A Resina lunar abre o Pântano azul e o Sal azul abre a Serra de vidro. Evolua os dois trabalhadores para enfrentar o guardião. **Treinar** repete a batalha sem novo prêmio.
 
 Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da melhor torre absorve dois pontos por golpe na defesa. Expanda o último resultado para ver o dano por rodada. Contas salvam as vitórias, os achados e o último relatório. Ajuste atributos e encontros em `server/src/config/combat.config.ts`. Mantenha os IDs dos encontros para preservar o progresso.
 
@@ -75,23 +94,26 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 - A conexão multiplayer funciona entre clientes que acessam o mesmo servidor.
 - Uso restrito ao desenvolvimento local. Não há TLS, PvP ou visitas interativas.
 - O sistema de fusão e as chances são experimentais. A tabela de receitas e o balanceamento serão revisados.
-- O [mapa jogável](docs/mapa-inicial.png) usa animações de caminhada e voo. Durante o carregamento ou se uma imagem falhar, o mapa mantém formas e símbolos de reserva.
+- O mapa jogável usa animações de caminhada e voo. Durante o carregamento ou se uma imagem falhar, o mapa mantém formas e símbolos de reserva.
 
-## Próximas entregas recomendadas
-1. Abra [Atlas da colônia](docs/sprites.html) diretamente no navegador para inspecionar os sprites, alternar o fundo e conferir a escala de 32 px. Veja o [guia visual](docs/guia-visual.html).
-2. Retomar a estabilização funcional pela F09.04, incluindo os testes em dispositivo móvel físico.
+## Estado do desenvolvimento
 
-Consulte `GDD.md` para o documento de design.
+A revisão da interface continua aberta em **F10.05**. Antes do beta, ainda faltam verificações em dispositivo móvel e rede local, revisão de balanceamento e validação dos recursos visuais e sonoros. Consulte o [roadmap](ROADMAP.md) e o [documento de design](GDD.md).
+
 ## Verificação local
 Execute npm run lint, npm run typecheck e npm test (inclui npm run build). npm start recompila e lê PORT do arquivo .env opcional. No PowerShell use npm.cmd. Se 3000 estiver ocupada, configure PORT=31981 no .env e abra http://127.0.0.1:31981.
 
-O servidor aceita somente conexões locais. A sessão anônima em sessionStorage permite retomar a partida na mesma aba por até 30 minutos após desconexão, enquanto o processo estiver vivo. Limite provisório de 256 sessões em memória e uma coleta manual por segundo. O renderizador JS continua fora da verificação estática de tipos.
+Por padrão, o servidor aceita conexões apenas deste computador. Consulte [Acesso pela rede local](#acesso-pela-rede-local) para habilitar a LAN. A sessão anônima em sessionStorage permite retomar a partida na mesma aba por até 30 minutos após desconexão, enquanto o processo estiver vivo. Limite provisório de 256 sessões em memória e uma coleta manual por segundo. O renderizador JS continua fora da verificação estática de tipos.
 
-## Auditoria de 26/12/2026
-Na revisão 9387d07, npm install e npm start funcionaram com Node 26.15.1 e npm 11.21.3 na porta 31981 (3000 ocupada). HTTP 200 e entrada WebSocket confirmados. Para repetir em PowerShell, execute `$env:PORT=31981` antes de `npm.cmd start`.
+### Arquivos locais
 
-Manter Canvas, regras experimentais e ws durante a migração incremental. A versão inicial aceita identidade declarada pelo cliente, interpreta nomes como HTML e perde dados ao reiniciar. O servidor valida custos e ocupação, mas faltam limites de coleta, transações e proteção contra repetição. A pasta node_modules já está versionada. Consulte ROADMAP.md para o andamento.
+- Edite os fontes em `client/`, `server/` e `shared/`. O servidor usa os módulos compilados de `dist/` e lê as artes e a música de `client/assets/`.
+- O Git ignora `node_modules/`, `dist/`, `.env` e `.pgdata/`. Mantenha `package-lock.json` para que `npm ci` instale as versões registradas.
+- Os testes automatizados ficam em [tests/](tests/). Consulte o [atlas](docs/sprites.html) para revisar as aparências.
 
+### Histórico da auditoria inicial
+
+Em 26/12/2026, a revisão `9387d07` foi executada com Node 26.15.1 e npm 11.21.3 na porta 31981. A auditoria identificou limitações na identidade dos jogadores, no tratamento de nomes, na persistência e na validação de ações. Naquela revisão, o Git ainda rastreava dependências instaladas. O histórico de correções está no ROADMAP.md.
 
 ## PostgreSQL local para desenvolvimento
 
@@ -109,7 +131,7 @@ O servidor limita cadastro e login a 6 tentativas por nome e 30 por IP a cada mi
 
 ## Como jogar na grade
 
-Use **Selecionar** e toque na base de uma construção para ver o nível e as opções de edição. Para construir, escolha o edifício e toque em grama livre. Água e rochas bloqueiam a construção. Para reposicionar, use **Mover** e escolha o destino. **Selecionar** cancela o movimento. O centro é fixo. Remover exige confirmação e não devolve materiais.
+Use **Selecionar** e toque na base de uma construção para ver o nível e as opções de edição. Para construir, abra **Construir** (casa com sinal de mais na lateral direita do mapa), escolha o edifício e toque em grama livre. Para sair do modo de construção, pressione Esc no mapa ou abra **Construir** e escolha **Selecionar**. Água e rochas bloqueiam a construção. Para reposicionar, use **Mover** e escolha o destino. **Selecionar** cancela o movimento. O centro é fixo. Remover exige confirmação e não devolve materiais.
 
 Use a roda do mouse sobre a colônia, faça pinça com dois dedos ou use + e − para ajustar o zoom entre 100% e 400%. Arraste o mapa ampliado com o mouse ou o dedo. Toque na porcentagem para ver a colônia inteira.
 
@@ -117,9 +139,9 @@ No modo **Selecionar**, clique ou toque em uma criatura para selecioná-la tamb�
 
 Para mover uma criatura no modo **Selecionar**, arraste o indivíduo visível até a grama. A prévia verde indica terreno permitido e a vermelha indica bloqueio. O servidor confirma se há caminho. Em uma pilha, selecione primeiro quem vai sair. Pressione Esc, solte fora do mapa ou inicie uma pinça para cancelar.
 
-Na grama o trabalhador pausa a tarefa. Solte sobre uma fonte para iniciar ou trocar a coleta. Se estiver carregando recursos, ele entrega antes de seguir a nova ordem. Quando faltar espaço, libere estoque para concluir a entrega. Reprodutores ocupados ficam no ninho até terminar a geração.
+Na grama o trabalhador pausa a tarefa. Solte sobre uma fonte para iniciar ou trocar a coleta. Se estiver carregando recursos, ele entrega antes de seguir a nova ordem. Se o centro encher, o trabalhador descarta a coleta nova que não couber. Para cargas retiradas de depósitos, consulte [Transporte dos depósitos](#transporte-dos-depósitos). Reprodutores ocupados ficam no ninho até terminar a geração.
 
-A capacidade inicial é de 200 por recurso. Cada nível de depósito adiciona 100. Não é possível remover um depósito se isso causar perda de recursos. Contas persistentes recebem até 60 ciclos completos de 10 segundos por ausência, respeitando a capacidade disponível antes da próxima ação. Os valores são provisórios.
+A capacidade inicial é de 200 por recurso. Cada nível de depósito adiciona 100, ou 150 após pesquisar Engenharia. Não é possível remover um depósito se isso causar perda de recursos. Contas persistentes recebem até 60 ciclos completos de 10 segundos por ausência, respeitando a capacidade disponível antes da próxima ação. Os valores são provisórios.
 
 ## Ranking, chat e denúncias
 
@@ -146,7 +168,7 @@ O limite de entrada por conexão é de 20 mensagens por segundo e 2 KiB por mens
 
 ## Trabalhadores e moradia
 
-Em **Suas criaturas**, selecione um trabalhador e escolha uma tarefa. O círculo no mapa identifica o indivíduo selecionado. A colônia começa com um coletor de madeira, um de pedra e um reprodutor. Os pontos de coleta são renováveis.
+Clique no ícone de besouro acima da fusão para abrir **Suas criaturas**. Em mapas estreitos, o besouro fica ao lado do alto-falante. Selecione um trabalhador e escolha uma tarefa. A janela também mostra os estoques dos depósitos e a situação da mina. Feche com **Esc**, **×** ou um clique externo. O círculo no mapa identifica o indivíduo selecionado. A colônia começa com um coletor de madeira, um de pedra e um reprodutor. Os pontos de coleta são renováveis.
 
 O servidor sorteia quatro pontos de coleta uma única vez ao criar a colônia. As posições ficam salvas e não mudam ao entrar novamente, construir, esgotar a mina ou reiniciar o servidor. Colônias anteriores mantêm os pontos que já usavam.
 
@@ -158,7 +180,21 @@ O servidor sorteia quatro pontos de coleta uma única vez ao criar a colônia. A
 | Flores amarelas | Pólen | Sorteada |
 | Mina violeta | Cristais | Sorteada |
 
-Para minerar, selecione **Cristais** na tarefa de um trabalhador. A mina guarda cinco cristais e recupera uma unidade a cada dois minutos até encher. Uma extração leva três ciclos no local (30 s no nível 1, 24 s no nível 2 e 18 s no nível 3), além do deslocamento e de eventuais descansos. O saldo aumenta apenas na entrega. Abaixo do seletor aparecem as coordenadas e a reserva da mina.
+Para minerar, selecione **Cristais** na tarefa de um trabalhador. A mina guarda cinco cristais e recupera uma unidade a cada dois minutos até encher. Para um trabalhador comum, uma extração leva três ciclos no local (30 s no nível 1, 24 s no nível 2 e 18 s no nível 3), além do deslocamento e de eventuais descansos. O saldo aumenta apenas na entrega. Abaixo do seletor aparecem as coordenadas e a reserva da mina.
+
+**Energia.** O menu mostra a energia atual e a máxima. A capacidade básica de cada nível é definida em [energy.config.ts](server/src/config/energy.config.ts).
+
+| Raridade | N1 | N2 | N3 |
+| --- | ---: | ---: | ---: |
+| Comum | 12 | 14 | 16 |
+| Incomum | 15 | 17 | 19 |
+| Rara | 18 | 20 | 22 |
+| Épica | 22 | 24 | 26 |
+| Lendária | 27 | 29 | 31 |
+
+Cada gene diferente do padrão da espécie acrescenta 1 ponto ao máximo. Um Brotim N3 com afinidade luz e forma musgo recebe 1 ponto pela afinidade e chega a 20. Ovos e fusões geram criaturas com energia completa. Evoluir aumenta o limite e preserva o saldo atual.
+
+**Fila da mina.** Com um cristal disponível, só o primeiro trabalhador da fila vai minerar. Quem extrai volta ao fim. Enquanto aguarda, o trabalhador coleta temporariamente o material acessível com menor saldo e espaço no centro. Ao chegar sua vez, termina a entrega em andamento e volta à mina. Sem alternativa, recupera energia. A indicação **Na fila da mina** aparece junto da tarefa temporária. Escolher outra tarefa, pausar ou mover o trabalhador para a grama cancela a fila.
 
 Ajuste os valores em `server/src/config/mining.config.ts`. A posição preferida só é usada para recuperar uma mina ausente em um salvamento antigo.
 
@@ -173,7 +209,9 @@ Só o centro credita materiais no saldo disponível. Clique com o botão direito
 | Carregador | 12 | 3 s | 2 s | 1 s |
 | Trabalhador | 6 | 10 s | 8 s | 6 s |
 
-Os tempos da tabela são de criaturas comuns e cobrem apenas o carregamento de um recurso no depósito. Os valores ficam em `transportRules` em `server/src/workTiming.ts`. Cada retirada inicia uma viagem direta ao centro. Se o centro encher no caminho, a criatura guarda o excedente até surgir espaço.
+Enquanto aguardam a regeneração da mina, material no depósito ou espaço no estoque, trabalhadores e carregadores recuperam até 4 pontos de energia a cada 10 segundos, até a energia máxima individual.
+
+Os tempos da tabela são de criaturas comuns e cobrem apenas o carregamento de um recurso no depósito. Os valores ficam em `transportRules` em `server/src/workTiming.ts`. Cada retirada inicia uma viagem direta ao centro. As retiradas descontam do espaço livre as cargas em trânsito do mesmo material. Se o centro encher no caminho e houver outro material para transportar, a criatura devolve o excedente a um depósito com espaço e busca o outro material. Sem destino para a carga, ela aguarda sem perder recursos.
 
 ### Tempo por raridade
 
@@ -197,6 +235,7 @@ Os arquivos de balanceamento ficam em [server/src/config/](server/src/config/). 
 | --- | --- |
 | [combat.config.ts](server/src/config/combat.config.ts) | Atributos, habilidades e encontros |
 | [egg-probabilities.config.ts](server/src/config/egg-probabilities.config.ts) | Chances dos ovos e bônus dos pais |
+| [energy.config.ts](server/src/config/energy.config.ts) | Energia máxima por nível e raridade e bônus de afinidade e forma |
 | [fusion.config.ts](server/src/config/fusion.config.ts) | Receitas, custo e requisitos das fusões |
 | [mining.config.ts](server/src/config/mining.config.ts) | Reserva, extração e regeneração da mina |
 | [progression.config.ts](server/src/config/progression.config.ts) | Níveis, evolução, pesquisa e recompensas |
@@ -242,35 +281,43 @@ Se o mapa abrir com aviso de versão anterior, encerre o processo antigo no term
 
 ## Reprodução e fusão
 
-Em **Reprodução e fusão**, escolha dois indivíduos diferentes pelos números da lista. A colônia inicial tem uma vaga livre. Para testar os dois modos na mesma partida, construa uma casa.
+Para reprodução ou fusão, escolha duas criaturas diferentes pelos números da lista. Para fundir, clique no ícone **Realizar fusão** no centro da borda direita do mapa ou use o menu da criatura. Cada resultado possível mostra retrato, nome, classe, raridade e chance. Use **Cancelar**, **Esc** ou clique fora da janela para sair sem fundir. A colônia inicial tem uma vaga livre. Para testar os dois modos na mesma partida, construa uma casa.
 
-1. Construa um **Ninho** com 20 madeiras e 10 pedras. Clique nele e em **Escolher pais** ou selecione o ninho em **Reprodução e fusão**.
+1. Construa um **Ninho** com 20 madeiras e 10 pedras. Clique no ninho livre e escolha **Escolher pais e reproduzir**. Os dois seletores aparecem dentro do menu flutuante. **Voltar ao ninho** retorna às ações da construção. Abra **Chances e incubação** para ver o ícone, a probabilidade e o tempo de incubação de cada raridade. Em **Se o ovo for comum**, as porcentagens ao lado dos retratos indicam a chance de cada espécie entre os ovos comuns.
 2. Escolha o Aquafin reprodutor e um trabalhador. **Gerar ovo** custa 10 de água e 10 de pólen e reserva uma vaga. Os reprodutores escolhidos ficam no ninho até o fim. Cada geração simultânea exige outro ninho, um reprodutor livre e uma vaga.
-3. O ovo pronto fica guardado. Você pode vendê-lo ou construir uma **Incubadora** com 20 madeiras e 15 pedras. No modo **Selecionar**, clique na incubadora, escolha um ovo guardado e clique em **Iniciar incubação**. Cada incubadora recebe um ovo de cada vez. O ovo fica intransferível.
-4. A espécie determina a classe. Veja as 21 espécies no [atlas de criaturas](docs/sprites.html) e o [plano das artes](docs/artes-classes.md). Geração e incubação continuam offline.
+3. O ovo pronto fica guardado. Clique na **mochila** abaixo do ícone de fusão, à direita do mapa. Selecione um ovo para consultar a raridade, a situação e o tempo de incubação. Os ninhos em produção aparecem separadamente. Você pode vendê-lo ou construir uma **Incubadora** com 20 madeiras e 15 pedras. No modo **Selecionar**, clique na incubadora e depois em **Incubar ovo**. Dentro do menu, escolha o ovo pelo número, ícone, raridade e tempo. Clique em **Iniciar incubação** para confirmar ou **Voltar à incubadora** para retornar às ações da construção. Cada incubadora recebe um ovo de cada vez. O ovo fica intransferível.
+4. A espécie determina a classe. Veja as 22 espécies no [atlas de criaturas](docs/sprites.html) e o [plano das artes](docs/artes-classes.md). Geração e incubação continuam offline.
 
-Ao combinar Aquafin com um trabalhador comum, a chance de outro Aquafin é 41,99%. Com dois Aquafin distintos, é 83,98%. Em ambos os casos há também 1,25% de chance de Cristalume, outro reprodutor.
+Ao combinar Aquafin com um trabalhador comum, a chance de outro Aquafin é 41,99%. Com dois Aquafin distintos, é 83,98%. Em ambos os casos há também 1% de chance de Cristalume, outro reprodutor.
 
 Dois pais comuns geram um ovo em 60 segundos no ninho N1, 51 no N2 e 42 no N3. Esses tempos antecedem a incubação. Estruturas ocupadas ficam bloqueadas para mudança, remoção e melhoria.
 
 - **Fusão** — construa um laboratório e selecione Lumifox e Musguito. Confira as chances exibidas antes de gastar 2 cristais e 15 de pólen. O resultado é imediato. O estoque de cristais ainda é limitado nesta etapa.
-- **Bestiário** — expanda o painel para conferir espécies descobertas, genes, pais, custos e mutações dos descendentes. Os pais permanecem na colônia.
+- **Bestiário** — clique no ícone de fichas com uma pegada à direita do mapa para conferir espécies descobertas, genes, pais, custos e mutações dos descendentes. Os pais permanecem na colônia.
+
+### Bjorn, carregador raro
+
+![Bjorn](client/assets/creatures/bjorn.png)
+
+Bjorn é um besouro-rinoceronte azul-gelo com chifre de cristal e bolsas de carga. Transporta até 12 unidades por viagem. O carregamento leva 2,4 s no N1, 1,6 s no N2 e 0,8 s no N3. Em combate, **Carapaça** reduz em 3 o dano recebido, respeitando o mínimo de 1.
+
+Bjorn pode nascer de um ovo raro gerado com as regras v10. Cada uma das cinco espécies raras tem 20% de chance dentro dessa faixa. Com dois pais comuns, a chance de Bjorn é de 5% × 20% = **1% por ovo**. Ovos já gerados preservam o resultado. Bjorn ainda não tem receita de fusão.
 
 ### Raridade e mercado de ovos
 
 A tabela mostra as chances para dois progenitores comuns. Cada nível acima de comum soma 10% de bônus relativo às quatro chances superiores. Comum vale 0, incomum 1, rara 2, épica 3 e lendária 4. Por exemplo, Cristalume e Estelisco somam 6 níveis. A chance de ovo raro sobe para 8% e a de lendário para 0,032%. O valor de `bonusPerTierPercent` controla o bônus.
 
-Se o resultado for comum, dois pais comuns passam a espécie com chances iguais. Com um único pai comum, o filhote comum herda a espécie dele. Sem pais comuns, o servidor escolhe entre Lumifox, Musguito, Aquafin, Cargol e Bronzim com chances iguais. Para cada raridade acima de comum, as quatro classes têm chances iguais.
+Se o resultado for comum, dois pais comuns passam a espécie com chances iguais. Com um único pai comum, o filhote comum herda a espécie dele. Sem pais comuns, o servidor escolhe entre Lumifox, Musguito, Aquafin, Cargol e Bronzim com chances iguais. Acima de comum, o sorteio divide a chance igualmente entre as espécies da raridade obtida.
 
 | Raridade | Probabilidade | Espécie | Incubação |
 | --- | ---: | --- | ---: |
 | Comum | 83,98% | Um dos pais | 1 min |
 | Incomum | 10% | Brasecub, Brotim, Folina ou Trévol | 2 min |
-| Rara | 5% | Cristalume, Azurim, Zafiro ou Marol | 5 min |
+| Rara | 5% | Cristalume, Azurim, Zafiro, Marol ou Bjorn | 5 min |
 | Épica | 1% | Ametilo, Violeta, Noctis ou Nébul | 10 min |
 | Lendária | 0,02% | Estelisco, Solário, Aurora ou Auréol | 15 min |
 
-Ovos guardados não têm prazo de eclosão. No **Mercado de ovos**, abra **Vender um ovo**, selecione o ovo e defina o preço total em Selos de Expedição. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
+Ovos guardados não têm prazo de eclosão. Para abrir o **Mercado de ovos**, clique no ícone de loja abaixo da mochila, à direita do mapa. A janela reúne saldo, ofertas, anúncios próprios e últimas negociações. Para vender, abra **Vender um ovo**, selecione o ícone do ovo na grade e defina o preço total em Selos de Expedição. A numeração corresponde à da mochila. Em **Meus anúncios**, cada cartão mostra a raridade, o preço, a taxa, o valor líquido e o botão **Retirar anúncio**. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
 
 Cada primeira vitória rende selos uma única vez por colônia. Bosque rende 2, Pântano 3, Serra 5 e Defesa 4. Vitórias anteriores contam. Os selos não se regeneram e treinos não rendem moedas. Também é possível receber selos vendendo ovos.
 
