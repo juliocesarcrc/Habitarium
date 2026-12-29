@@ -1,9 +1,9 @@
 // Valores de selos também são conferidos pela migração 005.
 export const expansion = {
-	terrainPercentPerEdge: 65,
-	continuePercent: 75,
-	sourcePercent: 30,
-	guaranteeEvery: 3,
+	terrainPercentPerEdge: 65,	//chance de lago ou montanha por borda.
+	continuePercent: 75,	//chance de continuar um relevo adjacente.
+	sourcePercent: 30,	//chance de um novo ponto de coleta.
+	guaranteeEvery: 3,	//100% de garantia de um novo ponto de coleta a cada x expansão.
 };
 
 for (const percent of [
