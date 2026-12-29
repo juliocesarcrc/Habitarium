@@ -1,4 +1,4 @@
-import type { Distribution } from "./catalog.js";
+import { drawAffinities, legacyAffinities } from "./affinities.js";
 import { randomInt, randomUUID } from "node:crypto";
 import { rarities, type Rarity } from "../../shared/src/protocol.js";
 import {
@@ -26,6 +26,8 @@ export type Egg = {
 	rarity?: Rarity;
 	genes: Genome;
 	mutations: number[];
+	affinities?: Creature["affinities"];
+	affinityMutation?: Creature["affinities"][number];
 	commandId: number;
 };
 export function inherit(a: Creature, b: Creature, roll: Roll) {
@@ -46,6 +48,20 @@ const pools = rarities.map((rarity) =>
 		(id) => SPECIES[id].rarity === rarity,
 	),
 );
+export function fusionSpecies(a: Species, b: Species, roll: Roll = randomInt): Species {
+	const score = rarities.indexOf(SPECIES[a].rarity) + rarities.indexOf(SPECIES[b].rarity);
+	const weights = rules.fusionWeights[score];
+	let ticket = roll(rules.scale);
+	for (const [index, rarity] of rarities.entries()) {
+		ticket -= weights[rarity];
+		if (ticket < 0) {
+			const pool = pools[index];
+			return pool[roll(pool.length)];
+		}
+	}
+	throw Error("Sorteio de fusão fora da faixa.");
+}
+
 export function eggSpecies(a: Species, b: Species, roll: Roll): Species {
 	const first = SPECIES[a].rarity,
 		second = SPECIES[b].rarity;
@@ -87,6 +103,7 @@ export function egg(
 		species,
 		rarity,
 		...inherit(a, b, roll),
+		...drawAffinities(rarity, roll, [a, b]),
 		commandId,
 	};
 }
@@ -137,13 +154,15 @@ export function hatch(p: Player, now: number) {
 	p.eggs = p.eggs.filter((e) => {
 		if (e.readyAt === null || e.readyAt > now) return true;
 		p.creatures.push({
-			...individual(e.species, p.creatures.length, e.id, e.genes),
+			...individual(e.species, p.creatures.length, e.id, e.genes,
+				e.affinities ?? legacyAffinities(e.genes[0])),
 			origin: {
 				method: "breed",
 				version: e.version,
 				parents: e.parents,
 				cost: e.cost,
 				mutations: e.mutations,
+			affinityMutation: e.affinityMutation,
 				commandId: e.commandId,
 				createdAt: e.createdAt,
 				bornAt: e.readyAt,
@@ -152,16 +171,4 @@ export function hatch(p: Player, now: number) {
 		});
 		return false;
 	});
-}
-
-export function drawSpecies(
-	distribution: Distribution,
-	roll: Roll = randomInt,
-): Species {
-	let ticket = roll(rules.scale);
-	for (const [species, weight] of Object.entries(distribution)) {
-		if (ticket < weight) return species as Species;
-		ticket -= weight;
-	}
-	throw Error("Invalid distribution");
 }

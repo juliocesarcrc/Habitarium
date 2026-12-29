@@ -1,3 +1,5 @@
+import { affinityLoad } from "./affinities.js";
+import { rest } from "./config/energy.config.js";
 import type { Player } from "./game.js";
 import { logistics } from "./hauling.js";
 import { capacity, grant } from "./economy.js";
@@ -82,15 +84,21 @@ function commonTask(
 	return next;
 }
 
+function mineSpace(p: Player, limit: number) {
+	let space = limit - p.resources.cristal;
+	for (const { cargo } of p.creatures)
+		if (cargo?.resource === "cristal") space -= cargo.amount;
+	return space;
+}
+
 function hasMineTurn(p: Player, order: number, limit: number) {
 	const stock = p.mine?.stock ?? 0;
 	if (!stock) return false;
-	let space = limit - p.resources.cristal;
+	const space = mineSpace(p, limit);
 	let reserved = 0;
 	for (const other of p.creatures) {
-		if (other.cargo?.resource === "cristal") space -= other.cargo.amount;
 		if (other.mineOrder !== undefined && other.mineOrder < order)
-			reserved += mining.load;
+			reserved += affinityLoad(other, "cristal", mining.load);
 		if (reserved >= stock || reserved >= space) return false;
 	}
 	return true;
@@ -130,12 +138,20 @@ export function redirectFullWorkers(
 }
 
 function recoverEnergy(c: Creature) {
-	c.energy = Math.min(maxEnergy(c), c.energy + 4);
+	c.energy = Math.min(maxEnergy(c), c.energy + rest.ground);
+}
+
+function spendEnergy(c: Creature) {
+	c.energy--;
+	if (c.energy === 0) c.activity = "resting";
 }
 
 export function advance(p: Player, steps: number) {
 	const routes = workRoutes(p);
 	const { route, spawn, goals, storage, sites, paths, minePath } = routes;
+	const cabins = p.buildings.filter((b) => b.type === "cabana");
+	const cabinAt = (c: Creature) =>
+		cabins.find((b) => b.x === c.position.x && b.y === c.position.y);
 	const mine = p.mine;
 	const limit = capacity(p);
 	const { destination, pickup } = logistics(p, route, limit);
@@ -159,8 +175,12 @@ export function advance(p: Player, steps: number) {
 		c.activity = c.task || c.transport || c.destination ? "walking" : "idle";
 		if (p.resources[resource] >= limit) redirectFullWorkers(p, routes, limit);
 	}
+	// Older saves can have multiple sleepers in the same cabin.
+	const availableCabins = new Set(cabins);
 	for (const c of p.creatures) {
 		if (c.activity === "nesting") continue;
+		const cabin = c.activity === "resting" && cabinAt(c);
+		if (cabin && availableCabins.delete(cabin)) continue;
 		const start = spawn(c.position);
 		if (start) c.position = start;
 	}
@@ -188,15 +208,22 @@ export function advance(p: Player, steps: number) {
 		if ((i === 0 && !phase) || work) redirectFullWorkers(p, routes, limit);
 		for (const c of p.creatures) {
 			if (c.activity === "nesting") continue;
-			// Fractional loads skip phase zero, the only tick that restores energy.
-			if (work && c.cargo?.phase) {
-				if (c.energy === 0 || c.activity === "resting") {
-					recoverEnergy(c);
-					c.activity = "resting";
-				} else if (c.activity === "full" && p.resources[c.cargo.resource] >= limit) {
-					recoverEnergy(c);
+			// Sleep takes priority over delivery, including fractional pickup phases.
+			if (c.energy === 0 || c.activity === "resting") {
+				c.activity = "resting";
+				delete c.trail;
+				if (c.energy < maxEnergy(c)) {
+					if (work) {
+						const gain = cabinAt(c) ? rest.cabin : rest.ground;
+						c.energy = Math.min(maxEnergy(c), c.energy + gain);
+					}
+					continue;
 				}
+				if (cabinAt(c)) c.position = spawn(c.position) ?? c.position;
+				c.activity = c.cargo ? "carrying" : "idle";
 			}
+			if (work && c.cargo?.phase && c.activity === "full" &&
+				p.resources[c.cargo.resource] >= limit) recoverEnergy(c);
 			// Movement and unloading keep their one-second cadence, including after a fractional pickup.
 			const collectionTick =
 				c.task && instant % Math.round(collectionSteps(c) * units) === 0;
@@ -216,21 +243,11 @@ export function advance(p: Player, steps: number) {
 				continue;
 			}
 			if (c.cargo && remaining === 1) {
-				const cost = c.travelCost ?? 1;
-				const paid = Math.min(c.energy, cost);
-				c.energy -= paid;
-				if (paid < cost) c.travelCost = cost - paid;
-				else delete c.travelCost;
 				deliver(c);
+				spendEnergy(c);
 				continue;
 			}
 			if (c.cargo) delete c.cargo.unloadSteps;
-			// A pause cannot erase the cost of an automatic trip already taken.
-			if (work && c.travelCost && !c.task && !c.cargo && c.energy > 0) {
-				c.energy--;
-				if (--c.travelCost === 0) delete c.travelCost;
-				if (!c.destination) continue;
-			}
 			if (c.destination && !c.cargo) {
 				const target = c.destination;
 				const key = `${target.x},${target.y}`;
@@ -257,16 +274,9 @@ export function advance(p: Player, steps: number) {
 				c.activity = "idle";
 				continue;
 			}
-			if (
-				c.energy === 0 ||
-				(c.activity === "resting" && c.energy < maxEnergy(c))
-			) {
-				if (work) recoverEnergy(c);
-				c.activity = "resting";
-				continue;
-			}
 			if (c.transport && !c.cargo) {
 				pickup(c, units, phase);
+				if (c.cargo) spendEnergy(c);
 				if (work && c.activity === "waiting") recoverEnergy(c);
 				continue;
 			}
@@ -323,13 +333,11 @@ export function advance(p: Player, steps: number) {
 				c.activity = "blocked";
 				continue;
 			}
-			// Each leg still costs a work cycle per speed-sized step, even when
-			// the visible trip finishes before the next production boundary.
 			if (move.trail.length > 1) {
 				c.position = move.position;
 				c.trail = move.trail;
 				c.activity = c.cargo ? "carrying" : "walking";
-				c.travelCost = (c.travelCost ?? 0) + 1;
+				if (!c.cargo) c.approachTicks = (c.approachTicks ?? 0) + 1;
 			}
 			if (move.arrived) {
 				c.activity = c.cargo
@@ -341,26 +349,16 @@ export function advance(p: Player, steps: number) {
 						: "gathering";
 				if (c.cargo) continue;
 			}
-			const tick = c.cargo
-				? Math.floor(p.workPhase) % stepsPerCycle === 0
-				: collectionTick;
-			if (!tick) continue;
-			if (c.travelCost) {
-				c.energy--;
-				c.travelCost--;
-				if (c.travelCost) continue;
-				delete c.travelCost;
-				if (!move.arrived) continue;
-				if (resource === "cristal" && !c.cargo) {
-					c.activity = "mining";
-					continue;
-				}
-			} else if (resource !== "cristal" || c.cargo) {
-				c.energy--;
+			if (!collectionTick || c.cargo) continue;
+			// Retain the existing source approach cadence without charging energy.
+			if (c.approachTicks) {
+				if (--c.approachTicks) continue;
+				delete c.approachTicks;
+				if (resource === "cristal") continue;
 			}
+			if (!move.arrived) continue;
 			if (
 				resource === "cristal" &&
-				!c.cargo &&
 				mine &&
 				c.position.x === mine.x &&
 				c.position.y === mine.y
@@ -369,17 +367,17 @@ export function advance(p: Player, steps: number) {
 					c.activity = "depleted";
 					continue;
 				}
-				c.energy--;
 				c.miningTicks = (c.miningTicks ?? 0) + 1;
 				c.activity = "mining";
 				if (c.miningTicks >= mining.extractionCycles) {
-					const amount = Math.min(mining.load, mine.stock);
+					const amount = Math.min(affinityLoad(c, "cristal", mining.load), mine.stock, mineSpace(p, limit));
 					mine.stock -= amount;
 					delete c.mineOrder;
 					queueMiner(p, c);
 					c.cargo = { resource, amount, ...(phase ? { phase } : {}) };
 					delete c.miningTicks;
 					c.activity = unloadStepsLeft(p, c) ? "unloading" : "carrying";
+					spendEnergy(c);
 				}
 				continue;
 			}
@@ -387,12 +385,13 @@ export function advance(p: Player, steps: number) {
 				c.cargo = {
 					...(phase ? { phase } : {}),
 					resource,
-					amount:
+					amount: affinityLoad(c, resource,
 						stats.load +
 						(c.level - 1) * bonuses.evolution +
-						(p.progress.research.includes("logistics") ? bonuses.logistics : 0),
+						(p.progress.research.includes("logistics") ? bonuses.logistics : 0)),
 				};
 				c.activity = unloadStepsLeft(p, c) ? "unloading" : "carrying";
+				spendEnergy(c);
 			}
 		}
 	}

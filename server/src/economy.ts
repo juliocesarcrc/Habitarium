@@ -1,3 +1,4 @@
+import { rest } from "./config/energy.config.js";
 import { reproduction, laboratoryCost } from "./config/reproduction.config.js";
 import { bonuses } from "./config/progression.config.js";
 export function depositBonus(p: Player) {
@@ -10,6 +11,7 @@ import type { Player } from "./game.js";
 type Balance = Player["resources"];
 type Amount = Partial<Balance>;
 export const costs = {
+	cabana: rest.cost,
 	casa: { madeira: 35, pedra: 10 },
 	deposito: { madeira: 25, pedra: 25 },
 	laboratorio: laboratoryCost,
@@ -58,6 +60,7 @@ export const maxLevel = 3;
 export function upgradeCost(b: Player["buildings"][number]): Amount | null {
 	if (
 		b.type === "incubadora" ||
+		b.type === "cabana" ||
 		!Object.hasOwn(costs, b.type) ||
 		b.level >= maxLevel
 	)

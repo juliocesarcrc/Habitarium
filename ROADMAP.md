@@ -1,9 +1,9 @@
-# Habitarium Evolution — Roadmap de desenvolvimento
+# Minimun — Roadmap de desenvolvimento
 
 **Status:** desenvolvimento local; nenhuma tarefa deve ser considerada concluída sem verificação no repositório.
 
 ## 1. Objetivo e escopo
-Criar um jogo original inspirado nas mecânicas de Habitarium, para navegador desktop e celular, com mapa em grade isométrica 2D, multiplayer desde a fundação e colônias persistentes. Criaturas fantásticas coletam recursos, constroem, reproduzem-se, evoluem e combatem. A fusão combina receitas predefinidas e herança genética, com baixa probabilidade de espécies raras.
+Criar um jogo original inspirado nas mecânicas de Habitarium, para navegador desktop e celular, com mapa em grade isométrica 2D, multiplayer desde a fundação e colônias persistentes. Criaturas fantásticas coletam recursos, constroem, reproduzem-se, evoluem e combatem. A fusão sorteia raridade e espécie, com herança genética e mutações.
 
 ## 2. Instruções permanentes para o Codex
 - Leia este arquivo, README, AGENTS.md (se existir), GDD e código antes de editar. Consulte a [documentação do sistema](docs/SISTEMA.md) e atualize as seções afetadas por mudanças de funcionalidade ou configuração.
@@ -97,6 +97,8 @@ Dependências: F03–F04.
 - [x] F05.02 Implementar seleção e atribuição de tarefas.
 - [x] F05.03 Implementar movimentação lógica e busca de caminhos em grade.
 - [x] F05.04 Implementar coleta, transporte, depósito e produtividade.
+  - [x] Cobrar energia por coleta e entrega, animar o sono no local e permitir descanso acelerado na cabana.
+  - [x] Limitar cada cabana a uma criatura por vez e indicar a ocupação no menu.
   - [x] Padronizar energia por raridade e nível com bônus genético individual e exibir saldo e limite.
   - [x] Distribuir os cristais por ordem de entrada e permitir coleta temporária durante a espera.
   - [x] Recuperar energia enquanto se espera a regeneração da mina, material ou espaço para transporte.
@@ -105,8 +107,9 @@ Dependências: F03–F04.
   - [x] Fixar a classe carregador por espécie, ajustar tempos por raridade e cobrir as quatro classes nas cinco raridades com artes provisórias.
   - [ ] Melhoria futura — substituir as 14 variantes provisórias conforme o [plano de arte](docs/artes-classes.md).
   - [x] Documentar configuração, módulos, fluxos e manutenção em [SISTEMA.md](docs/SISTEMA.md).
-  - [x] Reunir os oito arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
-  - [x] Centralizar receitas, custo, construção e XP em [fusion.config.ts](server/src/config/fusion.config.ts), aceitando os pais em qualquer ordem.
+  - [x] Reunir os nove arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
+  - [x] Aplicar a soma das raridades dos pais nas chances de fusão e na prévia.
+  - [x] Centralizar chances por raridade, custo, construção e XP em [fusion.config.ts](server/src/config/fusion.config.ts), aceitando os pais em qualquer ordem.
   - [x] Mostrar décimos no contador de tarefas apenas abaixo de um segundo.
   - [x] Exibir ícones e quantidades positivas no menu do depósito e no painel de criaturas.
   - [x] Separar estoque local e saldo disponível, transportar ao centro com carregadores e trabalhadores e exibir progresso por nível.
@@ -121,13 +124,15 @@ Dependências: F03–F04.
 ### F06 — Reprodução, genética e fusão (P2)
 Dependências: F05.
 - [x] F06.01 Definir catálogo de espécies, genes, compatibilidades e regras de herança em dados versionados.
+  - [x] Sortear afinidades individuais por herança e mutação e aplicar o bônus de material à coleta, mineração e transporte.
 - [x] F06.02 Separar criação, armazenamento, incubação manual e eclosão dos ovos.
   - [x] Usar um ninho por geração, reservar vaga, manter os reprodutores no local e calcular a duração pela raridade dos dois pais e pelo desconto do nível do ninho.
   - [x] Sortear a espécie no servidor e revelar a raridade ao concluir a geração. O ovo guardado mantém a vaga e pode permanecer sem prazo, inclusive offline.
   - [x] Selecionar um ovo guardado ao clicar em uma incubadora livre e aplicar na eclosão a classe fixa da espécie, inclusive em ovos anteriores à v6.
   - [x] Iniciar a contagem da incubação apenas por comando do dono. Após o início, bloquear a negociação e impedir que outro comando reinicie a contagem. Preservar os prazos dos ovos antigos.
   - [x] Aplicar os tempos de `egg.incubationSeconds` em [reproduction.config.ts](server/src/config/reproduction.config.ts). Comum leva 1 minuto, incomum 2, rara 5 e lendária 15. A faixa épica de 10 minutos se aplica ao Ametilo desde a v7.
-- [x] F06.03 Implementar fusão híbrida: receitas predefinidas mais herança genética e mutações.
+- [x] F06.03 Implementar fusão aleatória por raridade, com herança genética e mutações.
+  - [x] Consumir os dois pais mediante confirmação, liberar uma vaga e configurar separadamente herança e distribuição por raridade.
 - [x] F06.04 Definir probabilidades configuráveis de raridade; validar normalização e combinações impossíveis.
   - [x] Aumentar proporcionalmente as chances superiores pela raridade de ambos os pais e exibir a prévia.
   - [x] Configurar em arquivo próprio as chances de ovos de dois progenitores comuns e integrar a espécie épica.
@@ -209,6 +214,8 @@ Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verifi
   - [x] Registrar a distribuição livre de Astounding Habitarium conforme informação do usuário.
   - [x] Substituir definitivamente a gravação de 48 s do Sound por Astounding Habitarium.
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
+  - [x] Mostrar retratos e raridade ao lado dos nomes nos dois seletores de fusão.
+  - [x] Adotar Minimun como nome do jogo na interface, no pacote e na documentação.
   - [ ] Refazer a interface para reduzir o excesso de informações na tela.
   - [x] Integrar nível, XP e barra de progresso à borda inferior do mapa.
   - [x] Abrir o Bestiário pelo ícone de fichas de espécies na lateral direita do mapa.
@@ -270,15 +277,15 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 ## 8. Registro de progresso (manter atualizado)
 
-**Em andamento — F10.05.** A revisão de interface, acessibilidade, tutorial, câmera e desempenho móvel continua aberta. O protótipo 0.7 usa o protocolo 1 e as regras de reprodução v10.
+**Em andamento — F10.05.** A revisão de interface, acessibilidade, tutorial, câmera e desempenho móvel continua aberta. O protótipo 0.7 usa o protocolo 1 e as regras de reprodução v14.
 
 | Área | Estado atual |
 | --- | --- |
 | Colônia | Materiais no topo, XP na base e atalhos no mapa. O ninho e a incubadora concentram os seletores. |
 | Automação | A fila da mina permite coleta temporária. Transportadores consideram o espaço reservado por cargas em trânsito. A espera recupera energia. |
-| Criaturas | 22 espécies em quatro classes. O menu mostra atributos e bônus por gene. Bjorn é o segundo carregador raro. |
+| Criaturas | 22 espécies em quatro classes. O menu mostra atributos, bônus por gene e afinidades de material. Bjorn é o segundo carregador raro. |
 | Reprodução | Cinco resultados raros equiprováveis. Com dois pais comuns, cada espécie rara representa 1% de todos os ovos. |
-| Manutenção | Oito arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
+| Manutenção | Nove arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
 
 Antes da F11, permanecem abertas a validação em dispositivo físico e rede local (F09.04), a revisão de balanceamento (F09.05) e a revisão dos recursos visuais e sonoros (F09.06). O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
 
@@ -835,6 +842,54 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 
 - [x] Sincronizar README.md, docs/SISTEMA.md e o resumo de progresso com o catálogo de 22 espécies, as regras v10, os oito arquivos de configuração, os atalhos do mapa e a limpeza do projeto.
 - [x] Validar as referências locais e conferir no servidor a distribuição interna da faixa rara. Cada uma das cinco espécies recebeu 2.000 dos 10.000 resultados possíveis. Verificados os três tempos de carregamento do Bjorn.
+
+#### 28/12/2026 — F05.04 e F10.05, cabana e sono
+
+- A cabana custa 30 de madeira e 10 de pedra. Seguindo a instrução mais específica, a criatura exausta dorme onde está. O jogador pode levá-la à cabana por arraste ou por **Escolher destino**. A recuperação passa de 4 para 8 pontos por ciclo de 10 s. A estrutura ocupada fica protegida contra remoção e mudança.
+- Cada coleta, retirada ou entrega concluída custa 1 ponto por lote. Caminhar não consome energia. O sono pausa a atividade até a energia máxima. Respiração e letras flutuantes indicam descanso, com alternativa estática para movimento reduzido.
+- Build, tipos, lint e 58 testes de criaturas, progressão, mundo e sprites passaram. No Edge, uma colônia de teste confirmou o ícone, a indicação de sono e a ordem de descanso por arraste.
+
+#### 28/12/2026 — F05.04, ocupação individual da cabana
+
+- A cabana agora tem uma vaga. O cliente mostra a ocupação e o servidor recusa uma segunda entrada. A simulação preserva o primeiro ocupante de colônias antigas e acomoda os demais na grama.
+- Passaram os 44 testes de criaturas, incluindo recusa sem alteração de estado, liberação da vaga e compatibilidade com colônias antigas. Build, tipos e lint passaram.
+
+#### 28/12/2026 — F05.04 e F06.01, afinidades de material na v11
+
+- Cada afinidade de cada pai tem uma chance independente de transmissão em ovos e fusões. A raridade do resultado altera as probabilidades de herança e mutação. O elemento e a forma continuam influenciando a energia. Ovos e criaturas anteriores preservam água e cristal quando presentes no primeiro gene.
+- O bônus inicial de 50% afeta apenas o material correspondente. A fila da mina leva em conta os lotes maiores. O menu, a lista de criaturas, o Bestiário e o ninho mostram as afinidades ou suas chances. Parâmetros em [affinities.config.ts](server/src/config/affinities.config.ts).
+- Build, tipos, lint e 92 testes passaram. Conferidos no Edge o menu com cinco ícones e as chances do ninho. Integração com PostgreSQL pendente por falta de `TEST_DATABASE_URL`.
+
+#### 28/12/2026 — F06.03, fusão com consumo dos pais na v12
+
+- A fusão exige confirmação explícita, consome os pais e gera um indivíduo. Funciona com população cheia. Cargas pendentes e reprodutores ocupados impedem a ação. A origem, as descobertas e os objetivos alcançados sobrevivem à remoção dos pais.
+- [fusion.config.ts](server/src/config/fusion.config.ts) define a chance de 75% por afinidade de cada pai e os percentuais de cada resultado. As cinco receitas oferecem de 35% a 55% de chance de rara ou superior. Ovos mantêm as chances anteriores.
+- 84 testes passaram, incluindo os 10.000 resultados de cada receita. O Edge confirmou a prévia, o envio da confirmação e sua limpeza após a troca de par. A integração PostgreSQL depende de TEST_DATABASE_URL.
+
+#### 28/12/2026 — Nome do jogo
+
+- O jogo passou a se chamar Minimun. Atualizados a página inicial, o cabeçalho HTTP, os manifestos npm, os guias visuais e os documentos do projeto.
+- O cliente preserva as preferências de áudio anteriores. Os identificadores do PostgreSQL, o PDF de referência e o título da faixa foram mantidos.
+- Build, tipos, lint e os três testes de game.test.js passaram. O teste HTTP verifica o título, a marca e o cabeçalho X-Minimun-Features.
+
+#### 28/12/2026 — F10.05, retratos na seleção de fusão
+
+- Os dois seletores exibem retratos e preservam número, classe e afinidades. As listas também incluem imagens em navegadores com suporte a seletores personalizáveis.
+- Build, tipos e lint passaram. No Edge com dados temporários, conferidos os retratos, a troca de par, a confirmação e o modal com largura de 360 px.
+
+#### 28/12/2026 — F06.03, fusão aleatória na v13
+
+- A pedido do usuário, todas as fusões seguem a mesma distribuição. As receitas da v12 foram removidas. Cada espécie tem a mesma chance dentro de sua raridade. Os percentuais ficam em `rarityPercent` de [fusion.config.ts](server/src/config/fusion.config.ts).
+- Build, tipos, lint e 38 testes passaram, incluindo 10.000 bilhetes de raridade, pares da mesma espécie e pares que antes tinham receita. O Edge confirmou a prévia com 22 espécies e a troca de par em uma colônia temporária.
+
+#### 28/12/2026 — F06.03, raridade dos pais na v14
+
+- Nove linhas configuráveis substituem a distribuição única da v13. A chance de rara ou superior sobe de 35% a 92% conforme a raridade dos pais. A espécie permanece aleatória dentro da faixa.
+- Build, tipos, lint e 39 testes passaram. Conferidos todos os bilhetes das 25 combinações ordenadas. O Edge confirmou a troca de 35% para 51% ao selecionar um pai raro no lugar de um comum e a limpeza da confirmação.
+
+#### 28/12/2026 — F10.05, raridade nos seletores de fusão
+
+- Incluída a raridade entre o número e a classe na seleção e na lista de opções. Build, tipos e lint passaram. O Edge confirmou os dois seletores e a quebra de linha com cinco afinidades.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

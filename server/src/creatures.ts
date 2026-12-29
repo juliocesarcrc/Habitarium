@@ -1,3 +1,4 @@
+import { legacyAffinities } from "./affinities.js";
 import { fixedRoles, population } from "./config/reproduction.config.js";
 import { baseEnergy, energyBonus } from "./config/energy.config.js";
 import { SPECIES, type Genome, type Species } from "./catalog.js";
@@ -48,12 +49,15 @@ export type Creature = {
 	id: string;
 	species: Species;
 	genes: Genome;
+	affinities: Resource[];
 	origin?: {
 		method: "breed" | "fuse";
 		version: number;
 		parents: [string, string];
+		parentSpecies?: [Species, Species];
 		cost: Record<string, number>;
 		mutations: number[];
+		affinityMutation?: Resource;
 		commandId: number;
 		createdAt: number;
 		bornAt: number;
@@ -64,7 +68,7 @@ export type Creature = {
 	gatherAt?: { x: number; y: number };
 	destination?: { x: number; y: number };
 	trail?: { x: number; y: number }[];
-	travelCost?: number;
+	approachTicks?: number;
 	miningTicks?: number;
 	mineOrder?: number;
 	transport?: boolean;
@@ -104,6 +108,7 @@ export function individual(
 	index: number,
 	id: string = randomUUID(),
 	genes: Genome = [...SPECIES[species].genes],
+	affinities: Resource[] = [],
 ): Creature {
 	const role = fixedRoles[species];
 	const worker = role === "trabalhador";
@@ -111,6 +116,7 @@ export function individual(
 		id,
 		species,
 		genes,
+		affinities,
 		role,
 		...(role === "carregador" ? { transport: true } : {}),
 		level: 1,
@@ -152,6 +158,10 @@ export function restoreCreatures(creatures: Creature[]) {
 			changed = true;
 		}
 		const restored = creatures[index];
+		if (!restored.affinities) {
+			restored.affinities = legacyAffinities(restored.genes[0]);
+			changed = true;
+		}
 		const limit = maxEnergy(restored);
 		if (c.energy === undefined || c.energy > limit) {
 			restored.energy = limit;

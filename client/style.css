@@ -150,8 +150,23 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 #egg-nests,#egg-housing{margin:12px 0 0;font-size:13px;line-height:1.6}
 #egg-nests strong{display:block}
 :is(#worker-panel,#egg-inventory,#egg-trades,#bestiary-dialog,#guide,#build-dialog,#missions-dialog,#research-dialog,#expedition)::backdrop,#fusion-dialog::backdrop{background:#1237}
+.fusion-picker{display:flex;align-items:center;gap:6px;margin-top:4px;padding:4px 8px;background:white;border:1px solid #bfd9cc;border-radius:9px}
+.fusion-picker:focus-within{outline:2px solid #317b5a}
+.fusion-picker .sprite{margin:0}
+.fusion-picker select{min-width:0;min-height:42px;margin:0;padding:4px 0;border:0;outline:none;text-overflow:ellipsis}
+@supports (appearance:base-select){
+  .fusion-picker select,.fusion-picker select::picker(select){appearance:base-select}
+  .fusion-picker select{display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+  .fusion-picker select::picker(select){border:1px solid #bfd9cc;border-radius:9px;max-width:90vw;max-height:45vh}
+  .fusion-picker option{display:flex;align-items:center;gap:8px;padding:6px 10px;white-space:normal;cursor:pointer}
+  .fusion-picker option:checked{background:#e1f1e7;color:#226b48}
+}
 #fusion-odds:not(:empty){margin:12px 0 4px;border-top:1px solid #e1ebe6}
+#fusion-odds summary{cursor:pointer;color:#226b48;padding:8px 4px;font-weight:800;border-bottom:1px solid #e1ebe6}
 #fusion-odds .chance-row{grid-template-columns:40px minmax(0,1fr) auto;padding:8px 4px}
+#fusion-warning{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;background:#fff4f4;color:#672828;cursor:pointer}
+#fusion-warning[hidden]{display:none}
+#fusion-confirm{width:18px;height:18px;flex:none;accent-color:#317b5a}
 #fusion-reason:empty{display:none}
 .primary.cancel-action{color:#672828;background:#fff4f4;box-shadow:inset 0 0 0 1px #d6b8b8}
 .primary.cancel-action:hover{background:#f9e3e3}
@@ -191,8 +206,8 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 #sound-panel{font-size:13px;color:#315848;flex:none}
 .map-stage{position:relative}
 #sound-panel summary,.map-shortcut{position:absolute;right:2px;z-index:4;cursor:pointer;display:grid;place-items:center;width:44px;height:44px;color:#000;background:transparent}
-#sound-panel summary{top:100%}
-.map-shortcut{top:50%;transform:translateY(-50%);padding:0;border:0}
+#sound-panel summary{margin-right:5px;top:100%}
+.map-shortcut{margin-right:5px;top:50%;transform:translateY(-50%);padding:0;border:0}
 #sound-panel summary::-webkit-details-marker{display:none}
 #open-build.building-active{background:#fff4c9;border-radius:12px;box-shadow:inset 0 0 0 2px #bd802f}
 .build-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px;margin-bottom:12px}
@@ -279,7 +294,7 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 .stat-item svg{width:17px;height:17px;flex:none;stroke:#39283b;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px}
 .stat-grid .stat-item{background:#f0f7f4;border-radius:9px;padding:7px;gap:7px;font-size:13px}
-.stat-grid .stat-item:last-child{grid-column:1/-1;background:#f4f0fc;color:#57377a}
+.stat-grid .stat-item:has([href="#stat-genes"]){grid-column:1/-1;background:#f4f0fc;color:#57377a}
 .stat-grid .stat-item svg{width:22px;height:22px}
 .stat-grid .stat-item small{font-size:11px;line-height:1.3}
 #creature-status{margin:10px 12px;color:#41645a;font-size:13px}
@@ -298,3 +313,8 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 
 main :is(button,input,select,summary,[tabindex="-1"]):focus-visible{outline:3px solid #185983;outline-offset:2px}
 main :is(.creature,.players button):focus-visible{outline-offset:-3px}
+
+.material-affinities{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;grid-column:1/-1;flex-basis:100%;color:#205d4c;font-size:12px}
+.material-affinities>span{display:inline-flex;align-items:center;gap:3px}
+.material-affinities small{flex-basis:100%;font-size:11px}
+.stat-grid .material-affinities{background:#edf8f3;border-radius:9px;padding:7px}

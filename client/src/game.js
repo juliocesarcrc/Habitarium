@@ -26,6 +26,7 @@ const icons = {
 	casa: "⌂",
 	deposito: "▤",
 	laboratorio: "⚗",
+	cabana: "☾",
 	torre: "♜",
 	ninho: "◉",
 	incubadora: "◇",
@@ -274,6 +275,7 @@ function drawBuilding(ctx, b) {
 			casa: "#d88c75",
 			deposito: "#9bafaa",
 			laboratorio: "#9a83c9",
+			cabana: "#354caa",
 			torre: "#8295a6",
 			ninho: "#bc7843",
 			incubadora: "#428898",
@@ -518,9 +520,30 @@ function draw() {
 	drawMap(layer, state);
 	drawCreatures();
 }
+function drawSleep(p, now) {
+	ctx.save();
+	ctx.textAlign = "center";
+	ctx.lineJoin = "round";
+	ctx.lineWidth = 3;
+	ctx.strokeStyle = "#fff9db";
+	ctx.fillStyle = "#393678";
+	for (let i = 0; i < 3; i++) {
+		const t = (now / 2400 + i / 3) % 1;
+		const x = p.x + 6 + 12 * t + Math.sin(t * 6) * 2;
+		const y = p.y - 10 - 27 * t;
+		ctx.globalAlpha = Math.min(1, 6 * t, 5 * (1 - t));
+		ctx.font = `900 ${Math.round(10 + 6 * t)}px sans-serif`;
+		ctx.strokeText("z", x, y);
+		ctx.fillText("z", x, y);
+	}
+	ctx.restore();
+}
+let sleepTimer;
 function drawCreatures() {
 	if (!state) return;
+	clearTimeout(sleepTimer);
 	const now = performance.now();
+	let sleeping = false;
 	creatureTargets.length = 0;
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	ctx.drawImage(background, 0, 0, 960, 650);
@@ -557,6 +580,16 @@ function drawCreatures() {
 			ctx.stroke();
 			ctx.lineWidth = 1;
 		}
+		const asleep = c.activity === "resting" && !c.pose;
+		if (asleep) {
+			sleeping = true;
+			const breath = reducedMotion.matches ? 0 : Math.sin(now / 480 + p.x);
+			ctx.save();
+			ctx.translate(p.x, p.y + 22);
+			ctx.rotate(-0.16);
+			ctx.scale(1.05, 0.79 + 0.04 * breath);
+			ctx.translate(-p.x, -p.y - 22);
+		}
 		let animated = false;
 		if (c.pose && Object.hasOwn(appearances, c.species)) {
 			ctx.save();
@@ -587,6 +620,10 @@ function drawCreatures() {
 			ctx.textAlign = "center";
 			ctx.fillText(speciesEmoji[c.species] || "✦", p.x, p.y + 2);
 		}
+		if (asleep) {
+			ctx.restore();
+			drawSleep(p, reducedMotion.matches ? 400 : now);
+		}
 		const clock = workClocks.get(c.id);
 		if (clock) indicators.push({ clock, p });
 		else if (c.cargo)
@@ -609,7 +646,7 @@ function drawCreatures() {
 	if (dragPreview) {
 		const { id, point } = dragPreview;
 		const c = state.creatures.find((c) => c.id === id);
-		const t = tileAt(point.x, point.y),
+		const t = dropTile(point.x, point.y),
 			p = iso(t.x, t.y);
 		if (c?.role === "trabalhador")
 			for (const bank of state.banks ?? []) {
@@ -643,6 +680,8 @@ function drawCreatures() {
 		if (c) paint(ctx, "creatures", c.species, point.x - 19, point.y - 41, 38);
 		ctx.restore();
 	}
+	if (sleeping && !document.hidden && !reducedMotion.matches && !travel.size && !showingEffects)
+		sleepTimer = setTimeout(drawCreatures, 80);
 	if ((travel.size || showingEffects) && !animation)
 		animation = requestAnimationFrame(() => {
 			animation = 0;
@@ -796,7 +835,26 @@ function selectCreature(id) {
 	renderCreatures();
 	draw();
 }
+function dropTile(x, y) {
+	const cabin = state.buildings.find((b) => {
+		if (b.type !== "cabana") return false;
+		const p = iso(b.x, b.y);
+		return Math.abs(x - p.x) <= 22 && y >= p.y - 22 && y <= p.y + 20;
+	});
+	return cabin ? { x: cabin.x, y: cabin.y } : tileAt(x, y);
+}
+function cabinAt(t) {
+	return state.buildings.find((b) => b.type === "cabana" && sameTile(b, t));
+}
+function dropError(c, t) {
+	if (c?.activity === "nesting") return "Aguarde a conclusão do ninho.";
+	const cabin = cabinAt(t);
+	if (cabin) return occupiedCabin(cabin) ? "Cabana ocupada. Aguarde a criatura acordar." : "Energia completa.";
+	return "Escolha grama livre. Apenas trabalhadores coletam em fontes.";
+}
 function canDrop(c, t) {
+	const cabin = cabinAt(t);
+	if (cabin) return c && c.activity !== "nesting" && c.energy < c.maxEnergy && !occupiedCabin(cabin);
 	return (
 		c &&
 		c.activity !== "nesting" &&
@@ -817,15 +875,8 @@ const creatureDrag = {
 	drop(id, point) {
 		if (!state || moving || tool !== "select") return;
 		const c = state.creatures.find((c) => c.id === id);
-		const target = tileAt(point.x, point.y);
-		if (!canDrop(c, target)) {
-			notice(
-				c?.activity === "nesting"
-					? "Aguarde a conclusão do ninho."
-					: "Escolha grama livre. Apenas trabalhadores coletam em fontes.",
-			);
-			return;
-		}
+		const target = dropTile(point.x, point.y);
+		if (!canDrop(c, target)) return notice(dropError(c, target));
 		selectCreature(id);
 		sendAction({ type: "walk", creature: id, ...target });
 	},
@@ -835,7 +886,7 @@ setupCamera(
 	draw,
 	({ x: px, y: py }) => {
 		if (!state) return;
-		if (walkOrder) return orderWalk(tileAt(px, py));
+		if (walkOrder) return orderWalk(dropTile(px, py));
 		if (!moving && tool === "select") {
 			const id = pickCreature(
 				creatureTargets,
@@ -914,10 +965,12 @@ document.querySelectorAll("[data-tool]").forEach((btn) => {
 document
 	.getElementById("collect")
 	.addEventListener("click", () => sendAction({ type: "collect" }));
+element("fusion-confirm").onchange = showFusion;
 element("open-fusion").onclick = () => openFusion();
 element("fuse").onclick = () => {
 	sendAction({
 		type: "fuse",
+		consumeParents: element("fusion-confirm").checked,
 		first: element("fusion-a").value,
 		second: element("fusion-b").value,
 	});
@@ -975,12 +1028,12 @@ function renderSelection() {
 	if (element("tile").textContent !== tileText)
 		element("tile").textContent = tileText;
 	if (building) {
-		const busy = !!facilityJob(building);
+		const busy = !!facilityJob(building) || occupiedCabin(building);
 		element("move").disabled = busy;
 		element("remove").disabled = busy || !!building.removalReason;
 		element("remove").title = building.removalReason ?? "";
 		element("upgrade").disabled = busy || !building.upgrade;
-		element("upgrade").hidden = building.type === "incubadora";
+		element("upgrade").hidden = ["incubadora", "cabana"].includes(building.type);
 		element("upgrade").textContent = building.upgrade
 			? `Melhorar · ${price(building.upgrade)}`
 			: "Nível máximo";
@@ -1010,6 +1063,7 @@ const buildingNames = {
 	laboratorio: "Laboratório",
 	ninho: "Ninho",
 	incubadora: "Incubadora",
+	cabana: "Cabana",
 	torre: "Torre",
 };
 let menuTarget;
@@ -1173,6 +1227,9 @@ function openBuildingMenu(b, screen, confirming = false) {
 	buildingMenu.scrollTop = 0;
 	if (confirming) element("building-cancel").focus();
 }
+function occupiedCabin(b) {
+	return b.type === "cabana" && state.creatures.some((c) => sameTile(c.position, b));
+}
 function refreshBuildingMenu(b) {
 	if (
 		!b ||
@@ -1185,7 +1242,7 @@ function refreshBuildingMenu(b) {
 		return;
 	}
 	const job = facilityJob(b),
-		busy = !!job,
+		busy = !!job || occupiedCabin(b),
 		fixed = b.type === "centro";
 	const stock = element("building-stock");
 	stock.hidden = b.type !== "deposito";
@@ -1197,6 +1254,7 @@ function refreshBuildingMenu(b) {
 		deposito: `Limite de ${b.localCapacity} por recurso. Disponível somente após a entrega no centro.`,
 		laboratorio:
 			"Permite pesquisar tecnologias e evoluir a criatura selecionada.",
+		cabana: `Cabana ${occupiedCabin(b) ? "ocupada (1/1)" : "livre (0/1)"}. Recuperação de ${state.rest?.cabin} de energia a cada 10 s.`,
 		torre:
 			"Protege a colônia contra o enxame. A defesa usa a torre de maior nível.",
 		ninho: b.type === "ninho" ? nestStatus(b) : "",
@@ -1224,7 +1282,7 @@ function refreshBuildingMenu(b) {
 		}
 	}
 	const upgrade = element("building-upgrade");
-	upgrade.hidden = fixed || b.type === "incubadora";
+	upgrade.hidden = fixed || b.type === "incubadora" || b.type === "cabana";
 	const short = Object.entries(b.upgrade ?? {})
 		.filter(([k, v]) => v > state.resources[k])
 		.map(([k, v]) => `${v - state.resources[k]} ${k}`);
@@ -1295,7 +1353,7 @@ function orderWalk(tile) {
 	const id = walkOrder;
 	const c = state.creatures.find((c) => c.id === id);
 	if (!canDrop(c, tile))
-		return notice("Escolha grama livre ou pressione Esc para cancelar.");
+		return notice(dropError(c, tile));
 	walkOrder = null;
 	sendAction({ type: "walk", creature: id, x: tile.x, y: tile.y });
 	renderCreatures();
@@ -1343,6 +1401,32 @@ function statItem(icon, label, value, description) {
 	}
 	return item;
 }
+function affinitySummary(c) {
+	return c.affinities?.map((key) => resourceLabels[key][1]).join(", ") || "Nenhuma";
+}
+function affinityBadges(c, detailed) {
+	const line = document.createElement("span");
+	line.className = "material-affinities";
+	const title = document.createElement("strong");
+	title.textContent = c.affinities?.length
+		? `Afinidades · +${state.genetics.affinityBonusPercent}%`
+		: "Sem afinidades";
+	line.append(title);
+	for (const key of c.affinities ?? []) {
+		const [fallback, label] = resourceLabels[key];
+		const item = document.createElement("span");
+		item.append(badge("icons", key, 20) ?? fallback, label);
+		line.append(item);
+	}
+	if (detailed && c.affinities?.length) {
+		const note = document.createElement("small");
+		note.textContent = canHaul(c)
+			? "Bônus por lote desses materiais, arredondado para cima."
+			: "Pode transmitir essas afinidades aos descendentes.";
+		line.append(note);
+	}
+	return line;
+}
 function attributes(c, stats, detailed = false) {
 	const group = document.createElement("span");
 	group.className = detailed ? "stat-grid" : "stat-line";
@@ -1361,10 +1445,11 @@ function attributes(c, stats, detailed = false) {
 		const bonus = c.energyByGene;
 		const genes = c.genes;
 		const source = bonus && genes
-			? `Afinidade (${genes[0]}) +${bonus.affinity} · Forma (${genes[1]}) +${bonus.form}`
+			? `Elemento (${genes[0]}) +${bonus.affinity} · Forma (${genes[1]}) +${bonus.form}`
 			: "";
 		group.append(statItem("genes", "Genética", c.geneticEnergy ? `+${c.geneticEnergy} de energia máxima` : "sem bônus", source));
 	} else if (c.geneticEnergy) add("genes", "Energia genética", `+${c.geneticEnergy}`);
+	if (detailed || c.affinities?.length) group.append(affinityBadges(c, detailed));
 	return group;
 }
 function assignedTask(c) {
@@ -1390,6 +1475,8 @@ function refreshCreatureMenu() {
 		`${c.role} · ${speciesData[c.species].rarity} · Nível ${c.level}`;
 	element("creature-status").textContent = [
 		activities[c.activity],
+		c.activity === "resting" && (cabinAt(c.position)
+			? "Na cabana" : "Arraste até a cabana para recuperar energia mais rápido"),
 		c.transport && "Transporte ao centro",
 		c.task && resource(c.task),
 		waitingForMine(c) && "Na fila da mina",
@@ -1453,7 +1540,7 @@ function refreshCreatureMenu() {
 		renderCreatures();
 		mapViewport.focus({ preventScroll: true });
 		mapViewport.scrollIntoView({ block: "nearest" });
-		notice("Escolha o destino na grama. Esc cancela.");
+		notice("Escolha a grama ou uma cabana para descansar. Esc cancela.");
 	});
 	const view = state.progression;
 	const stage = view?.stages.find((s) => s.target === c.level + 1);
@@ -1519,7 +1606,7 @@ const activities = {
 	waiting: "Aguardando material ou espaço",
 	unloading: "Descarregando",
 	blocked: "Sem caminho",
-	resting: "Descansando",
+	resting: "Dormindo",
 	full: "Estoque cheio",
 };
 function canHaul(c) {
@@ -1561,7 +1648,7 @@ function renderCreatures() {
 				? ` · +${config.regenerationAmount} em até ${(config.regenerationCycles - mine.elapsed) * 10}s`
 				: "";
 		element("mine-info").textContent =
-			`Mina de cristais (${mine.x}, ${mine.y}) · ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${config.load} por viagem${active?.collectionSeconds ? ` em ${(config.extractionCycles * active.collectionSeconds).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}s no N${active.level}, fora o trajeto` : ""}.`;
+			`Mina de cristais (${mine.x}, ${mine.y}) · ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${active?.miningLoad ?? config.load} por viagem${active?.collectionSeconds ? ` em ${(config.extractionCycles * active.collectionSeconds).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}s no N${active.level}, fora o trajeto` : ""}.`;
 	}
 	const list = element("creatures");
 	const summary = element("map-creature");
@@ -1658,7 +1745,7 @@ function renderCreatures() {
 	);
 	if (canWork) {
 		const rule = state.transportRules[active.role];
-		info.textContent = `Depósito → centro · até ${rule.amount} unidades por viagem · ${active.loadingSeconds.toLocaleString("pt-BR")} s para carregar.`;
+		info.textContent = `Depósito → centro · até ${rule.amount} unidades por viagem${active.transportLoad ? ` ou ${active.transportLoad} com afinidade` : ""} · ${active.loadingSeconds.toLocaleString("pt-BR")} s para carregar.`;
 		task.value = assignedTask(active);
 	} else task.selectedIndex = -1;
 }
@@ -1710,16 +1797,17 @@ element("nest-parents").querySelector("details").ontoggle =
 function choosePair(prefix, preferred) {
 	const first = element(`${prefix}-a`);
 	const second = element(`${prefix}-b`);
-	const choices = state.creatures.flatMap((c, i) =>
-		c.activity === "nesting"
-			? []
-			: [
-					[
-						c.id,
-						`${speciesData[c.species]?.name || c.species} #${i + 1} (${c.role})`,
-					],
-				],
-	);
+	const choices = state.creatures.flatMap((c, i) => {
+		if (c.activity === "nesting") return [];
+		const species = speciesData[c.species];
+		const name = `${species?.name || c.species} #${i + 1}`;
+		const role = `(${c.role})`;
+		const affinity = c.affinities?.length ? affinitySummary(c) : "";
+		const label = prefix === "fusion"
+			? [name, species?.rarity, role, affinity].filter(Boolean).join(" - ")
+			: `${name} ${role}${affinity ? ` · ${affinity}` : ""}`;
+		return [[c.id, label]];
+	});
 	tradeChoices(first, choices, "Sem criaturas livres");
 	tradeChoices(second, choices, "Sem criaturas livres", 1);
 	if (!preferred) return;
@@ -1732,44 +1820,100 @@ function choosePair(prefix, preferred) {
 	if (mate) second.value = mate.id;
 }
 function openFusion(preferred) {
+	element("fusion-confirm").checked = false;
 	choosePair("fusion", preferred);
 	showFusion();
 	element("fusion-dialog").showModal();
 }
+function fusionSelection(id) {
+	const select = element(id);
+	const selected = state.creatures.find((c) => c.id === select.value);
+	const picker = select.parentElement;
+	if (picker.dataset.species !== selected?.species || !selected) {
+		picker.querySelector(":scope > .sprite")?.remove();
+		delete picker.dataset.species;
+		const portrait = selected && badge("creatures", selected.species, 40);
+		if (portrait) {
+			picker.prepend(portrait);
+			picker.dataset.species = selected.species;
+		}
+	}
+	if (CSS.supports("appearance", "base-select")) {
+		for (const option of select.options) {
+			if (!option.value || option.firstElementChild) continue;
+			const creature = state.creatures.find((c) => c.id === option.value);
+			const icon = creature && badge("creatures", creature.species, 36);
+			if (icon) option.prepend(icon);
+		}
+	}
+	return selected;
+}
+function showRandomFusion(odds, rules, a, b) {
+	const ranks = [a, b].map((c) => speciesData[c.species].rarity);
+	const pair = ranks.join(" + ");
+	if (odds.firstElementChild?.dataset.pair === pair) return;
+	const score = ranks.reduce((sum, rank) => sum + rules.eggRanks.indexOf(rank), 0);
+	const weights = rules.fusionWeights[score];
+	const expanded = new Set(
+		Array.from(odds.querySelectorAll("details[open]"), (group) => group.dataset.rarity),
+	);
+	const note = document.createElement("p");
+	note.dataset.pair = pair;
+	note.textContent = `${pair} · ${percent.format((weights.Rara + weights.Épica + weights.Lendária) / rules.scale)} de chance de rara ou superior.`;
+	odds.replaceChildren(note);
+	for (const rarity of rules.eggRanks) {
+		const chance = weights[rarity] / rules.scale;
+		if (!chance) continue;
+		const pool = Object.entries(speciesData).filter(([, species]) => species.rarity === rarity);
+		const group = document.createElement("details");
+		group.dataset.rarity = rarity;
+		group.open = expanded.has(rarity);
+		const summary = document.createElement("summary");
+		summary.textContent = `${rarity} · ${percent.format(chance)}`;
+		group.append(summary);
+		for (const [id, species] of pool) {
+			group.append(chanceRow(
+				badge("creatures", id, 40),
+				species.name,
+				chance / pool.length,
+				rules.fixedRoles[id],
+			));
+		}
+		odds.append(group);
+	}
+}
 function showFusion() {
 	choosePair("fusion");
-	const a = state.creatures.find((c) => c.id === element("fusion-a").value);
-	const b = state.creatures.find((c) => c.id === element("fusion-b").value);
-	const { rules, recipes, fusionCost } = state.genetics;
-	const weights = a && b && recipes[[a.species, b.species].sort().join("+")];
+	const a = fusionSelection("fusion-a");
+	const b = fusionSelection("fusion-b");
+	const { rules, fusionCost } = state.genetics;
+	const valid = !!a && !!b && a !== b;
 	const reason =
-		!a || !b || a === b
+		!valid
 			? "Selecione duas criaturas diferentes."
-			: !weights
-				? "Par sem receita."
-				: rules.requiredBuilding &&
-						!state.buildings.some((row) => row.type === rules.requiredBuilding)
-					? `A fusão exige ${buildingNames[rules.requiredBuilding] ?? rules.requiredBuilding}.`
-					: populationUsed() >= state.housing
-						? "Sem vagas. Construa ou melhore uma casa."
-						: "";
+			: rules.requiredBuilding &&
+					!state.buildings.some((row) => row.type === rules.requiredBuilding)
+				? `A fusão exige ${buildingNames[rules.requiredBuilding] ?? rules.requiredBuilding}.`
+				: a.cargo || b.cargo
+					? "Aguarde a entrega das cargas antes de fundir."
+					: "";
 	const odds = element("fusion-odds");
-	const results = weights && a !== b ? weights : {};
-	odds.replaceChildren(
-		...Object.entries(results)
-			.filter(([, weight]) => weight > 0)
-			.map(([key, weight]) => {
-				const species = speciesData[key];
-				return chanceRow(
-					badge("creatures", key, 40),
-					species.name,
-					weight / rules.scale,
-					`${rules.fixedRoles[key]} · ${species.rarity}`,
-				);
-			}),
-	);
+	if (valid) showRandomFusion(odds, rules, a, b);
+	else odds.replaceChildren();
 	element("fusion-reason").textContent = reason;
-	element("fuse").disabled = !!reason;
+	const confirm = element("fusion-confirm");
+	const pair = JSON.stringify([a?.id, b?.id]);
+	if (confirm.dataset.pair !== pair) confirm.checked = false;
+	confirm.dataset.pair = pair;
+	element("fusion-warning").hidden = !valid;
+	element("fusion-inheritance").textContent = valid
+		? `Cada afinidade de cada progenitor tem ${rules.fusionInheritance}% de chance de ser herdada.`
+		: "";
+	const identify = (c) => `${speciesData[c.species].name} #${state.creatures.indexOf(c) + 1}`;
+	element("fusion-consent").textContent = valid
+		? `Confirmo que ${identify(a)} e ${identify(b)} serão consumidos permanentemente para gerar uma única criatura.`
+		: "";
+	element("fuse").disabled = !!reason || !confirm.checked;
 	element("fuse").textContent = `Fundir · ${price(fusionCost)}`;
 }
 const percent = new Intl.NumberFormat("pt-BR", {
@@ -1848,8 +1992,27 @@ function renderEggOdds(a, b, rules) {
 	mutation.className = "chance-mutation";
 	const value = document.createElement("b");
 	value.textContent = percent.format(rules.mutation / rules.scale);
-	mutation.append("Mutação por gene", value);
+	mutation.append("Mutação de elemento ou forma por gene", value);
 	rows.append(mutation);
+	const heading = document.createElement("h3");
+	heading.textContent = "Afinidades de material";
+	rows.append(heading);
+	for (const [i, parent] of [a, b].entries()) {
+		const line = document.createElement("div");
+		line.textContent = `Progenitor ${i + 1} · ${affinitySummary(parent)}`;
+		rows.append(line);
+	}
+	const note = document.createElement("div");
+	note.className = "chance-note";
+	note.textContent = "Cada afinidade de cada progenitor é sorteada separadamente. Uma mutação pode adicionar um material novo.";
+	rows.append(note);
+	for (const rarity of rules.eggRanks) {
+		const chance = state.genetics.affinityChances?.[rarity];
+		if (!chance || !weights[rarity]) continue;
+		const line = document.createElement("div");
+		line.textContent = `${rarity} · Herança ${chance.inherit}% · Mutação ${chance.mutation}%`;
+		rows.append(line);
+	}
 	element("odds").replaceChildren(rows);
 }
 function showChances(nest) {
@@ -2022,14 +2185,15 @@ function renderBestiary() {
 				info = document.createElement("p");
 			row.dataset.row = c.id;
 			title.textContent = `${labels.get(c.id)} · ${c.role} · ${speciesData[c.species].rarity}`;
-			info.textContent = `Afinidade ${c.genes[0]} · Forma ${c.genes[1]}`;
+			info.textContent = `Elemento ${c.genes[0]} · Forma ${c.genes[1]}`;
 			title.prepend(badge("creatures", c.species, 36) ?? "");
-			row.append(title, info);
+			row.append(title, info, affinityBadges(c, true));
 			if (c.origin) {
 				const o = c.origin;
 				const line = document.createElement("p");
 				const changes = o.mutations.map((i) => state.genetics.rules.loci[i]);
-				line.textContent = `${o.method === "breed" ? "Ovo" : "Fusão"} · ${o.parents.map((id) => labels.get(id) ?? "outra colônia").join(" + ")} · ${price(o.cost)} · ${changes.length ? `Mutação em ${changes.join(" e ")}` : "Sem mutação"}`;
+				if (o.affinityMutation) changes.push(`afinidade com ${resourceLabels[o.affinityMutation][1]}`);
+				line.textContent = `${o.method === "breed" ? "Ovo" : "Fusão"} · ${o.parents.map((id, i) => labels.get(id) ?? speciesData[o.parentSpecies?.[i]]?.name ?? "progenitor ausente").join(" + ")} · ${price(o.cost)} · ${changes.length ? `Mutação em ${changes.join(" e ")}` : "Sem mutação"}`;
 				row.append(line);
 			}
 			return row;
@@ -2160,8 +2324,8 @@ function renderExpedition() {
 		squadOwner = state.id;
 		squad = new Set(view.roster.slice(0, 3).map((c) => c.id));
 	}
-	for (const c of state.creatures)
-		if (c.activity === "nesting") squad.delete(c.id);
+	for (const id of squad)
+		if (!state.creatures.some((c) => c.id === id && c.activity !== "nesting")) squad.delete(id);
 	const roster = element("squad");
 	const legend = document.createElement("legend");
 	legend.textContent = `Equipe · ${squad.size}/3`;
@@ -2659,7 +2823,7 @@ function setupSound() {
 	let musicEnabled = true;
 	const music = new Audio();
 	music.loop = true;
-	const key = "habitarium.sound.v1";
+	const key = "minimun.sound.v1";
 	function save() {
 		try {
 			localStorage.setItem(
@@ -2676,7 +2840,9 @@ function setupSound() {
 		}
 	}
 	try {
-		const saved = JSON.parse(localStorage.getItem(key));
+		const saved = JSON.parse(
+			localStorage.getItem(key) ?? localStorage.getItem("habitarium.sound.v1"),
+		);
 		if (saved) {
 			enabled.checked = saved.enabled === true;
 			musicEnabled = saved.musicEnabled !== false;

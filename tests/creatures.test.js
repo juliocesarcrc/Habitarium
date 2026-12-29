@@ -229,21 +229,25 @@ test("sem caminho não há crédito e reabrir a rota retoma a coleta", () => {
 	assert.equal(p.resources.polen, 60);
 });
 
-test("alojamento impede fusão sem vaga e remoção de casa ocupada", () => {
+test("fusão libera vaga com alojamento cheio e impede reutilizar os pais", () => {
 	const p = newPlayer("1", "Ana");
 	const fuse = {
-		type: "fuse",
+		type: "fuse", consumeParents: true,
 		first: p.creatures[0].id,
 		second: p.creatures[1].id,
 	};
 	assert.ok(act(p, { type: "build", building: "laboratorio", x: 0, y: 0 }).ok);
+	p.creatures.push(individual("aquafin", 3));
+	assert.equal(p.creatures.length, housing(p.buildings));
 	assert.ok(act(p, fuse).ok);
+	assert.equal(p.creatures.length, 3);
+	assert.ok(!p.creatures.some((c) => [fuse.first, fuse.second].includes(c.id)));
 	const before = structuredClone(p);
 	assert.equal(act(p, fuse).ok, false);
 	assert.deepEqual(p, before);
 	assert.ok(act(p, { type: "build", building: "casa", x: 1, y: 0 }).ok);
 	assert.equal(housing(p.buildings), 6);
-	assert.ok(act(p, fuse).ok);
+	p.creatures.push(individual("aquafin", 3), individual("lumifox", 4));
 	assert.equal(act(p, { type: "remove", x: 1, y: 0 }).ok, false);
 	assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }).ok);
 	assert.equal(housing(p.buildings), 8);
@@ -356,7 +360,7 @@ test("espera na mina recupera energia no ciclo geral e termina com a regeneraç�
 	settle(p, 20000, 30000);
 	assert.equal(c.activity, "mining");
 	assert.equal(c.miningTicks, 1);
-	assert.equal(c.energy, 9);
+	assert.equal(c.energy, 10);
 });
 
 test("espera por transporte recupera energia sem bônus durante o carregamento", () => {
@@ -518,6 +522,9 @@ test("fila da mina alterna a prioridade após salvar e respeita a nova ordem", (
 	simulate(saved, 9);
 	const [first, second] = saved.creatures;
 	assert.equal(saved.mine.stock, 1);
+	assert.equal(first.activity, "resting");
+	assert.equal(first.mineOrder < second.mineOrder, true);
+	simulate(saved, 2);
 	assert.equal(first.task, "cristal");
 	assert.notEqual(second.task, "cristal");
 	assert.ok(act(saved, { type: "assign", creature: a.id, task: null }).ok);
@@ -684,6 +691,7 @@ test("transporte por função e nível, com retirada única e descarga só no ce
 			assert.ok(act(p, order).ok);
 			assert.equal(c.role, role);
 			assert.equal(restoreCreatures(p.creatures), false);
+			const energy = c.energy;
 			const end = seconds * 1000;
 			const cursor = settle(p, 0, end - 1);
 			assert.equal(depot.stock.madeira, 20);
@@ -693,12 +701,14 @@ test("transporte por função e nível, com retirada única e descarga só no ce
 			settle(p, cursor, end);
 			assert.equal(c.cargo.amount, amount);
 			assert.equal(depot.stock.madeira, 20 - amount);
+			assert.equal(c.energy, energy - 1);
 			assert.equal(p.resources.madeira, 120);
 			settle(p, end, end + 1999);
 			assert.equal(c.activity, "unloading");
 			assert.equal(p.resources.madeira, 120);
 			settle(p, end + 1000, end + 2000);
 			assert.equal(p.resources.madeira, 120 + amount);
+			assert.equal(c.energy, energy - 2);
 			settle(copy, cursor, end + 2000);
 			assert.deepEqual(copy, p);
 		}
@@ -962,4 +972,114 @@ test("dez minutos offline equivalem a atualizações fracionadas entre classes e
 	while (cursor < 600000)
 		cursor = settle(online, cursor, Math.min(600000, cursor + 1300));
 	assert.deepEqual(online, p);
+});
+
+test("só a coleta e a entrega concluídas gastam energia, mesmo no último ponto", () => {
+	const p = newPlayer("1", "Ana");
+	const c = p.creatures[0];
+	c.energy = 2;
+	settle(p, 0, 9000);
+	assert.equal(c.energy, 2);
+	settle(p, 9000, 10000);
+	assert.equal(c.energy, 1);
+	settle(p, 10000, 11000);
+	assert.equal(c.energy, 1);
+	const where = c.position;
+	settle(p, 11000, 12000);
+	assert.equal(p.resources.madeira, 126);
+	assert.equal(c.energy, 0);
+	assert.equal(c.activity, "resting");
+	assert.deepEqual(c.position, where);
+});
+test("cabana dobra a recuperação, preserva carga e retoma o trabalho após salvar", () => {
+	const p = newPlayer("1", "Ana");
+	const site = { x: 1, y: 0 };
+	const c = p.creatures[0];
+	const walk = { type: "walk", creature: c.id, ...site };
+	assert.ok(act(p, { type: "build", building: "cabana", ...site }).ok);
+	assert.equal(act(p, walk).ok, false);
+	c.energy = 1;
+	simulate(p, 1);
+	assert.equal(c.activity, "resting");
+	assert.equal(c.energy, 0);
+	assert.equal(c.cargo.amount, 6);
+	const outside = structuredClone(p);
+	const where = outside.creatures[0].position;
+	simulate(outside, 1);
+	assert.deepEqual(outside.creatures[0].position, where);
+	assert.equal(outside.creatures[0].energy, 4);
+	assert.ok(act(p, walk).ok);
+	const saved = JSON.parse(JSON.stringify(p));
+	const sleeper = saved.creatures[0];
+	simulate(saved, 1);
+	assert.deepEqual(sleeper.position, site);
+	assert.equal(sleeper.energy, 8);
+	assert.equal(sleeper.cargo.amount, 6);
+	assert.equal(act(saved, { type: "remove", ...site }).ok, false);
+	simulate(saved, 1);
+	assert.equal(sleeper.energy, maxEnergy(sleeper));
+	settle(saved, 0, 8000);
+	assert.equal(saved.resources.madeira, 96);
+	assert.equal(sleeper.task, "madeira");
+	assert.equal(sleeper.energy, maxEnergy(sleeper) - 1);
+	assert.ok(act(saved, { type: "remove", ...site }).ok);
+});
+
+test("cabana aceita uma criatura por vez e separa ocupantes de saves antigos", () => {
+	const p = newPlayer("1", "Ana");
+	const site = { x: 1, y: 0 };
+	assert.ok(act(p, { type: "build", building: "cabana", ...site }).ok);
+	const [a, b] = p.creatures;
+	a.energy = b.energy = 0;
+	a.activity = b.activity = "resting";
+	const enter = (c) => act(p, { type: "walk", creature: c.id, ...site });
+	assert.ok(enter(a).ok);
+	const previous = structuredClone(p);
+	assert.equal(enter(b).ok, false);
+	assert.deepEqual(p, previous);
+	previous.creatures[1].position = site;
+	simulate(previous, 1);
+	assert.equal(previous.creatures[0].energy, 8);
+	assert.equal(previous.creatures[1].energy, 4);
+	assert.notDeepEqual(previous.creatures[1].position, site);
+	simulate(p, 2);
+	settle(p, 0, 1000);
+	assert.ok(enter(b).ok);
+	assert.deepEqual(b.position, site);
+});
+
+test("bônus só na coleta e no transporte do material correspondente", () => {
+	for (const match of [true, false]) {
+		const p = newPlayer("1", "Ana");
+		const affinities = match ? ["agua","madeira"] : ["agua"];
+		p.creatures[0].affinities = affinities;
+		simulate(p, 1);
+		assert.equal(p.creatures[0].cargo.amount, match ? 9 : 6);
+		for (const carrier of [true, false]) {
+			const q = depotColony();
+			const c = carrier ? setCarrier(q, 0) : q.creatures[0];
+			c.affinities = affinities;
+			assert.ok(act(q, {type: "assign", task: "transporte", creature: c.id}).ok);
+			settle(q, 0, carrier ? 3000 : 10000);
+			const amount = (carrier ? 12 : 6) * (match ? 1.5 : 1);
+			assert.equal(c.cargo.amount, amount);
+			assert.equal(q.buildings.at(-1).stock.madeira, 20 - amount);
+		}
+	}
+});
+test("mina reserva o lote com afinidade e respeita o estoque disponível", () => {
+	for (const stock of [1,2]) {
+		const p = newPlayer("1", "Ana");
+		p.mine.stock = stock;
+		const [a,b] = p.creatures;
+		a.affinities = ["cristal"];
+		for (const c of [a,b]) {
+			c.position = {x: p.mine.x, y: p.mine.y};
+			assert.ok(act(p, {type: "assign", task: "cristal", creature: c.id}).ok);
+		}
+		simulate(p, 3);
+		assert.equal(a.cargo.amount, stock);
+		assert.equal(p.mine.stock, 0);
+		assert.notEqual(b.task, "cristal");
+	}
 });

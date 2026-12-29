@@ -1,3 +1,4 @@
+import type { Species } from "./catalog.js";
 import type { Player } from "./game.js";
 
 import { capacity, pay } from "./economy.js";
@@ -14,7 +15,7 @@ import {
 } from "./config/progression.config.js";
 
 export function initialProgress() {
-	return { lastFair: -1, research: [] as string[], claimed: [] as string[] };
+	return { discoveries: [] as Species[], completedMissions: [] as string[], lastFair: -1, research: [] as string[], claimed: [] as string[] };
 }
 export function levelUp(p: Player) {
 	while (p.xp >= p.level * xp.level) {
@@ -32,7 +33,7 @@ export function objectives(p: Player) {
 		...buildings,
 		...missions.map((m) => ({
 			...m,
-			completed: p.creatures.some((c) =>
+			completed: p.progress.completedMissions.includes(m.id) || p.creatures.some((c) =>
 				m.method === "evolve"
 					? ["trabalhador", "carregador"].includes(c.role) && c.level > 1
 					: c.origin?.method === m.method,
@@ -40,6 +41,14 @@ export function objectives(p: Player) {
 			claimed: p.progress.claimed.includes(m.id),
 		})),
 	];
+}
+// A fusion removes individuals, but their discoveries and achievements remain.
+export function rememberMilestones(p: Player) {
+	p.progress.discoveries = [...new Set([
+		...p.progress.discoveries, ...p.creatures.map((c) => c.species),
+	])];
+	const completed = objectives(p).filter((goal) => "method" in goal && goal.completed);
+	p.progress.completedMissions = completed.map((goal) => goal.id);
 }
 export function claim(p: Player, id: string) {
 	const goal = objectives(p).find((g) => g.id === id);

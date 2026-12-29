@@ -1,9 +1,12 @@
+import { affinityBonusPercent, affinityChances } from "./config/affinities.config.js";
+import { affinityLoad, boostedLoad } from "./affinities.js";
+import { rest } from "./config/energy.config.js";
 import { eggMarket } from "./config/reproduction.config.js";
 import { eggRarity } from "./breeding.js";
 import { mining } from "./config/mining.config.js";
 import { expedition } from "./combat.js";
 import { progressionView } from "./progression.js";
-import { rules, recipes, SPECIES } from "./catalog.js";
+import { rules, SPECIES } from "./catalog.js";
 
 import { energyByGene, geneticEnergy, housing, maxEnergy, traits } from "./creatures.js";
 import { upgradeCost, capacity, costs, depositBonus } from "./economy.js";
@@ -237,6 +240,10 @@ export function snapshotPlayer(p: Player) {
 		creatures: p.creatures.map((c) => ({
 			...c,
 			speed: traits[c.species].speed,
+			miningLoad: affinityLoad(c, "cristal", mining.load),
+			transportLoad: c.affinities.length && (c.role === "carregador" || c.role === "trabalhador")
+				? boostedLoad(transportRules[c.role].amount)
+				: undefined,
 			energyByGene: energyByGene(c),
 			maxEnergy: maxEnergy(c),
 			geneticEnergy: geneticEnergy(c),
@@ -263,9 +270,9 @@ export function snapshotPlayer(p: Player) {
 		})),
 		expedition: expedition(p),
 		progression: progressionView(p),
-		discoveries: [...new Set(p.creatures.map((c) => c.species))],
+		discoveries: [...new Set([...p.progress.discoveries, ...p.creatures.map((c) => c.species)])],
 		eggMarket,
-		genetics: { rules, recipes, fusionCost: rules.fusionCost },
+		genetics: { affinityChances, affinityBonusPercent, rules, fusionCost: rules.fusionCost },
 		eggs: p.eggs.map((e) => ({
 			id: e.id,
 			parents: e.parents,
@@ -284,6 +291,7 @@ export function snapshotPlayer(p: Player) {
 			upgrade: upgradeCost(b),
 			removalReason: removalReason(p, b),
 		})),
+		rest,
 		transportRules,
 		housing: housing(p.buildings),
 		capacity: capacity(p),

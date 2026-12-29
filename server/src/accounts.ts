@@ -201,7 +201,8 @@ FOR UPDATE OF s,c`,
 		if (upgraded) {
 			const nav = navigation(player);
 			for (const c of player.creatures)
-				if (c.activity !== "nesting")
+				if (c.activity !== "nesting" && !(c.activity === "resting" &&
+					player.buildings.some((b) => b.type === "cabana" && b.x === c.position.x && b.y === c.position.y)))
 					c.position = nav.spawn(c.position) ?? c.position;
 		}
 		let revision: string = row.revision;

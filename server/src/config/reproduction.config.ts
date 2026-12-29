@@ -44,7 +44,7 @@ export const fixedRoles = {
 } as const satisfies Record<keyof typeof founderGenes, Role>;
 
 export const reproduction: Reproduction = {
-	version: 10,
+	version: 14,
 	mutationPercent: 1, // por gene, após escolher o progenitor
 	firstParentGenePercent: 50,
 
@@ -78,7 +78,7 @@ export const reproduction: Reproduction = {
 	},
 };
 
-// Genes iniciais por espécie, na ordem afinidade e forma.
+// Genes iniciais por espécie, na ordem elemento e forma.
 // Os genes já herdados em partidas salvas permanecem inalterados.
 export const founderGenes = {
 	lumifox: ["luz", "raposa"],

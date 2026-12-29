@@ -1,5 +1,12 @@
 import { rarities, type Rarity } from "../../../shared/src/protocol.js";
 
+// Recuperação a cada ciclo de 10 segundos.
+export const rest = {
+	ground: 4,
+	cabin: 8,
+	cost: { madeira: 30, pedra: 10 },
+};
+
 // Energia máxima antes da genética, nas colunas N1, N2 e N3.
 export const baseEnergy: Record<Rarity, [number, number, number]> = {
 	Comum: [12, 14, 16],

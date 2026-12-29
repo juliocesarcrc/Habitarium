@@ -1,9 +1,9 @@
-# HABITARIUM EVOLUTION — Game Design Document (GDD)
+# Minimun — Game Design Document (GDD)
 **Versão:** 1.0  
 **Status:** Planejamento aprovado / protótipo técnico 0.7
 
 ## 1. Visão do produto
-Habitarium Evolution é um jogo de gerenciamento de colônia fantástica, jogado no navegador em PC e dispositivos móveis. O jogador desenvolve uma comunidade de criaturas, administra recursos, constrói estruturas, reproduz e combina espécies, evolui sua colônia e interage com outros jogadores.
+Minimun é um jogo de gerenciamento de colônia fantástica, jogado no navegador em PC e dispositivos móveis. O jogador desenvolve uma comunidade de criaturas, administra recursos, constrói estruturas, reproduz e combina espécies, evolui sua colônia e interage com outros jogadores.
 
 A inspiração vem do gênero de simulação de colônia e de jogos de gerenciamento de criaturas. O universo, personagens, nomes, arte e implementação serão originais.
 
@@ -65,7 +65,7 @@ Cada edifício terá custo, tempo de construção, nível, capacidade e requisit
 
 ## 8. Reprodução e fusão genética
 O sistema será híbrido:
-- **Receitas descobríveis:** pares específicos podem desbloquear espécies conhecidas.
+- **Fusão aleatória** com chances iguais entre espécies de uma mesma raridade.
 - **Herança genética:** atributos e traços visuais podem vir dos pais.
 - **Mutação rara:** pequena probabilidade de variações e espécies raras.
 - **Descoberta:** combinações ainda não catalogadas podem ser registradas no bestiário.
@@ -188,7 +188,7 @@ Na versão 9, o custo e a vaga são reservados ao iniciar a geração. Cada ninh
 
 Todos os reprodutores envolvidos permanecem no ninho, indisponíveis para outra geração, fusão, evolução e combate. Ao terminar, recuperam a liberdade de uso e o ovo vai para o estoque. A incubação requer uma incubadora livre selecionada pelo dono, com uma vaga por unidade. Estruturas ocupadas não podem ser movidas, melhoradas ou removidas.
 
-Na v9, cada espécie tem uma classe permanente em `fixedRoles`. Consulte o [plano das 20 combinações](docs/artes-classes.md). O servidor sorteia a espécie conforme a herança ou a receita de fusão. A classe decorre desse resultado. A colônia inicial continua com dois trabalhadores e um reprodutor.
+Na v9, cada espécie tem uma classe permanente em `fixedRoles`. Consulte o [plano das 20 combinações](docs/artes-classes.md). O servidor sorteia a espécie conforme a herança ou o sorteio de fusão. A classe decorre desse resultado. A colônia inicial continua com dois trabalhadores e um reprodutor.
 
 O carregamento corrige as classes antigas e encerra tarefas incompatíveis. A carga já coletada pode ser entregue. Reservas de ninhos seguem até o prazo original. Ovos existentes, inclusive em anúncios e incubadoras, conservam espécie, genes, raridade e prazos e seguem a classe atual da espécie ao eclodir.
 
@@ -204,17 +204,7 @@ O servidor bloqueia as colônias em ordem de ID e valida sessão, comando, propr
 
 ### Fusão
 
-O arquivo [fusion.config.ts](server/src/config/fusion.config.ts) define as receitas, o custo, a construção necessária e o XP. A configuração atual exige laboratório, 2 cristais e 15 de pólen. A ordem dos pais não altera as chances. A fusão é imediata e concede 25 XP. Apenas os pares abaixo são compatíveis.
-
-| Par | Comum | Incomum | Rara | Lendária |
-| --- | --- | --- | --- | --- |
-| Lumifox + Aquafin | Cargol 100% | — | — | — |
-| Cargol + Lumifox | Bronzim 100% | — | — | — |
-| Lumifox + Musguito | Musguito 64,8% | Brasecub 35% | — | Estelisco 0,2% |
-| Aquafin + Musguito | Musguito 91,8% | — | Cristalume 8% | Estelisco 0,2% |
-| Aquafin + Brasecub | Aquafin 91% | — | Cristalume 8% | Estelisco 1% |
-
-Cada linha soma 10.000 unidades de probabilidade. A raridade decorre da espécie sorteada. Ametilo não participa das receitas de fusão atuais.
+O arquivo [fusion.config.ts](server/src/config/fusion.config.ts) define as chances por raridade, o custo, a construção necessária e o XP. A configuração atual exige laboratório, 2 cristais e 15 de pólen. A ordem dos pais não altera as chances. A fusão é imediata e concede 25 XP. A fusão consome os dois indivíduos. Para qualquer par, inclusive da mesma espécie, o servidor sorteia uma raridade e escolhe uma espécie dessa faixa com chances iguais. A soma das raridades dos pais define as chances. A probabilidade de rara ou superior aumenta de 35% para dois comuns até 92% para dois lendários.
 
 ### Herança e histórico
 
@@ -291,7 +281,7 @@ PvP desativado. Visitar uma colônia não dá permissão para combater. A única
 
 ## 24. Direção de arte da F10
 
-[Insetos da colônia](docs/guia-visual.html) é a direção atual. A prancha cartunesca usa contornos marcados, olhos expressivos e volumes arredondados. As sombras em poucos tons substituem as texturas finas do estudo realista. A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo identifica guerreiros. A proposta é oferecer várias aparências por classe e raridade, sem criar receitas ou alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. A escolha de variantes ainda está pendente.
+[Insetos da colônia](docs/guia-visual.html) é a direção atual. A prancha cartunesca usa contornos marcados, olhos expressivos e volumes arredondados. As sombras em poucos tons substituem as texturas finas do estudo realista. A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo identifica guerreiros. A proposta é oferecer várias aparências por classe e raridade, sem alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. A escolha de variantes ainda está pendente.
 
 O estudo anterior Jardim de orvalho apresenta a colônia como um jardim em miniatura. Os estudos vetoriais usam massas de cor e poucos detalhes para preservar a leitura no mapa. A silhueta distingue a espécie, um ícone separado identifica a profissão e uma marca na casca indica a raridade junto do rótulo. O histórico do Git preserva a prancha estática.
 

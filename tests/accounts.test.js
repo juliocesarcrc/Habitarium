@@ -179,14 +179,16 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		returned(reconnect, "welcome"),
 		again(reconnect, "welcome"),
 	]);
-	assert.equal(offline.player.resources.madeira, 138);
+	const affinities = assigned.player.creatures[0].affinities;
+	assert.deepEqual(offline.player.creatures[0].affinities, affinities);
+	assert.equal(offline.player.resources.madeira, 132 + (affinities.includes("madeira") ? 9 : 6));
 	assert.equal(offline.player.creatures[0].task, "agua");
 	// Target the spring so a closer bank cannot change the number of trips.
 	const load = offline.player.creatures[0].cargo;
 	if (load) assert.equal(load.resource, "agua");
 	assert.equal(
 		offline.player.resources.agua + (load?.amount ?? 0),
-		assigned.player.resources.agua + 6,
+		assigned.player.resources.agua + (affinities.includes("agua") ? 9 : 6),
 	);
 	assert.deepEqual(offline.player, parallel.player);
 	// Simula um salvamento da v0.4 no esquema temporário.
@@ -346,10 +348,16 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			"state",
 		);
 		sync = await secondAlice({ type: "sync" }, "state");
+		// Keep a worker available for the mining and evolution checks after fusion.
 		const [first, second, breeder] = sync.player.creatures;
+		const spare = { ...first, id: randomUUID(), cargo: null, task: null, activity: "idle" };
+		await db.query(
+			"UPDATE colonies SET state=jsonb_set(state,'{creatures}',(state->'creatures') || $1::jsonb) WHERE id=$2",
+			[JSON.stringify([spare]), target],
+		);
 		const fuse = {
 			type: "action",
-			action: { type: "fuse", first: first.id, second: second.id },
+			action: { type: "fuse", consumeParents: true, first: spare.id, second: second.id },
 		};
 		const breed = {
 			type: "action",
@@ -369,7 +377,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			const unchanged = await restoredClient({ type: "sync" }, "state");
 			assert.equal(unchanged.player.nextCommand, sync.player.nextCommand);
 			assert.equal(unchanged.player.eggs.length, 0);
-			assert.equal(unchanged.player.creatures.length, 3);
+			assert.equal(unchanged.player.creatures.length, 4);
 			assert.deepEqual(unchanged.player.resources, sync.player.resources);
 		}
 		await db.query("ALTER TABLE inventory DROP CONSTRAINT rollback_genetics");
@@ -387,13 +395,13 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		const pending = (await secondAlice({ type: "sync" }, "state")).player;
 		assert.equal(pending.nests.length, 1);
 		assert.equal(pending.eggs.length, 0);
-		assert.equal(pending.creatures[2].activity, "nesting");
+		assert.equal(pending.creatures[1].activity, "nesting");
 		await db.query(
 			"UPDATE colonies SET state=jsonb_set(state,'{nests,0,finishesAt}','1') WHERE id=$1",
 			[target],
 		);
 		const beforeRestart = (await secondAlice({ type: "sync" }, "state")).player;
-		assert.equal(beforeRestart.creatures.length, 4);
+		assert.equal(beforeRestart.creatures.length, 3);
 		assert.equal(beforeRestart.eggs.length, 1);
 		assert.equal(beforeRestart.resources.cristal, 3);
 		assert.equal(beforeRestart.resources.agua, 70);
@@ -425,12 +433,12 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		const born = arrivals[0].player;
 		assert.deepEqual(born, arrivals[1].player);
 		assert.equal(born.eggs.length, 0);
-		assert.equal(born.creatures.length, 5);
-		assert.equal(born.creatures[4].id, beforeRestart.eggs[0].id);
-		assert.deepEqual(born.creatures[4].origin.parents, [first.id, breeder.id]);
+		assert.equal(born.creatures.length, 4);
+		assert.equal(born.creatures[3].id, beforeRestart.eggs[0].id);
+		assert.deepEqual(born.creatures[3].origin.parents, [first.id, breeder.id]);
 		assert.deepEqual(
-			born.creatures[3].origin,
-			beforeRestart.creatures[3].origin,
+			born.creatures[2].origin,
+			beforeRestart.creatures[2].origin,
 		);
 		assert.equal(
 			(await reconnectAlice({ ...breed, commandId: sync.player.nextCommand }))
@@ -454,7 +462,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			{
 				type: "battle",
 				encounter: "grove",
-				team: [first.id, second.id, breeder.id],
+				team: [first.id, born.creatures[2].id, breeder.id],
 			},
 		]) {
 			const request = { type: "action", action };

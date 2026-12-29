@@ -57,7 +57,7 @@ const server = createServer((req, res) => {
 				"Content-Type": mime,
 				"X-Content-Type-Options": "nosniff",
 				"Cache-Control": "no-store",
-				"X-Habitarium-Features": "progression,expedition,mining,egg-market",
+				"X-Minimun-Features": "progression,expedition,mining,egg-market",
 			})
 			.end(data);
 	});

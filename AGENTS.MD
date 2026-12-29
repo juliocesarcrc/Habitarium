@@ -1,4 +1,4 @@
-# Instruções do projeto Habitarium Evolution
+# Instruções do projeto Minimun
 
 - Leia `ROADMAP.md` antes de iniciar qualquer tarefa. Ele contém a ordem de desenvolvimento, dependências, critérios de aceite e registro de progresso.
 - Comece pela primeira tarefa pendente com dependências satisfeitas, verificando o estado real do repositório.

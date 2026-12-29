@@ -197,9 +197,25 @@ export function eggTable(percent: typeof commonParentsPercent, bonus: number) {
 		return weights;
 	});
 }
+export function fusionWeights(percent: (typeof fusion.rarityPercent)[number]) {
+	const weights = Object.fromEntries(
+		rarities.map((rarity) => [rarity, toWeight(percent[rarity])]),
+	) as Record<Rarity, number>;
+	if (rarities.some((rarity) => weights[rarity] && !Object.values(SPECIES).some((s) => s.rarity === rarity)))
+		throw Error("Raridade de fusão sem espécies.");
+	if (Object.values(weights).reduce((sum, weight) => sum + weight, 0) !== scale)
+		throw Error("As chances de fusão devem somar 100%.");
+	return weights;
+}
+export function fusionTable(rows: typeof fusion.rarityPercent) {
+	if (rows.length !== 2 * rarities.length - 1)
+		throw Error("Faltam faixas de fusão ou há faixas em excesso.");
+	return Array.from(rows, fusionWeights);
+}
 export const rules = {
+	fusionWeights: fusionTable(fusion.rarityPercent),
 	version: reproduction.version,
-	loci: ["afinidade", "forma"],
+	loci: ["elemento", "forma"],
 	scale,
 	eggScale,
 	eggRanks: rarities,
@@ -217,6 +233,7 @@ export const rules = {
 	) as Record<Rarity, number>,
 	eggCost: egg.cost,
 	eggXp: egg.xp,
+	fusionInheritance: fusion.affinityInheritancePercent,
 	fusionCost: fusion.cost,
 	fusionXp: fusion.xp,
 	requiredBuilding: fusion.requiredBuilding,
@@ -226,33 +243,11 @@ export const rules = {
 export const alleles = rules.loci.map((_, i) => [
 	...new Set(Object.values(SPECIES).map((s) => s.genes[i])),
 ]);
-export type Distribution = Partial<Record<Species, number>>;
-export function compileRecipes(config: typeof fusion.recipes) {
-	const table: Record<string, Distribution> = {};
-	for (const [pair, options] of Object.entries(config)) {
-		const key = pair.split("+").sort().join("+");
-		if (Object.hasOwn(table, key))
-			throw Error(`Receita de fusão duplicada para ${pair}`);
-		table[key] = Object.fromEntries(
-			Object.entries(options).map(([species, percent]) => [
-				species,
-				toWeight(percent),
-			]),
-		);
-	}
-	validateCatalog(table);
-	return table;
-}
-export const recipes = compileRecipes(fusion.recipes);
-export function recipe(a: Species, b: Species) {
-	return recipes[[a, b].sort().join("+")];
-}
-
-export function validateCatalog(
-	table: Record<string, Distribution>,
-	config = rules,
-) {
+export function validateCatalog(config = rules) {
 	if (
+		!Number.isInteger(config.fusionInheritance) ||
+		config.fusionInheritance < 0 ||
+		config.fusionInheritance > 100 ||
 		!Number.isSafeInteger(config.version) ||
 		config.version < 1 ||
 		rarities.some((r, i) => {
@@ -335,29 +330,8 @@ export function validateCatalog(
 		![config.inheritFirst, config.mutation, config.firstSpecies].every(
 			(n) => Number.isInteger(n) && n >= 0 && n <= config.scale,
 		) ||
-		!Object.keys(table).length ||
 		alleles.some((a) => a.length < 2)
 	)
 		throw Error("Configuração genética inválida.");
-	for (const [pair, weights] of Object.entries(table)) {
-		const parents = pair.split("+");
-		if (
-			parents.length !== 2 ||
-			parents[0] >= parents[1] ||
-			parents.some((id) => !Object.hasOwn(SPECIES, id))
-		)
-			throw Error(`Par de fusão inválido em ${pair}`);
-		let total = 0;
-		for (const [id, weight] of Object.entries(weights)) {
-			if (
-				!Object.hasOwn(SPECIES, id) ||
-				!Number.isSafeInteger(weight) ||
-				weight <= 0
-			)
-				throw Error(`Resultado de fusão inválido em ${pair} (${id})`);
-			total += weight;
-		}
-		if (total !== config.scale)
-			throw Error(`As chances de fusão de ${pair} devem somar 100%.`);
-	}
 }
+validateCatalog();

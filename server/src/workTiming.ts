@@ -94,7 +94,7 @@ export function dropPoint(p: Player, c: Creature) {
 	return deposit;
 }
 export function unloadStepsLeft(p: Player, c: Creature) {
-	if (!c.cargo) return 0;
+	if (!c.cargo || c.energy === 0 || c.activity === "resting") return 0;
 	const point = dropPoint(p, c);
 	if (point?.type === "centro")
 		return c.cargo.fromDepot && p.resources[c.cargo.resource] >= capacity(p)
@@ -119,11 +119,11 @@ export function workLeftMs(p: Player, c: Creature) {
 			: undefined;
 	}
 	if (!["gathering", "mining"].includes(c.activity) || !c.energy) return;
-	const travel = c.travelCost ?? 0;
-	let cycles = Math.max(1, travel);
+	const approach = c.approachTicks ?? 0;
+	let cycles = Math.max(1, approach);
 	if (c.activity === "mining") {
 		if (!p.mine?.stock) return;
-		cycles = travel + mining.extractionCycles - (c.miningTicks ?? 0);
+		cycles = approach + mining.extractionCycles - (c.miningTicks ?? 0);
 	}
 	const interval = Math.round(collectionSteps(c) * motionMs);
 	return cycles * interval - (Math.round(p.workPhase * motionMs) % interval);

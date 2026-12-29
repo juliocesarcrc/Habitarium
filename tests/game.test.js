@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import test from "node:test";
 import { WebSocket } from "ws";
-import { act, produce } from "../dist/server/src/game.js";
+import { act, produce, settle } from "../dist/server/src/game.js";
 import { request } from "../dist/shared/src/protocol.js";
 
 test("produção, ocupação, saldo e fusão", () => {
@@ -16,7 +16,7 @@ test("produção, ocupação, saldo e fusão", () => {
 	assert.equal(p.resources.madeira, 126);
 	const lab = { type: "build", building: "laboratorio", x: 1, y: 1 };
 	const fusion = {
-		type: "fuse",
+		type: "fuse", consumeParents: true,
 		first: p.creatures[0].id,
 		second: p.creatures[1].id,
 	};
@@ -24,8 +24,12 @@ test("produção, ocupação, saldo e fusão", () => {
 	assert.ok(act(p, lab).ok);
 	assert.equal(act(p, lab).ok, false);
 	assert.equal(p.resources.madeira, 76);
+	const before = structuredClone(p);
+	assert.equal(act(p, fusion).ok, false);
+	assert.deepEqual(p, before);
+	settle(p, 0, 5000);
 	assert.ok(act(p, fusion).ok);
-	assert.equal(p.creatures.length, 4);
+	assert.equal(p.creatures.length, 2);
 	assert.equal(p.resources.cristal, 3);
 	p.resources.madeira = 0;
 	assert.equal(act(p, { ...lab, x: 3 }).ok, false);
@@ -53,8 +57,13 @@ test("HTTP, duas sessões, isolamento e retomada", {
 	});
 	t.after(() => child.kill());
 	const url = String((await once(child.stdout, "data"))[0]).trim();
+	const home = await fetch(url);
+	assert.equal(home.status, 200);
+	assert.ok(home.headers.has("X-Minimun-Features"));
+	const html = await home.text();
+	assert.match(html, /<title>Minimun — Protótipo<\/title>/);
+	assert.ok(html.includes("<strong>MINIMUN</strong>"));
 	for (const path of [
-		"/",
 		"/style.css",
 		"/game.js",
 		"/art.js",

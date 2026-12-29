@@ -57,6 +57,7 @@ export const sheets = {
 			"agua",
 			"polen",
 			"cristal",
+			"cabana",
 		],
 	},
 	icons: {

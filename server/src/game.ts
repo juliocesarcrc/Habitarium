@@ -1,9 +1,11 @@
+import { drawAffinities } from "./affinities.js";
 import {
 	refine,
 	trade,
 	study,
 	evolve,
 	initialProgress,
+	rememberMilestones,
 	claim,
 	levelUp,
 } from "./progression.js";
@@ -20,16 +22,16 @@ import {
 	generationMs,
 	finishNests,
 	eggRarity,
-	drawSpecies,
+	fusionSpecies,
 	inherit,
 	egg,
 	hatch,
 	type Roll,
 	type Egg,
 } from "./breeding.js";
-import { recipe, rules, SPECIES } from "./catalog.js";
+import { rules, SPECIES } from "./catalog.js";
 export { SPECIES };
-import { navigation } from "./navigation.js";
+import { navigation, neighbors } from "./navigation.js";
 import {
 	advance,
 	discardFullCargo,
@@ -47,7 +49,7 @@ import {
 	placement,
 	sourcesFor,
 } from "./world.js";
-import { individual, housing, type Resource } from "./creatures.js";
+import { individual, housing, maxEnergy, type Resource } from "./creatures.js";
 import { precision, substeps } from "./workTiming.js";
 import { motionMs, type Action } from "../../shared/src/protocol.js";
 
@@ -58,7 +60,11 @@ export type Building = {
 	level: number;
 	stock?: Partial<Record<Resource, number>>;
 };
-export function newPlayer(id: string, name: string) {
+export function newPlayer(id: string, name: string, roll: Roll = randomInt) {
+	function founder(species: Parameters<typeof individual>[0], index: number) {
+		const { affinities } = drawAffinities(SPECIES[species].rarity, roll);
+		return individual(species, index, undefined, undefined, affinities);
+	}
 	const player = {
 		id,
 		nextCommand: 1,
@@ -73,9 +79,9 @@ export function newPlayer(id: string, name: string) {
 		resources: { madeira: 120, pedra: 90, agua: 80, polen: 60, cristal: 8 },
 		buildings: [{ type: "centro", x: 6, y: 6, level: 1 }] as Building[],
 		creatures: [
-			individual("lumifox", 0),
-			individual("mossling", 1),
-			individual("aquafin", 2),
+			founder("lumifox", 0),
+			founder("mossling", 1),
+			founder("aquafin", 2),
 		],
 		xp: 0,
 		level: 1,
@@ -142,6 +148,23 @@ export function act(
 		if (!c || c.activity === "nesting") return reject("Criatura indisponível.");
 		const target = { x: action.x, y: action.y };
 		const nav = navigation(p);
+		const cabin = p.buildings.find((b) => b.type === "cabana" && sameSite(b, target));
+		if (cabin) {
+			if (p.creatures.some((other) => sameSite(other.position, cabin)))
+				return reject("Cabana ocupada. Aguarde a criatura acordar.");
+			if (c.energy >= maxEnergy(c)) return reject("Energia completa.");
+			const start = nav.spawn(c.position);
+			if (!start || !nav.route(neighbors(cabin))(start, 0))
+				return reject("Sem acesso à cabana.");
+			c.position = target;
+			delete c.trail;
+			delete c.pickup;
+			if (c.cargo) delete c.cargo.unloadSteps;
+			c.activity = "resting";
+			p.nextCommand++;
+			p.lastAction = now;
+			return { ok: true, message: "Descansando na cabana até recuperar a energia." };
+		}
 		const path = nav.route([target])(c.position, 0);
 		if (!path) return reject("Escolha uma célula de grama acessível.");
 		const source = sourcesFor(p).find((s) => sameSite(s, target));
@@ -170,6 +193,7 @@ export function act(
 		delete c.gatherAt;
 		delete c.transport;
 		delete c.pickup;
+		delete c.approachTicks;
 		delete c.mineOrder;
 		c.task = null;
 
@@ -200,6 +224,7 @@ export function act(
 		else delete worker.mineOrder;
 		const discarded = discardFullCargo(p, worker);
 		if (worker.task !== action.task) {
+			delete worker.approachTicks;
 			delete worker.miningTicks;
 		}
 		delete worker.destination;
@@ -239,6 +264,8 @@ export function act(
 		const b = p.buildings.find((b) => b.x === action.x && b.y === action.y);
 		if (!b || !Object.hasOwn(costs, b.type))
 			return reject("Selecione uma construção fora do centro.");
+		if (b.type === "cabana" && p.creatures.some((c) => sameSite(c.position, b)))
+			return reject("Aguarde as criaturas acordarem.");
 		if (occupied(p, b))
 			return reject("Aguarde o término da geração ou incubação.");
 		if (action.type === "move") {
@@ -271,8 +298,8 @@ export function act(
 		if (!a || !b || a.id === b.id)
 			return reject("Selecione duas criaturas diferentes.");
 		if (
-			p.creatures.length + p.eggs.length + p.nests.length >=
-			housing(p.buildings)
+			action.type === "breed" &&
+			p.creatures.length + p.eggs.length + p.nests.length >= housing(p.buildings)
 		)
 			return reject("Sem vaga. Construa ou melhore uma casa.");
 		if (a.activity === "nesting" || b.activity === "nesting")
@@ -315,20 +342,27 @@ export function act(
 				return reject(`Construa primeiro: ${rules.requiredBuilding}.`);
 			const position = navigation(p).spawn(rules.spawn);
 			if (!position) return reject("Sem terreno livre.");
-			const distribution = recipe(a.species, b.species);
-			if (!distribution) return reject("Par sem receita de fusão.");
+			if (a.cargo || b.cargo)
+				return reject("Aguarde a entrega das cargas antes de fundir.");
 			if (!pay(p, rules.fusionCost))
 				return reject("Recursos insuficientes para fundir.");
 
-			const species = drawSpecies(distribution, roll);
+			const species = fusionSpecies(a.species, b.species, roll);
 			const { genes, mutations } = inherit(a, b, roll);
+			const { affinities, affinityMutation } = drawAffinities(
+				SPECIES[species].rarity, roll, [a, b], rules.fusionInheritance,
+			);
+			rememberMilestones(p);
+			p.creatures = p.creatures.filter((c) => c !== a && c !== b);
 			p.creatures.push({
-				...individual(species, p.creatures.length, undefined, genes),
+				...individual(species, p.creatures.length, undefined, genes, affinities),
 				origin: {
 					method: "fuse",
 					parents: [a.id, b.id],
+					parentSpecies: [a.species, b.species],
 					version: rules.version,
 					mutations,
+					affinityMutation,
 					cost: { ...rules.fusionCost },
 					commandId: p.nextCommand,
 					createdAt: now,

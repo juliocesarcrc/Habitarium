@@ -148,9 +148,9 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 	run({ type: "build", building: "ninho", x: 2, y: 0 });
 	run({ type: "build", building: "incubadora", x: 3, y: 0 });
 	run({ type: "breed", x: 2, y: 0, first: a.id, second: c.id });
-	run({ type: "fuse", first: a.id, second: b.id });
+	run({ type: "fuse", consumeParents: true, first: a.id, second: b.id });
 	claim("fusion");
-	run({ type: "evolve", creature: a.id, target: 2 });
+	run({ type: "evolve", creature: p.creatures.at(-1).id, target: 2 });
 	claim("evolution");
 	assert.ok(!act(p, { type: "claim", goal: "birth" }, now).ok);
 	const start = settle(p, now, p.nests[0].finishesAt);
@@ -159,7 +159,7 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 	now = p.eggs[0].readyAt;
 	settle(p, start, now);
 	claim("birth");
-	assert.equal(p.creatures.length, 5);
+	assert.equal(p.creatures.length, 3);
 	for (let i = 0; i < 6; i++) {
 		now += 2000;
 		run({ type: "collect" });

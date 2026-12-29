@@ -74,6 +74,7 @@ const action = z.discriminatedUnion("type", [
 			"torre",
 			"ninho",
 			"incubadora",
+			"cabana",
 		]),
 		x: coordinate,
 		y: coordinate,
@@ -87,6 +88,7 @@ const action = z.discriminatedUnion("type", [
 	}),
 	z.strictObject({
 		type: z.literal("fuse"),
+		consumeParents: z.literal(true),
 		first: z.uuid(),
 		second: z.uuid(),
 	}),

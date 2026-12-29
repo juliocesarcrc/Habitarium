@@ -1,3 +1,4 @@
+import { affinityLoad } from "./affinities.js";
 import { traits, type Creature, type Resource } from "./creatures.js";
 import type { Player, Building } from "./game.js";
 import { neighbors, type navigation } from "./navigation.js";
@@ -111,8 +112,7 @@ export function logistics(
 		const amount = Math.min(
 			stock,
 			transportSpace(p, resource, limit),
-			transportRules[c.role === "carregador" ? "carregador" : "trabalhador"]
-				.amount,
+			affinityLoad(c, resource, transportRules[c.role === "carregador" ? "carregador" : "trabalhador"].amount),
 		);
 		if (amount === stock) delete b.stock[resource];
 		else b.stock[resource] = stock - amount;
@@ -123,7 +123,6 @@ export function logistics(
 			...(phase ? { phase } : {}),
 		};
 		delete c.pickup;
-		c.energy--;
 		c.activity = unloadStepsLeft(p, c) ? "unloading" : "carrying";
 	}
 	return { destination, pickup };

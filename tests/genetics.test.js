@@ -1,6 +1,9 @@
+import { drawAffinities } from "../dist/server/src/affinities.js";
 import { exchangeEggs } from "../dist/server/src/eggExchange.js";
 import { commonParentsPercent } from "../dist/server/src/config/egg-probabilities.config.js";
 import {
+	fusionWeights,
+	fusionTable,
 	eggTable,
 	commonEggWeights,
 	toWeight,
@@ -9,9 +12,7 @@ import { reproduction } from "../dist/server/src/config/reproduction.config.js";
 import { request, accountRequest } from "../dist/shared/src/protocol.js";
 import { fusion } from "../dist/server/src/config/fusion.config.js";
 import {
-	compileRecipes,
 	validateCatalog,
-	recipes,
 	rules,
 } from "../dist/server/src/catalog.js";
 import {
@@ -20,14 +21,14 @@ import {
 	hatch,
 	finishNests,
 	generationMs,
-	drawSpecies,
+	fusionSpecies,
 	inherit,
 } from "../dist/server/src/breeding.js";
 import { act, settle } from "../dist/server/src/game.js";
 import { snapshotPlayer } from "../dist/server/src/world.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alleles, recipe, SPECIES } from "../dist/server/src/catalog.js";
+import { alleles, SPECIES } from "../dist/server/src/catalog.js";
 import { newPlayer as fresh } from "../dist/server/src/game.js";
 const nest = { x: 1, y: 2 },
 	incubator = { x: 2, y: 2 };
@@ -49,8 +50,6 @@ test("genes do catálogo, atualização sem perda de carga e compatibilidade sim
 	assert.deepEqual(p.creatures[0].genes, SPECIES.lumifox.genes);
 	assert.equal(p.creatures[0].cargo.amount, 3);
 	assert.ok(alleles.every((a) => a.length > 1));
-	assert.equal(recipe("lumifox", "mossling"), recipe("mossling", "lumifox"));
-	assert.deepEqual(recipe("lumifox", "aquafin"), { cargol: rules.scale });
 });
 
 test("ovo reserva vaga e nasce uma vez pelo tempo do servidor", () => {
@@ -86,14 +85,19 @@ test("ovo reserva vaga e nasce uma vez pelo tempo do servidor", () => {
 	assert.equal(p.creatures.filter((c) => c.id === id).length, 1);
 });
 
-test("fusao sem receita nao cobra e os genes podem vir de pais diferentes", () => {
+test("fusao sem receita consome os pais e os genes podem vir de pais diferentes", () => {
 	const p = newPlayer("1", "Ana");
 	const [a, b, c] = p.creatures;
 	c.species = "crystowl";
 	assert.ok(act(p, { type: "build", building: "laboratorio", x: 0, y: 0 }).ok);
 	const before = structuredClone(p);
-	assert.equal(act(p, { type: "fuse", first: a.id, second: c.id }).ok, false);
-	assert.deepEqual(p, before);
+	assert.ok(act(p, { type: "fuse", consumeParents: true, first: a.id, second: c.id }, 100, (n) => n - 1).ok);
+	assert.equal(p.creatures.length, 2);
+	assert.equal(p.creatures[0].id, b.id);
+	assert.equal(SPECIES[p.creatures[1].species].rarity, "Lendária");
+	assert.deepEqual(p.creatures[1].origin.parents, [a.id, c.id]);
+	for (const [key, cost] of Object.entries(fusion.cost))
+		assert.equal(p.resources[key], before.resources[key] - cost);
 	const values = [0, 100, 9999, 100];
 	assert.deepEqual(inherit(a, b, () => values.shift()).genes, [
 		a.genes[0],
@@ -102,58 +106,90 @@ test("fusao sem receita nao cobra e os genes podem vir de pais diferentes", () =
 	const mutated = inherit(a, b, () => 0);
 	assert.deepEqual(mutated.mutations, [0, 1]);
 	assert.notEqual(mutated.genes[0], a.genes[0]);
-	assert.equal(
-		drawSpecies(recipe(a.species, b.species), () => 9999),
-		"starwhisp",
-	);
+
 });
 
-test("configuração de fusão aceita os pais em qualquer ordem e recusa duplicatas", () => {
-	const pair = { "lumifox+aquafin": { cargol: 99.75, bronzim: 0.25 } };
-	assert.deepEqual(compileRecipes(pair), {
-		"aquafin+lumifox": { cargol: 9975, bronzim: 25 },
-	});
-	assert.throws(
-		() => compileRecipes({ ...pair, "aquafin+lumifox": { cargol: 100 } }),
-		/duplicada/,
-	);
-	assert.throws(
-		() => compileRecipes({ "aquafin+lumifox": { cargol: 99 } }),
-		/100%/,
-	);
-	assert.throws(
-		() => compileRecipes({ "aquafin+lumifox": { inexistente: 100 } }),
-		/inexistente/,
-	);
+test("o mesmo sorteio vale para antigos pares específicos e dois indivíduos da mesma espécie", () => {
+	for (const second of ["aquafin", "lumifox", "mossling"]) {
+		const p = newPlayer("1", "Ana");
+		const [a, b] = p.creatures;
+		b.species = second;
+		b.role = rules.fixedRoles[second];
+		assert.ok(act(p, { type: "build", building: "laboratorio", x: 0, y: 0 }).ok);
+		const action = { type: "fuse", consumeParents: true, first: a.id, second: b.id };
+		assert.equal(act(p, { ...action, second: a.id }).ok, false);
+		assert.ok(act(p, action, 1, () => 0).ok);
+		assert.equal(p.creatures.at(-1).species, "lumifox");
+	}
+});
+
+test("fusão sem receita respeita todas as faixas e inclui cada espécie uma vez por faixa", () => {
+	assert.throws(() => fusionWeights({ ...fusion.rarityPercent[0], Comum: 29 }), /100%/);
+	assert.throws(() => fusionTable(fusion.rarityPercent.slice(1)));
+	assert.deepEqual(rules.fusionWeights, fusionTable(fusion.rarityPercent));
+	let ticket = 0;
+	for (const [rarity, percent] of Object.entries(fusion.rarityPercent[0])) {
+		const ids = Object.keys(SPECIES).filter((id) => SPECIES[id].rarity === rarity);
+		const end = ticket + percent * 100;
+		for (; ticket < end; ticket++) {
+			const result = fusionSpecies("lumifox", "aquafin", (limit) => limit === rules.scale ? ticket : 0);
+			assert.equal(SPECIES[result].rarity, rarity);
+		}
+		for (const [index, id] of ids.entries()) {
+			assert.equal(fusionSpecies("lumifox", "aquafin", (limit) => {
+				if (limit === rules.scale) return end - 1;
+				assert.equal(limit, ids.length);
+				return index;
+			}), id);
+		}
+	}
+	assert.equal(ticket, rules.scale);
+});
+
+test("as duas raridades determinam as chances em todas as ordens", () => {
+	const ids = ["lumifox", "embercub", "bjorn", "nebul", "aureol"];
+	let previous = 0;
+	for (const weights of rules.fusionWeights) {
+		const high = weights.Rara + weights.Épica + weights.Lendária;
+		assert.ok(high > previous);
+		previous = high;
+	}
+	for (const [i, a] of ids.entries()) {
+		for (const [j, b] of ids.entries()) {
+			const counts = Object.fromEntries(rules.eggRanks.map((r) => [r, 0]));
+			for (let ticket = 0; ticket < rules.scale; ticket++) {
+				const id = fusionSpecies(a, b, (n) => n === rules.scale ? ticket : 0);
+				counts[SPECIES[id].rarity]++;
+			}
+			assert.deepEqual(counts, rules.fusionWeights[i + j]);
+		}
+	}
+});
+
+test("configuração de fusão recusa probabilidades inválidas", () => {
+	for (const Comum of [-1, 100.01, 0.001, NaN, undefined])
+		assert.throws(() => fusionWeights({ ...fusion.rarityPercent[0], Comum }));
 	assert.equal(rules.requiredBuilding, fusion.requiredBuilding);
 	assert.equal(rules.fusionXp, fusion.xp);
 });
-test("recusa pesos negativos, pares impossiveis e soma incorreta", () => {
-	assert.doesNotThrow(() => validateCatalog(recipes));
-	for (const pair of ["lumifox+lumifox", "abc+mossling", "mossling+lumifox"])
-		assert.throws(() => validateCatalog({ [pair]: { mossling: 10000 } }));
-	for (const weights of [
-		{ abc: 10000 },
-		{ mossling: 9999 },
-		{ mossling: 10001, lumifox: -1 },
-		{},
-	])
-		assert.throws(() => validateCatalog({ "lumifox+mossling": weights }));
-	assert.throws(() => validateCatalog(recipes, { ...rules, mutation: 10001 }));
+test("recusa mutação inválida", () => {
+	assert.throws(() => validateCatalog({ ...rules, mutation: 10001 }));
 });
 
 test("sorteio injetado no servidor e comandos sem campos de resultado", () => {
 	const p = newPlayer("1", "Ana");
 	const pair = { first: p.creatures[0].id, second: p.creatures[1].id };
+	const secondGenes = [...p.creatures[1].genes];
 	for (const type of ["breed", "fuse"]) {
 		const envelope = {
 			v: 1,
 			type: "action",
 			commandId: 1,
-			action: { type, ...pair, ...(type === "breed" ? nest : {}) },
+			action: { type, ...pair, ...(type === "breed" ? nest : { consumeParents: true }) },
 		};
 		for (const schema of [request, accountRequest]) {
 			assert.ok(schema.safeParse(envelope).success);
+			if (type === "fuse") assert.equal(schema.safeParse({ ...envelope, action: {type, ...pair} }).success, false);
 			for (const extra of [
 				{ roll: 0 },
 				{ role: "guerreiro" },
@@ -174,10 +210,10 @@ test("sorteio injetado no servidor e comandos sem campos de resultado", () => {
 	}
 	act(p, { type: "build", building: "laboratorio", x: 0, y: 0 });
 	assert.ok(act(p, { ...pair, type: "fuse" }, 100, (n) => n - 1).ok);
-	assert.equal(p.creatures.at(-1).species, "starwhisp");
-	assert.equal(p.creatures.at(-1).role, "guerreiro");
-	assert.deepEqual(p.creatures.at(-1).genes, p.creatures[1].genes);
-	assert.equal(p.creatures.at(-1).energy, 29);
+	assert.equal(p.creatures.at(-1).species, "aureol");
+	assert.equal(p.creatures.at(-1).role, "carregador");
+	assert.deepEqual(p.creatures.at(-1).genes, secondGenes);
+	assert.equal(p.creatures.at(-1).energy, 28);
 });
 
 test("linhagem preserva pais, custos e resultado do catalogo sem descobrir ovo antecipadamente", () => {
@@ -188,8 +224,8 @@ test("linhagem preserva pais, custos e resultado do catalogo sem descobrir ovo a
 	act(p, { type: "build", building: "laboratorio", x: 0, y: 0 });
 	act(p, { type: "breed", ...nest, first: a.id, second: c.id }, 0, () => 0);
 	assert.equal(snapshotPlayer(p).discoveries.length, 3);
-	act(p, { type: "fuse", first: a.id, second: b.id }, 500, (n) => n - 1);
-	const fused = p.creatures[3];
+	act(p, { type: "fuse", consumeParents: true, first: a.id, second: b.id }, 500, (n) => n - 1);
+	const fused = p.creatures.at(-1);
 	assert.equal(fused.origin.method, "fuse");
 	assert.equal(fused.origin.cost.cristal, 2);
 	assert.equal(fused.origin.commandId, 4);
@@ -197,9 +233,9 @@ test("linhagem preserva pais, custos e resultado do catalogo sem descobrir ovo a
 	assert.ok(
 		act(p, { type: "incubate", ...incubator, egg: p.eggs[0].id }, 60000).ok,
 	);
-	assert.ok(snapshotPlayer(p).discoveries.includes("starwhisp"));
+	assert.ok(snapshotPlayer(p).discoveries.includes("aureol"));
 	settle(p, 60000, 120000);
-	const newborn = p.creatures[4];
+	const newborn = p.creatures.at(-1);
 	assert.deepEqual(newborn.origin.parents, parents);
 	assert.deepEqual(newborn.origin.cost, rules.eggCost);
 	assert.deepEqual(newborn.origin.mutations, [0, 1]);
@@ -230,27 +266,7 @@ test("nascimento entre ciclos é equivalente em lote e durante reconexões", () 
 	settle(copy, 60000, 180000);
 	assert.deepEqual(copy, p);
 });
-test("distribuições cobrem cada bilhete e respeitam frequências em 100 mil sorteios por par", () => {
-	for (const weights of Object.values(recipes)) {
-		const exact = {},
-			sample = {};
-		for (let i = 0; i < rules.scale; i++) {
-			const species = drawSpecies(weights, () => i);
-			exact[species] = (exact[species] ?? 0) + 1;
-		}
-		assert.deepEqual(exact, weights);
-		const count = 100000;
-		for (let i = 0; i < count; i++) {
-			const species = drawSpecies(weights);
-			sample[species] = (sample[species] ?? 0) + 1;
-		}
-		for (const [species, weight] of Object.entries(weights)) {
-			const probability = weight / rules.scale;
-			const sigma = Math.sqrt(count * probability * (1 - probability));
-			assert.ok(Math.abs(sample[species] - count * probability) <= 7 * sigma);
-		}
-	}
-});
+
 
 test("configuração converte porcentagens e valida duração, custo e XP", () => {
 	assert.equal(toWeight(1), 100);
@@ -264,9 +280,10 @@ test("configuração converte porcentagens e valida duração, custo e XP", () =
 		{ eggCost: { agua: -1 } },
 		{ fusionCost: { cristal: 1.5 } },
 		{ fusionXp: -2 },
+		{ fusionInheritance: 101 },
 		{ firstSpecies: 10001 },
 	])
-		assert.throws(() => validateCatalog(recipes, { ...rules, ...patch }));
+		assert.throws(() => validateCatalog({ ...rules, ...patch }));
 	const config = snapshotPlayer(newPlayer("1", "Ana")).genetics;
 	assert.equal(
 		config.rules.incubationMs.Comum,
@@ -554,7 +571,7 @@ test("duas estruturas, reprodutores independentes e incubação por célula", ()
 		{ type: "upgrade", ...nest },
 		{ type: "move", ...nest, toX: 3, toY: 0 },
 		{ type: "battle", team: [c.id], encounter: "grove" },
-		{ type: "fuse", first: c.id, second: a.id },
+		{ type: "fuse", consumeParents: true, first: c.id, second: a.id },
 	]) {
 		assert.ok(!act(p, forbidden, 1).ok);
 		assert.deepEqual(p, saved);
@@ -640,9 +657,9 @@ test("classe por espécie em ovos antigos, novos e indivíduos salvos", () => {
 			assert.equal(restoreCreatures([c]), false);
 		}
 	}
-	assert.throws(() => validateCatalog(recipes, { ...rules, fixedRoles: {} }));
+	assert.throws(() => validateCatalog({ ...rules, fixedRoles: {} }));
 	assert.throws(() =>
-		validateCatalog(recipes, {
+		validateCatalog({
 			...rules,
 			fixedRoles: { ...roles, aquafin: "invalida" },
 		}),
@@ -674,17 +691,17 @@ test("tempo pela raridade dos dois pais", () => {
 	assert.equal(generationMs("lumifox", "starwhisp", 3), 33600);
 });
 
-test("fusão de Aquafin com Lumifox cria carregador e preserva as classes dos pais", () => {
+test("fusão pode sortear um carregador e consome os pais", () => {
 	const p = newPlayer("1", "Ana"),
 		[a, , b] = p.creatures;
 	assert.ok(act(p, { type: "build", building: "laboratorio", x: 0, y: 0 }).ok);
-	assert.ok(act(p, { type: "fuse", first: b.id, second: a.id }).ok);
+	assert.ok(act(p, { type: "fuse", consumeParents: true, first: b.id, second: a.id }, 1, n => n === 5 ? 3 : 0).ok);
 	const child = p.creatures.at(-1);
 	assert.equal(child.species, "cargol");
 	assert.equal(child.role, "carregador");
 	assert.equal(child.transport, true);
-	assert.equal(a.role, "trabalhador");
-	assert.equal(b.role, "reprodutor");
+	assert.ok(!p.creatures.includes(a) && !p.creatures.includes(b));
+	assert.deepEqual(child.origin.parentSpecies, ["aquafin", "lumifox"]);
 });
 test("geração acelera por raridade e preserva o desconto do ninho", () => {
 	for (const [i, id] of [
@@ -696,5 +713,76 @@ test("geração acelera por raridade e preserva o desconto do ninho", () => {
 	].entries()) {
 		assert.equal(generationMs(id, id, 1), 60000 - 6000 * i);
 		assert.equal(generationMs(id, id, 3), 42000 - 4200 * i);
+	}
+});
+
+test("afinidades independentes da espécie, com herança, mutação e chance de não herdar", () => {
+	const [a,b] = fresh("1", "A", () => 0).creatures;
+	assert.deepEqual(a.affinities, ["madeira"]);
+	assert.deepEqual(fresh("2", "B", n => n - 1).creatures[0].affinities, []);
+	a.affinities = ["agua", "polen"];
+	b.affinities = ["agua", "pedra"];
+	const parents = [a,b];
+	assert.deepEqual(drawAffinities("Lendária", n => n - 1, parents).affinities, []);
+	assert.deepEqual(drawAffinities("Comum", () => 0, parents).affinities,
+		["agua", "polen", "pedra", "madeira"]);
+	for (const [i, rarity] of rules.eggRanks.entries()) {
+		let inherited = 0;
+		let mutated = 0;
+		for (let ticket = 0; ticket < 100; ticket++) {
+			const result = drawAffinities(rarity, n => ticket % n, [a]);
+			if (result.affinities.includes("agua")) inherited++;
+			if (result.affinityMutation) mutated++;
+		}
+		assert.equal(inherited, [20, 35, 50, 65, 80][i]);
+		assert.equal(mutated, [5, 12, 25, 40, 60][i]);
+	}
+});
+test("ovo mantém as afinidades privadas até eclodir e fusão usa os mesmos pais", () => {
+	const p = newPlayer("1", "Ana");
+	const [a,,b] = p.creatures;
+	a.affinities = ["agua"];
+	b.affinities = ["pedra"];
+	p.eggs.push(egg(a, b, 0, 1, () => 0));
+	assert.ok(!("affinities" in snapshotPlayer(p).eggs[0]));
+	const saved = JSON.parse(JSON.stringify(p));
+	saved.eggs[0].readyAt = 1;
+	hatch(saved, 1);
+	const child = saved.creatures.at(-1);
+	assert.deepEqual(child.affinities, ["agua", "pedra", "madeira"]);
+	assert.equal(child.origin.affinityMutation, "madeira");
+	p.eggs = [];
+	assert.ok(act(p, {type: "build", building: "laboratorio", x: 0, y: 0}).ok);
+	assert.ok(act(p, {type: "fuse", consumeParents: true, first: a.id, second: b.id}, 1, () => 0).ok);
+	assert.deepEqual(p.creatures.at(-1).affinities, child.affinities);
+	assert.equal(p.creatures.at(-1).origin.affinityMutation, "madeira");
+});
+test("migração preserva afinidade antiga apenas quando o elemento corresponde a material", () => {
+	const p = newPlayer("1","A");
+	for (const c of p.creatures) delete c.affinities;
+	assert.ok(restoreCreatures(p.creatures));
+	assert.deepEqual(p.creatures.map(c => c.affinities), [[], [], ["agua"]]);
+	p.creatures[2].affinities = [];
+	assert.equal(restoreCreatures(p.creatures), false);
+	assert.deepEqual(p.creatures[2].affinities, []);
+});
+
+test("fusão aplica 75% por afinidade e mantém o histórico das criaturas consumidas", () => {
+	for (const ticket of [74, 75]) {
+		const p = newPlayer("1", "Ana");
+		const [a,b] = p.creatures;
+		a.affinities = ["agua"];
+		b.affinities = ["pedra"];
+		a.level = 2;
+		assert.ok(act(p, {type: "build", building: "laboratorio", x: 0, y: 0}).ok);
+		assert.ok(act(p, {type: "fuse", consumeParents: true, first: a.id, second: b.id},
+			1, n => n === 100 ? ticket : n - 1).ok);
+		const child = p.creatures.at(-1);
+		assert.deepEqual(child.affinities, ticket === 74 ? ["agua", "pedra"] : []);
+		assert.equal(child.species, "aureol");
+		assert.equal(p.creatures.length, 2);
+		const saved = JSON.parse(JSON.stringify(p));
+		assert.ok(snapshotPlayer(saved).discoveries.includes("lumifox"));
+		assert.ok(act(saved, {type: "claim", goal: "evolution"}).ok);
 	}
 });

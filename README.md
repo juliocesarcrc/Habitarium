@@ -1,6 +1,6 @@
-# Habitarium Evolution — Protótipo 0.7
+# Minimun — Protótipo 0.7
 
-**Regras de reprodução v10 · 22 espécies · 4 classes**
+**Regras de reprodução v14 · 22 espécies · 4 classes**
 
 Consulte o [roadmap](ROADMAP.md) para acompanhar as entregas e a [documentação do sistema](docs/SISTEMA.md) para localizar configurações, entender as regras e planejar alterações no servidor, no cliente ou no banco de dados.
 
@@ -25,7 +25,7 @@ O processo aceita a interface configurada e clientes da mesma sub-rede IPv4, al�
 
 ## O que já funciona
 
-A colônia tem mapa isométrico procedural, seis construções disponíveis e cinco materiais. A barra superior mostra o saldo do centro e sua capacidade. A barra inferior mostra o nível e o XP. O material nos depósitos fica disponível para gastar após a entrega no centro.
+A colônia tem mapa isométrico procedural, sete construções disponíveis e cinco materiais. A barra superior mostra o saldo do centro e sua capacidade. A barra inferior mostra o nível e o XP. O material nos depósitos fica disponível para gastar após a entrega no centro.
 
 ### Atalhos do mapa
 
@@ -52,7 +52,7 @@ Use **Tab** e **Shift + Tab** para percorrer os controles. Durante uma atualiza�
 ## Menu das criaturas
 Clique com o botão direito ou mantenha o toque sobre uma criatura no mapa. Também é possível usar Shift + F10 com a criatura selecionada no mapa ou em foco na lista. Se houver várias na mesma célula, use **Alternar criatura**.
 
-Os ícones mostram vida, ataque, defesa, velocidade em casas por segundo, energia e redução do tempo das tarefas por raridade. A faixa de genética mostra o bônus de energia máxima e quanto veio da afinidade e da forma. Para trabalhadores, escolha uma tarefa ou **Descansar** e clique em **Aplicar**. Use **Escolher destino** e clique na grama ou use as setas e Enter. Esc cancela. O menu também permite evoluir criaturas elegíveis, preparar um par para reprodução ou fusão e ajustar a equipe. Criaturas ocupadas no ninho podem abrir o menu do próprio ninho.
+Os ícones mostram vida, ataque, defesa, velocidade em casas por segundo, energia e redução do tempo das tarefas por raridade. A faixa de genética mostra o bônus de energia máxima e quanto veio do elemento e da forma. Para trabalhadores, escolha uma tarefa ou **Descansar** e clique em **Aplicar**. Use **Escolher destino** e clique na grama ou use as setas e Enter. Esc cancela. O menu também permite evoluir criaturas elegíveis, preparar um par para reprodução ou fusão e ajustar a equipe. Criaturas ocupadas no ninho podem abrir o menu do próprio ninho.
 
 ## Menu das construções
 Clique com o botão direito sobre uma construção ou mantenha o dedo parado por pouco mais de meio segundo. Pelo teclado, selecione a célula com as setas e pressione Shift + F10. Use Esc ou clique fora para fechar.
@@ -93,7 +93,7 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 - Sem DATABASE_URL, a partida é de convidado e fica somente na memória. Não há transferência de convidados para contas.
 - A conexão multiplayer funciona entre clientes que acessam o mesmo servidor.
 - Uso restrito ao desenvolvimento local. Não há TLS, PvP ou visitas interativas.
-- O sistema de fusão e as chances são experimentais. A tabela de receitas e o balanceamento serão revisados.
+- O sistema de fusão e as chances são experimentais.
 - O mapa jogável usa animações de caminhada e voo. Durante o carregamento ou se uma imagem falhar, o mapa mantém formas e símbolos de reserva.
 
 ## Estado do desenvolvimento
@@ -192,7 +192,27 @@ Para minerar, selecione **Cristais** na tarefa de um trabalhador. A mina guarda 
 | Épica | 22 | 24 | 26 |
 | Lendária | 27 | 29 | 31 |
 
-Cada gene diferente do padrão da espécie acrescenta 1 ponto ao máximo. Um Brotim N3 com afinidade luz e forma musgo recebe 1 ponto pela afinidade e chega a 20. Ovos e fusões geram criaturas com energia completa. Evoluir aumenta o limite e preserva o saldo atual.
+Cada gene diferente do padrão da espécie acrescenta 1 ponto ao máximo. Um Brotim N3 com elemento luz e forma musgo recebe 1 ponto pelo elemento e chega a 20. Ovos e fusões geram criaturas com energia completa. Evoluir aumenta o limite e preserva o saldo atual.
+
+### Afinidades de material
+
+Cada criatura pode ter de zero a cinco afinidades. Consulte os ícones no menu da criatura ou no Bestiário. Cada material correspondente rende **50% a mais por lote**, arredondando para cima. Um trabalhador que coleta 6 de água passa a coletar 9 se tiver afinidade com água. Um carregador com essa afinidade leva até 18 de água e continua levando até 12 de madeira se não tiver afinidade com madeira. A mina fornece até 2 cristais por extração com afinidade, conforme a reserva e o espaço disponível.
+
+Nos ovos e nas fusões, cada afinidade de cada pai tem uma tentativa independente. Se os dois transmitirem a mesma afinidade, o bônus vale uma vez. Uma mutação pode acrescentar um material que nenhum dos dois possui. Nos ovos, a raridade do filho altera a herança e a mutação conforme a tabela. Nas fusões, a herança é de 75% por afinidade de cada pai, e a mutação segue a mesma tabela. Qualquer espécie pode ter qualquer combinação ou nascer sem afinidades.
+
+| Raridade do filho | Herança por afinidade de cada pai | Mutação por filho |
+| --- | ---: | ---: |
+| Comum | 20% | 5% |
+| Incomum | 35% | 12% |
+| Rara | 50% | 25% |
+| Épica | 65% | 40% |
+| Lendária | 80% | 60% |
+
+As criaturas iniciais de uma nova colônia usam a chance de mutação. Em colônias anteriores à v11, o gene de água ou cristal já existente passa a conferir a afinidade correspondente. O elemento e a forma continuam determinando o bônus genético de energia.
+
+**Descanso e cabana.** Caminhar não gasta energia. Cada coleta concluída ou retirada do depósito custa 1 ponto por lote. Entregar o lote custa mais 1 ponto. Ao chegar a zero, a criatura dorme onde estiver. A respiração e os “Zzz” indicam o sono.
+
+Construa uma **Cabana** com 30 de madeira e 10 de pedra. Arraste uma criatura cansada até ela ou use **Escolher destino** e selecione a cabana. A cada 10 segundos de simulação, a criatura recupera 4 pontos no chão ou 8 na cabana. Ao completar a energia, ela retoma a tarefa e entrega a carga pendente. Cada cabana acomoda uma criatura por vez. O menu indica se está livre (0/1) ou ocupada (1/1). Aguarde a saída da criatura para mover ou demolir a estrutura.
 
 **Fila da mina.** Com um cristal disponível, só o primeiro trabalhador da fila vai minerar. Quem extrai volta ao fim. Enquanto aguarda, o trabalhador coleta temporariamente o material acessível com menor saldo e espaço no centro. Ao chegar sua vez, termina a entrega em andamento e volta à mina. Sem alternativa, recupera energia. A indicação **Na fila da mina** aparece junto da tarefa temporária. Escolher outra tarefa, pausar ou mover o trabalhador para a grama cancela a fila.
 
@@ -200,14 +220,14 @@ Ajuste os valores em `server/src/config/mining.config.ts`. A posição preferida
 
 ### Transporte dos depósitos
 
-Com um laboratório e uma vaga, use **Realizar fusão** com **Lumifox + Aquafin** para obter Cargol, o carregador comum. A fusão custa 2 cristais e 15 de pólen e preserva os pais. Carregadores começam transportando automaticamente. A classe é permanente. Trabalhadores também podem receber a tarefa **Transportar ao centro**, com capacidade menor. Antigos carregadores passam a Cargol ou Nébul conforme a raridade, preservando identidade, genes, nível e carga.
+Com um laboratório, use **Realizar fusão** com dois indivíduos livres para gerar uma criatura aleatória. A fusão consome ambos os pais, 2 cristais e 15 de pólen. Se Aquafin for seu único reprodutor, prepare outro antes para continuar gerando ovos. Carregadores começam transportando automaticamente. A classe é permanente. Trabalhadores também podem receber a tarefa **Transportar ao centro**, com capacidade menor. Antigos carregadores passam a Cargol ou Nébul conforme a raridade, preservando identidade, genes, nível e carga.
 
 Só o centro credita materiais no saldo disponível. Clique com o botão direito no depósito ou mantenha o toque para ver os ícones e as quantidades logo abaixo do nome. O painel de criaturas também mostra os itens por depósito. Só aparecem materiais com pelo menos uma unidade. Cada depósito guarda até 100 unidades por recurso e por nível, ou 150 com Engenharia. Se a carga não couber, a criatura procura outro ponto de entrega. Mover o depósito preserva os materiais. Esvazie-o antes de remover.
 
-| Função | Unidades por viagem | N1 | N2 | N3 |
+| Função | Unidades por viagem sem / com afinidade | N1 | N2 | N3 |
 | --- | ---: | ---: | ---: | ---: |
-| Carregador | 12 | 3 s | 2 s | 1 s |
-| Trabalhador | 6 | 10 s | 8 s | 6 s |
+| Carregador | 12 / 18 | 3 s | 2 s | 1 s |
+| Trabalhador | 6 / 9 | 10 s | 8 s | 6 s |
 
 Enquanto aguardam a regeneração da mina, material no depósito ou espaço no estoque, trabalhadores e carregadores recuperam até 4 pontos de energia a cada 10 segundos, até a energia máxima individual.
 
@@ -223,7 +243,7 @@ O trabalhador busca a fonte e leva a carga até uma célula ao lado do centro ou
 
 Quando o estoque do recurso em coleta enche, o trabalhador procura o recurso comum com menor saldo e caminho disponível. Se nenhum estiver disponível, tenta coletar cristais em uma mina com reserva. Sem alternativa, aguarda até que a coleta seja possível. Quem está em pausa manual continua em pausa. Se aparecer **Sem caminho**, libere a rota movendo construções. Uma construção antiga sobre uma fonte também precisa ser movida para liberar a coleta.
 
-O centro oferece quatro vagas. Cada nível de casa adiciona duas. Para fundir criaturas com a população no limite, construa ou melhore uma casa. As colônias antigas mantêm todos os indivíduos mesmo se ultrapassarem o limite.
+O centro oferece quatro vagas. Cada nível de casa adiciona duas. Cada fusão libera uma vaga, mesmo com a população no limite. As colônias antigas mantêm todos os indivíduos mesmo se ultrapassarem o limite.
 
 O servidor salva posição, tarefa, energia e carga junto com o inventário para contas persistentes. O movimento avança a cada segundo. O limite de produção offline é de 10 minutos. Criaturas podem compartilhar células. Um contador indica a ocupação de uma célula compartilhada. A criatura selecionada fica visível no grupo. Ative a preferência de movimento reduzido do sistema para visualizar apenas as posições confirmadas.
 
@@ -233,10 +253,11 @@ Os arquivos de balanceamento ficam em [server/src/config/](server/src/config/). 
 
 | Arquivo | O que ajustar |
 | --- | --- |
+| [affinities.config.ts](server/src/config/affinities.config.ts) | Herança, mutação e bônus por material |
 | [combat.config.ts](server/src/config/combat.config.ts) | Atributos, habilidades e encontros |
 | [egg-probabilities.config.ts](server/src/config/egg-probabilities.config.ts) | Chances dos ovos e bônus dos pais |
-| [energy.config.ts](server/src/config/energy.config.ts) | Energia máxima por nível e raridade e bônus de afinidade e forma |
-| [fusion.config.ts](server/src/config/fusion.config.ts) | Receitas, custo e requisitos das fusões |
+| [energy.config.ts](server/src/config/energy.config.ts) | Energia máxima por nível e raridade e bônus de elemento e forma |
+| [fusion.config.ts](server/src/config/fusion.config.ts) | Chances por raridade, herança, custo e requisitos das fusões |
 | [mining.config.ts](server/src/config/mining.config.ts) | Reserva, extração e regeneração da mina |
 | [progression.config.ts](server/src/config/progression.config.ts) | Níveis, evolução, pesquisa e recompensas |
 | [reproduction.config.ts](server/src/config/reproduction.config.ts) | Classes, genes, reprodução, incubação e mercado de ovos |
@@ -244,14 +265,11 @@ Os arquivos de balanceamento ficam em [server/src/config/](server/src/config/). 
 
 ## Ajustar as fusões
 
-Edite [fusion.config.ts](server/src/config/fusion.config.ts). Em `recipes`, use uma linha por combinação de duas espécies diferentes, com os IDs de [catalog.ts](server/src/catalog.ts). Para um resultado garantido, atribua 100 à espécie. Para vários resultados, distribua 100% entre eles.
+Edite [fusion.config.ts](server/src/config/fusion.config.ts). Ajuste `affinityInheritancePercent` de 0 a 100. Com 75, uma afinidade presente nos dois pais tem 93,75% de chance de passar ao filho. Cada material aplica o bônus uma única vez.
 
-```ts
-"aquafin+lumifox": { cargol: 100 },
-"lumifox+mossling": { mossling: 64.8, embercub: 35, starwhisp: 0.2 },
-```
+Dois indivíduos distintos, inclusive da mesma espécie, podem gerar qualquer espécie. Some os pontos de raridade dos pais (comum 0, incomum 1, rara 2, épica 3, lendária 4). Em `rarityPercent`, ajuste a linha correspondente à soma, de 0 a 8. Cada linha deve totalizar 100%. Dois comuns têm 35% de chance de rara ou superior, dois raros têm 67% e dois lendários têm 92%. O servidor divide a chance de cada raridade igualmente entre suas espécies. Abra a raridade no modal para ver os retratos e as chances individuais.
 
-A ordem dos pais é livre. O servidor rejeita pares repetidos, inclusive em ordem inversa. Use ponto decimal e até duas casas. Omita espécies com chance zero. Os campos `cost`, `requiredBuilding` e `xp` valem para todas as receitas. Use `null` em `requiredBuilding` para dispensar a construção. Reinicie com `npm start` e recarregue o jogo para ver as chances atualizadas.
+Use ponto decimal e até duas casas. Os campos `cost`, `requiredBuilding` e `xp` valem para todos os pares. Use `null` em `requiredBuilding` para dispensar a construção. Reinicie com `npm start` e recarregue o jogo para ver as chances atualizadas.
 
 ## Ajustar a reprodução
 
@@ -281,7 +299,7 @@ Se o mapa abrir com aviso de versão anterior, encerre o processo antigo no term
 
 ## Reprodução e fusão
 
-Para reprodução ou fusão, escolha duas criaturas diferentes pelos números da lista. Para fundir, clique no ícone **Realizar fusão** no centro da borda direita do mapa ou use o menu da criatura. Cada resultado possível mostra retrato, nome, classe, raridade e chance. Use **Cancelar**, **Esc** ou clique fora da janela para sair sem fundir. A colônia inicial tem uma vaga livre. Para testar os dois modos na mesma partida, construa uma casa.
+Para reprodução ou fusão, escolha duas criaturas diferentes pelos números da lista. Para fundir, clique no ícone **Realizar fusão** no centro da borda direita do mapa ou use o menu da criatura. Os dois seletores de fusão mostram retrato, nome, número, raridade, classe e afinidades de cada criatura. Cada resultado possível mostra retrato, nome, classe, raridade e chance. Use **Cancelar**, **Esc** ou clique fora da janela para sair sem fundir. Aguarde a entrega de cargas pendentes. Confira os nomes e marque a confirmação antes de fundir. A fusão remove os dois pais permanentemente e cria uma criatura de nível 1.
 
 1. Construa um **Ninho** com 20 madeiras e 10 pedras. Clique no ninho livre e escolha **Escolher pais e reproduzir**. Os dois seletores aparecem dentro do menu flutuante. **Voltar ao ninho** retorna às ações da construção. Abra **Chances e incubação** para ver o ícone, a probabilidade e o tempo de incubação de cada raridade. Em **Se o ovo for comum**, as porcentagens ao lado dos retratos indicam a chance de cada espécie entre os ovos comuns.
 2. Escolha o Aquafin reprodutor e um trabalhador. **Gerar ovo** custa 10 de água e 10 de pólen e reserva uma vaga. Os reprodutores escolhidos ficam no ninho até o fim. Cada geração simultânea exige outro ninho, um reprodutor livre e uma vaga.
@@ -293,15 +311,15 @@ Ao combinar Aquafin com um trabalhador comum, a chance de outro Aquafin é 41,99
 Dois pais comuns geram um ovo em 60 segundos no ninho N1, 51 no N2 e 42 no N3. Esses tempos antecedem a incubação. Estruturas ocupadas ficam bloqueadas para mudança, remoção e melhoria.
 
 - **Fusão** — construa um laboratório e selecione Lumifox e Musguito. Confira as chances exibidas antes de gastar 2 cristais e 15 de pólen. O resultado é imediato. O estoque de cristais ainda é limitado nesta etapa.
-- **Bestiário** — clique no ícone de fichas com uma pegada à direita do mapa para conferir espécies descobertas, genes, pais, custos e mutações dos descendentes. Os pais permanecem na colônia.
+- **Bestiário** — clique no ícone de fichas com uma pegada à direita do mapa para conferir espécies descobertas, genes, pais, custos e mutações dos descendentes. Os pais permanecem após a reprodução por ovo e são consumidos na fusão.
 
 ### Bjorn, carregador raro
 
 ![Bjorn](client/assets/creatures/bjorn.png)
 
-Bjorn é um besouro-rinoceronte azul-gelo com chifre de cristal e bolsas de carga. Transporta até 12 unidades por viagem. O carregamento leva 2,4 s no N1, 1,6 s no N2 e 0,8 s no N3. Em combate, **Carapaça** reduz em 3 o dano recebido, respeitando o mínimo de 1.
+Bjorn é um besouro-rinoceronte azul-gelo com chifre de cristal e bolsas de carga. Transporta até 12 unidades por viagem ou 18 com afinidade. O carregamento leva 2,4 s no N1, 1,6 s no N2 e 0,8 s no N3. Em combate, **Carapaça** reduz em 3 o dano recebido, respeitando o mínimo de 1.
 
-Bjorn pode nascer de um ovo raro gerado com as regras v10. Cada uma das cinco espécies raras tem 20% de chance dentro dessa faixa. Com dois pais comuns, a chance de Bjorn é de 5% × 20% = **1% por ovo**. Ovos já gerados preservam o resultado. Bjorn ainda não tem receita de fusão.
+Bjorn pode nascer de um ovo raro gerado com as regras v14. Cada uma das cinco espécies raras tem 20% de chance dentro dessa faixa. Com dois pais comuns, a chance de Bjorn é de 5% × 20% = **1% por ovo**. Ovos já gerados preservam o resultado. Uma fusão entre dois comuns tem 25% × 20% = **5% de chance de gerar Bjorn**.
 
 ### Raridade e mercado de ovos
 
