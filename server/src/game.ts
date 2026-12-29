@@ -32,6 +32,8 @@ import {
 } from "./breeding.js";
 import { rules, SPECIES } from "./catalog.js";
 export { SPECIES };
+import { expand } from "./expansion.js";
+import type { Patch } from "./world.js";
 import { navigation, neighbors } from "./navigation.js";
 import {
 	advance,
@@ -69,6 +71,7 @@ export function newPlayer(id: string, name: string, roll: Roll = randomInt) {
 	const player = {
 		id,
 		nextCommand: 1,
+		expansions: [] as Patch[],
 		workPhase: 0,
 		exchange: emptyExchange(),
 		social: emptySocial(),
@@ -100,7 +103,11 @@ export function act(
 	roll: Roll = randomInt,
 ): { ok: boolean; message: string | undefined } {
 	let message: string | undefined;
-	if (action.type === "deleteEgg") {
+	if (action.type === "expand") {
+		const result = expand(p, action, roll);
+		if (!result.ok) return reject(result.message);
+		message = result.message;
+	} else if (action.type === "deleteEgg") {
 		const index = p.eggs.findIndex((e) => e.id === action.egg);
 		const egg = p.eggs[index];
 		if (action.confirmed !== true || !egg || egg.readyAt !== null || egg.incubator)
@@ -194,8 +201,7 @@ export function act(
 			);
 			if (
 				result.ok &&
-				c.task === site.resource &&
-				(site.resource === "agua" || site.resource === "pedra")
+				c.task === site.resource
 			)
 				c.gatherAt = target;
 			return result;

@@ -562,7 +562,7 @@ test("arraste valida posse, destino, profissão, ninho e campos injetados", () =
 	for (const action of [
 		walk,
 		{ ...walk, x: -1 },
-		{ ...walk, y: 14 },
+		{ ...walk, y: 1.5 },
 		{ ...walk, trail: [] },
 		{ ...walk, speed: 4 },
 	])
@@ -571,6 +571,7 @@ test("arraste valida posse, destino, profissão, ninho e campos injetados", () =
 			action === walk,
 		);
 	for (const change of [
+		{ y: 14 },
 		{ creature: newPlayer("2", "Bia").creatures[0].id },
 		{ x: 6, y: 6 },
 		{ x: 3, y: 10 },

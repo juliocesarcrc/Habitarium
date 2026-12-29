@@ -276,6 +276,17 @@
       <button data-tool="torre">♜ Torre <small></small></button>
     </div>
     <button class="active" data-tool="select">⌖ Selecionar · sair do modo de construção</button>
+    <section id="expansion" hidden aria-labelledby="expansion-title">
+      <h3 id="expansion-title">Expandir mapa</h3>
+      <strong id="expansion-size"></strong>
+      <p>Adicione uma linha e uma coluna nas bordas inferiores. Lagos e montanhas podem continuar nas próximas expansões.</p>
+      <p id="expansion-source"></p>
+      <div id="expansion-cost">
+        <span id="expansion-seals"></span>
+        <span id="expansion-crystals"></span>
+      </div>
+      <button id="expand-map" type="button" class="primary full" disabled>Expandir mapa</button>
+    </section>
   </dialog>
   <dialog id="guide" aria-labelledby="guide-heading">
     <header>

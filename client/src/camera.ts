@@ -48,6 +48,7 @@ export function setupCamera(
 		drop: (id: string, p: Point) => void;
 	},
 	context: (point: Point, screen: Point, held?: string) => boolean,
+	toWorld: (point: Point) => Point = (point) => point,
 ) {
 	const viewport = canvas.parentElement;
 	const { width, height } = canvas;
@@ -64,13 +65,13 @@ export function setupCamera(
 		timer = undefined;
 	};
 	const local = (e: MouseEvent) =>
-		mapPoint(
+		toWorld(mapPoint(
 			e.clientX,
 			e.clientY,
 			canvas.getBoundingClientRect(),
 			width,
 			height,
-		);
+		));
 	const cancel = () => {
 		stopPress();
 		if (held && dragging) drag.preview(held, null);
@@ -203,16 +204,7 @@ export function setupCamera(
 	canvas.addEventListener("pointercancel", end);
 	canvas.addEventListener("lostpointercapture", end);
 	canvas.addEventListener("click", (e) => {
-		if (!dragging)
-			select(
-				mapPoint(
-					e.clientX,
-					e.clientY,
-					canvas.getBoundingClientRect(),
-					width,
-					height,
-				),
-			);
+		if (!dragging) select(local(e));
 	});
 }
 

@@ -10,6 +10,7 @@ const actions = {
 const ledgerNames = {
 	opening: "Saldo inicial",
 	weekly: "Missão semanal",
+	expansion: "Expansão do mapa",
 	victory: "Vitória",
 	sale: "Venda",
 	purchase: "Compra",

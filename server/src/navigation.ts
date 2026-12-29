@@ -1,19 +1,18 @@
-import { size } from "../../shared/src/protocol.js";
 import { terrainFor, type Landscape } from "./world.js";
 
 type Point = { x: number; y: number };
-const index = ({ x, y }: Point) => y * size + x;
 export function neighbors({ x, y }: Point) {
 	return [
 		{ x: x - 1, y },
 		{ x: x + 1, y },
 		{ x, y: y - 1 },
 		{ x, y: y + 1 },
-	].filter((p) => p.x >= 0 && p.y >= 0 && p.x < size && p.y < size);
+	].filter((p) => p.x >= 0 && p.y >= 0);
 }
 
 export function navigation(p: Landscape) {
 	const terrain = terrainFor(p);
+	const index = ({ x, y }: Point) => y * terrain.length + x;
 	const occupied = new Set(p.buildings.map(index));
 	const free = (point: Point) =>
 		terrain[point.y]?.[point.x] === "grass" && !occupied.has(index(point));

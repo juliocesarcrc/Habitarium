@@ -84,6 +84,7 @@ O envelope de uma ação inclui `v`, `type: "action"`, `commandId` e `action`. O
 | --- | --- |
 | `walk`, `assign` | Identificam a criatura e enviam coordenadas ou a tarefa. `null` pausa. `transporte` habilita as viagens dos depósitos. |
 | `build`, `move`, `upgrade`, `remove` | Enviam o tipo para construir, as posições envolvidas ou a posição do prédio existente. O servidor verifica terreno, ocupação, nível e recursos. |
+| `expand` | Envia `step` e `confirmed: true`. O servidor confere a etapa, calcula o preço e sorteia a área adicional. |
 | `collect` | Solicita o bônus manual com intervalo de um segundo. É independente dos ciclos automáticos. |
 | `breed`, `incubate`, `fuse` | Enviam IDs dos pais ou do ovo e, quando necessário, a posição do ninho ou incubadora. O servidor escolhe espécie, genes e prazos. A fusão exige `consumeParents: true`. |
 | `deleteEgg` | Recebe `egg` (UUID) e `confirmed: true`. Remove um único ovo guardado da própria colônia e libera a vaga. |
@@ -94,7 +95,7 @@ O envelope de uma ação inclui `v`, `type: "action"`, `commandId` e `action`. O
 <a id="3-configuracoes"></a>
 ## 3. Mapa de configurações
 
-Os nove arquivos de balanceamento ficam em [server/src/config/](../server/src/config/). Os links abaixo apontam para o código-fonte. O compilador preserva a estrutura em `dist/server/src/config/`. Em TypeScript, os imports locais terminam em `.js` por causa do carregamento de módulos pelo Node.js.
+Os dez arquivos de balanceamento ficam em [server/src/config/](../server/src/config/). Os links abaixo apontam para o código-fonte. O compilador preserva a estrutura em `dist/server/src/config/`. Em TypeScript, os imports locais terminam em `.js` por causa do carregamento de módulos pelo Node.js.
 
 | Arquivo | Campos principais | Quem usa |
 | --- | --- | --- |
@@ -102,6 +103,7 @@ Os nove arquivos de balanceamento ficam em [server/src/config/](../server/src/co
 | [combat.config.ts](../server/src/config/combat.config.ts) | `fighters` por espécie, `skills`, `encounters`, `maxRounds` | `fighter`, `expedition` e `battle`. Os efeitos numéricos das habilidades estão em `combat.ts`. |
 | [egg-probabilities.config.ts](../server/src/config/egg-probabilities.config.ts) | `commonParentsPercent` e `bonusPerTierPercent` | `commonEggWeights` e `eggTable` validam todas as combinações de raridade. |
 | [energy.config.ts](../server/src/config/energy.config.ts) | `baseEnergy` e `energyBonus` | `maxEnergy` e `energyByGene` calculam a capacidade individual. A validação exige que o bônus máximo preserve a ordem das raridades por nível. |
+| [expansion.config.ts](../server/src/config/expansion.config.ts) | `expansion` e `expansionOffer` | Probabilidades, intervalo de garantia e preço por etapa. O banco também valida o preço em selos. |
 | [fusion.config.ts](../server/src/config/fusion.config.ts) | `rarityPercent`, `affinityInheritancePercent`, `cost`, `requiredBuilding` e `xp` | `fusionSpecies` e a prévia de chances. |
 | [mining.config.ts](../server/src/config/mining.config.ts) | `capacity`, `extractionCycles`, `load`, `regenerationCycles`, `regenerationAmount` e `position` | Criação e recuperação da mina, extração, reposição e contadores. `position` serve à recuperação de mapas antigos. |
 | [progression.config.ts](../server/src/config/progression.config.ts) | `xp`, `goals`, `missions`, `weeklyMission`, `unlocks`, `research`, `evolutionRoles`, `evolution`, `bonuses`, `refining` e `fairs` | Progressão, capacidade, carga, ciclos de coleta, feira e refino. |
@@ -113,7 +115,7 @@ Os nove arquivos de balanceamento ficam em [server/src/config/](../server/src/co
 | Quero alterar… | Ponto de edição |
 | --- | --- |
 | Estoque, construções e criaturas iniciais | `newPlayer` em [game.ts](../server/src/game.ts). Afeta novas colônias. |
-| Dimensão do mapa, relógio de movimento ou ordem das raridades | `size`, `motionMs` e `rarities` em [protocol.ts](../shared/src/protocol.ts). Verifique também a câmera, o desenho, as coordenadas reservadas e as fórmulas de tempo. |
+| Dimensão inicial do mapa, relógio de movimento ou ordem das raridades | `size`, `motionMs` e `rarities` em [protocol.ts](../shared/src/protocol.ts). Verifique também a câmera, o desenho, as coordenadas reservadas e as fórmulas de tempo. |
 | Espécie, nome, cor ou raridade | `SPECIES` em [catalog.ts](../server/src/catalog.ts). IDs aparecem em dados salvos e na arte. |
 | Velocidade de caminhada ou carga base por espécie | `traits` em [creatures.ts](../server/src/creatures.ts). A quantidade retirada de depósitos tem tabela própria. |
 | Preços de construção, teto de nível e capacidade | `costs`, `maxLevel`, `storageBonus`, `capacity` e `upgradeCost` em [economy.ts](../server/src/economy.ts). Alguns preços vêm da configuração de reprodução. |
@@ -123,7 +125,7 @@ Os nove arquivos de balanceamento ficam em [server/src/config/](../server/src/co
 <a id="4-colonia"></a>
 ## 4. Colônia, mapa e economia
 
-`newPlayer` cria uma colônia de nível 1, sem XP, com o centro em (6, 6), Lumifox, Musguito e Aquafin. O estoque disponível inicial é de 120 unidades de madeira, 90 de pedra, 80 de água, 60 de pólen e 8 cristais. A grade tem 14 × 14 células, com coordenadas de 0 a 13. O centro é permanente.
+`newPlayer` cria uma colônia de nível 1, sem XP, com o centro em (6, 6), Lumifox, Musguito e Aquafin. O estoque disponível inicial é de 120 unidades de madeira, 90 de pedra, 80 de água, 60 de pólen e 8 cristais. A grade inicial tem 14 × 14 células, com coordenadas de 0 a 13. O centro é permanente.
 
 ### Mapa procedural e caminhos
 
@@ -131,6 +133,14 @@ Os nove arquivos de balanceamento ficam em [server/src/config/](../server/src/co
 2. `generateSites` sorteia pontos acessíveis e separados para madeira, pedra, pólen e mina. A fonte de água de referência permanece em (5, 9). `sites` e `mine` preservam as posições após a criação. Mapas antigos sem `sites` usam `sources`. `createMine` procura uma posição livre quando a mina está ausente.
 3. `sourcesFor` reúne fontes e mina. `banksFor` inclui grama livre à margem da água e junto às rochas. Essas células permitem coleta. Água e rocha bloqueiam a passagem. Construir em uma margem pode retirar aquele ponto de coleta.
 4. [navigation.ts](../server/src/navigation.ts) usa `neighbors` para os quatro vizinhos ortogonais. `navigation` fornece `route`, uma busca em largura a partir dos destinos, e `spawn`, que encontra grama livre. Várias criaturas podem ocupar a mesma célula.
+
+### Expansão do mapa
+
+- [expansion.ts](../server/src/expansion.ts) usa o número de expansões já pagas `k`. A etapa seguinte custa `5 + k` selos e `100 + 10 × k` cristais do centro. A oferta do servidor aparece em `snapshotPlayer.expansion`. O cliente confirma a etapa pelo menu Construir.
+- Cada compra acrescenta uma entrada a `state.expansions`, inclusive quando o sorteio produz só grama. Contas antigas começam com a lista vazia. Para um lado de tamanho `n`, a nova área ocupa `x = n` ou `y = n`, com o canto contado uma vez. `terrainFor` aplica os trechos salvos em ordem. O Canvas usa o tamanho do terreno para a escala de desenho e a transformação inversa dos cliques. Visitas leem a mesma geometria.
+- Cada borda tem 65% de chance de receber de duas a cinco células de relevo. Havendo relevo adjacente, há 75% de chance de continuar um desses trechos. O sorteio de um trecho novo escolhe lago ou montanha com pesos iguais. Se o relevo bloquear todo acesso, o servidor tenta a faixa de grama. Sem acesso mesmo assim, recusa a compra sem cobrar.
+- A cada terceira expansão, o servidor cria um ponto de coleta em grama acessível ao centro. Nas outras, a chance é de 30%. A posição e o material ficam em `sites`. Os pontos de cristal usam a reserva e a fila de `mine`. O resultado não é sorteado novamente ao entrar.
+- A [migração 005](../server/migrations/005_map_expansion.sql) registra a etapa como referência única do débito `expansion` por colônia. O banco confere preço, sequência, quantidade de expansões e conciliação do saldo. Mapa, inventário e débito são gravados na mesma transação. Para alterar o preço em selos, crie uma nova migração compatível com os lançamentos anteriores.
 
 ### Construções
 

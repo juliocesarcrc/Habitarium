@@ -10,11 +10,14 @@ export const rarities = [
 export type Rarity = (typeof rarities)[number];
 export const size = 14;
 export const motionMs = 1000;
-const coordinate = z
-	.int()
-	.min(0)
-	.max(size - 1);
+// Each colony's actual boundary is checked against its own terrain.
+const coordinate = z.int().min(0);
 const action = z.discriminatedUnion("type", [
+	z.strictObject({
+		type: z.literal("expand"),
+		step: z.int().positive(),
+		confirmed: z.literal(true),
+	}),
 	z.strictObject({
 		type: z.literal("walk"),
 		creature: z.uuid(),

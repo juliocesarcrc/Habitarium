@@ -154,7 +154,7 @@ export async function authenticate(
 async function postSeals(
 	db: PoolClient,
 	colony: string,
-	kind: "victory" | "weekly" | "purchase" | "sale",
+	kind: "expansion" | "victory" | "weekly" | "purchase" | "sale",
 	reference: string,
 	delta: number,
 ) {
@@ -208,6 +208,7 @@ FOR UPDATE OF s,c`,
 		const player: Player = {
 			social: emptySocial(),
 			workPhase: 0,
+			expansions: [],
 			nextCommand: 1,
 			eggs: [],
 			nests: [],
@@ -269,6 +270,8 @@ FOR UPDATE OF s,c`,
 					await postSeals(db, row.id, "victory", action.encounter, eggMarket.firstWins[action.encounter]);
 				else if (action.type === "claim" && action.goal.startsWith("patrol_"))
 					await postSeals(db, row.id, "weekly", action.goal, weeklyMission.seals);
+				else if (action.type === "expand")
+					await postSeals(db, row.id, "expansion", String(action.step), player.exchange.seals - initialSeals);
 				else throw Error("Unexpected seal balance change");
 			}
 		}
@@ -326,18 +329,19 @@ WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp(
 export async function readMap(ownerToken: string) {
 	if (!pool) throw Error();
 	const result = await pool.query(
-		`SELECT c.id,c.name,c.state->'buildings' AS buildings,c.state->'mine' AS mine,c.state->'sites' AS sites
+		`SELECT c.id,c.name,c.state->'buildings' AS buildings,c.state->'mine' AS mine,c.state->'sites' AS sites,c.state->'expansions' AS expansions
 FROM sessions s JOIN colonies c ON c.account_id=s.account_id
 WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()`,
 		[digest(ownerToken)],
 	);
 	if (!result.rowCount) throw new Refusal("FORBIDDEN");
-	const { id, name, buildings, mine, sites } = result.rows[0];
+	const { id, name, buildings, mine, sites, expansions } = result.rows[0];
 	return {
 		id,
 		name,
 		mine,
 		sites,
+		expansions: expansions ?? [],
 		buildings: (buildings as Player["buildings"]).map(
 			({ type, x, y, level }) => ({ type, x, y, level }),
 		),

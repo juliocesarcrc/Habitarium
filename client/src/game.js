@@ -17,9 +17,24 @@ let synced = false;
 const canvas = document.getElementById("world");
 const ctx = canvas.getContext("2d");
 const TILE_W = 64,
-	TILE_H = 32,
-	COLS = 14,
-	ROWS = 14;
+	TILE_H = 32;
+function mapScale(map) {
+	return Math.min(1, 14 / map.terrain.length);
+}
+function fitMap(context, map) {
+	const scale = mapScale(map);
+	context.translate(mapOrigin.x * (1 - scale), mapOrigin.y * (1 - scale));
+	context.scale(scale, scale);
+}
+function worldPoint({x, y}) {
+	if (!state) return {x, y};
+	const scale = mapScale(state);
+	return {x: mapOrigin.x + (x - mapOrigin.x) / scale, y: mapOrigin.y + (y - mapOrigin.y) / scale};
+}
+function screenPoint(x, y) {
+	const scale = mapScale(state);
+	return {x: mapOrigin.x + (x - mapOrigin.x) * scale, y: mapOrigin.y + (y - mapOrigin.y) * scale};
+}
 const mapOrigin = { x: canvas.width / 2, y: 78 };
 const icons = {
 	centro: "⌂",
@@ -318,11 +333,14 @@ function drawBuilding(ctx, b) {
 }
 function drawMap(ctx, map) {
 	ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+	ctx.save();
+	fitMap(ctx, map);
+	const side = map.terrain.length;
 	ctx.imageSmoothingQuality = "high";
-	for (let s = 0; s < COLS + ROWS - 1; s++)
-		for (let x = 0; x < COLS; x++) {
+	for (let s = 0; s < side * 2 - 1; s++)
+		for (let x = 0; x < side; x++) {
 			const y = s - x;
-			if (y >= 0 && y < ROWS) drawTile(ctx, map, x, y);
+			if (y >= 0 && y < side) drawTile(ctx, map, x, y);
 		}
 	drawLandscape(ctx, map.terrain, iso);
 	for (const source of map.sources ?? []) {
@@ -387,6 +405,7 @@ function drawMap(ctx, map) {
 		);
 		ctx.restore();
 	}
+	ctx.restore();
 }
 const creatureTargets = [];
 const travel = new Map();
@@ -548,6 +567,8 @@ function drawCreatures() {
 	creatureTargets.length = 0;
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
 	ctx.drawImage(background, 0, 0, 960, 650);
+	ctx.save();
+	fitMap(ctx, state);
 	const groups = new Map();
 	for (const c of state.creatures) {
 		if (!c.position) continue;
@@ -560,7 +581,7 @@ function drawCreatures() {
 			}
 			travel.delete(c.id);
 		}
-		const key = c.position.y * COLS + c.position.x;
+		const key = c.position.y * state.terrain.length + c.position.x;
 		if (!groups.has(key)) groups.set(key, []);
 		groups.get(key).push(c);
 	}
@@ -681,6 +702,7 @@ function drawCreatures() {
 		if (c) paint(ctx, "creatures", c.species, point.x - 19, point.y - 41, 38);
 		ctx.restore();
 	}
+	ctx.restore();
 	if (sleeping && !document.hidden && !reducedMotion.matches && !travel.size && !showingEffects)
 		sleepTimer = setTimeout(drawCreatures, 80);
 	if ((travel.size || showingEffects) && !animation)
@@ -746,6 +768,7 @@ function updateRows(panel, ...rows) {
 }
 function renderUI() {
 	if (!state) return;
+	renderExpansion();
 	renderExpedition();
 	renderProgression();
 
@@ -911,7 +934,7 @@ setupCamera(
 			});
 			if (hit) t = { x: hit.x, y: hit.y };
 		}
-		if (t.x < 0 || t.y < 0 || t.x >= COLS || t.y >= ROWS) return;
+		if (t.x < 0 || t.y < 0 || t.x >= state.terrain.length || t.y >= state.terrain.length) return;
 		if (moving && selected) {
 			sendAction({ type: "move", ...selected, toX: t.x, toY: t.y });
 			moving = false;
@@ -929,10 +952,39 @@ setupCamera(
 	},
 	creatureDrag,
 	openMapMenu,
+	worldPoint,
 );
 const buildDialog = element("build-dialog");
 const buildButton = element("open-build");
 buildButton.onclick = () => buildDialog.showModal();
+function renderExpansion() {
+	const offer = state.expansion;
+	element("expansion").hidden = !offer;
+	if (!offer) return;
+	const n = state.terrain.length;
+	element("expansion-size").textContent = `${n} × ${n} → ${n + 1} × ${n + 1} · +${2 * n + 1} células`;
+	element("expansion-source").textContent = offer.guaranteed
+		? "Novo ponto de coleta garantido nesta expansão."
+		: `Pode surgir um ponto de coleta. A cada ${offer.interval} expansões, um é garantido.`;
+	const cost = (id, name, balance, price) => {
+		const item = element(id);
+		item.textContent = `${name} · ${price}/${balance}`;
+		item.classList.toggle("short", balance < price);
+	};
+	cost("expansion-seals", "Selos", state.exchange.seals, offer.seals);
+	cost("expansion-crystals", "Cristais", state.resources.cristal, offer.crystals);
+	const button = element("expand-map");
+	button.disabled = state.exchange.seals < offer.seals || state.resources.cristal < offer.crystals;
+	button.textContent = button.disabled ? "Saldo insuficiente" : "Expandir mapa";
+}
+element("expand-map").onclick = () => {
+	if (!synced || !buildDialog.open || !state?.expansion) return;
+	const { seals, crystals, step } = state.expansion;
+	const n = state.terrain.length + 1;
+	if (!confirm(`Expandir para ${n} × ${n} por ${seals} selos e ${crystals} cristais? O gasto é permanente.`)) return;
+	buildDialog.close();
+	sendAction({type: "expand", step, confirmed: true});
+};
 document.querySelectorAll("[data-tool]").forEach((btn) => {
 	btn.setAttribute("aria-pressed", String(btn.dataset.tool === tool));
 	btn.addEventListener("click", () => {
@@ -1069,11 +1121,12 @@ const buildingNames = {
 };
 let menuTarget;
 function buildingScreen(b) {
-	const p = iso(b.x, b.y),
+	const pos = iso(b.x, b.y),
+		p = screenPoint(pos.x, pos.y + 12),
 		rect = canvas.getBoundingClientRect();
 	return {
 		x: rect.left + (p.x * rect.width) / 960,
-		y: rect.top + ((p.y + 12) * rect.height) / 650,
+		y: rect.top + (p.y * rect.height) / 650,
 	};
 }
 function openMapMenu(point, screen, held) {
@@ -1650,7 +1703,7 @@ function renderCreatures() {
 				? ` · +${config.regenerationAmount} em até ${(config.regenerationCycles - mine.elapsed) * 10}s`
 				: "";
 		element("mine-info").textContent =
-			`Mina de cristais (${mine.x}, ${mine.y}) · ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${active?.miningLoad ?? config.load} por viagem${active?.collectionSeconds ? ` em ${(config.extractionCycles * active.collectionSeconds).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}s no N${active.level}, fora o trajeto` : ""}.`;
+			`Minas de cristais · ${state.sources.filter(s => s.resource === "cristal").map(s => `(${s.x}, ${s.y})`).join(", ")} · Reserva da colônia ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${active?.miningLoad ?? config.load} por viagem${active?.collectionSeconds ? ` em ${(config.extractionCycles * active.collectionSeconds).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}s no N${active.level}, fora o trajeto` : ""}.`;
 	}
 	const list = element("creatures");
 	const summary = element("map-creature");
@@ -3059,16 +3112,17 @@ mapViewport.addEventListener("keydown", (event) => {
 	const from = selected ?? state.buildings.find((b) => b.type === "centro");
 	if (!from) return;
 	selected = {
-		x: Math.min(COLS - 1, Math.max(0, from.x + delta[0])),
-		y: Math.min(ROWS - 1, Math.max(0, from.y + delta[1])),
+		x: Math.min(state.terrain.length - 1, Math.max(0, from.x + delta[0])),
+		y: Math.min(state.terrain.length - 1, Math.max(0, from.y + delta[1])),
 	};
 	renderSelection();
 	draw();
 	if (mapViewport.classList.contains("zoomed")) {
-		const p = iso(selected.x, selected.y);
+		const pos = iso(selected.x, selected.y);
+		const p = screenPoint(pos.x, pos.y + 16);
 		mapViewport.scrollTo(
 			(p.x * canvas.clientWidth) / 960 - mapViewport.clientWidth / 2,
-			((p.y + 16) * canvas.clientHeight) / 650 - mapViewport.clientHeight / 2,
+			(p.y * canvas.clientHeight) / 650 - mapViewport.clientHeight / 2,
 		);
 	}
 });

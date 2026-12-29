@@ -139,11 +139,17 @@ O cliente usa Canvas 2D, HTML e CSS com módulos JavaScript e TypeScript. O serv
 A barra de materiais ocupa o topo do mapa e o XP da colônia fica na base. Os atalhos reúnem construção, criaturas, fusão, mochila, mercado, bestiário, missões, pesquisa e exploração. A bússola de Primeiros passos desaparece ao concluir o tutorial. As escolhas de pais e de ovos ficam nos menus do ninho e da incubadora.
 
 ## 16. Mundo e economia do protótipo 0.3
-A grade fixa tem 14 × 14 células. Coordenadas inteiras começam em zero. A água e as rochas impedem a construção. Cada edifício ocupa uma célula. A colônia inicial mantém o centro em (6, 6).
+A grade começa com 14 × 14 células. Coordenadas inteiras começam em zero. A água e as rochas impedem a construção. Cada edifício ocupa uma célula. A colônia inicial mantém o centro em (6, 6).
 
 Na criação da colônia, o servidor usa o identificador aleatório do mapa para sortear a árvore, a flor, o ponto de pedra e a mina de cristais. Cada fonte ocupa uma célula de grama acessível, fora da área inicial e das margens de coleta. A nascente permanece em (5, 9). As posições ficam salvas na colônia e também aparecem nas visitas. A regeneração da mina altera apenas a reserva. Colônias antigas preservam a distribuição anterior.
 
 O custo de melhoria é o custo de construção multiplicado pelo nível atual, até o nível 3. O depósito acrescenta 100 unidades por recurso e nível à base de 200, ou 150 após Engenharia. Mover é gratuito e remover não reembolsa materiais. A produção offline usa o tempo do servidor, até 10 minutos por ausência. Esses parâmetros são provisórios para testes.
+
+### Expansão da colônia
+
+No menu Construir, o jogador confirma a compra de uma linha e uma coluna nas duas bordas inferiores. A primeira expansão libera 29 células por 5 selos e 100 cristais. A cada nova compra, o custo aumenta em 1 selo e 10 cristais. O mapa anterior mantém todas as coordenadas.
+
+Cada borda tem 65% de chance de receber um trecho de lago ou montanha. Quando já existe relevo na borda anterior, o sorteio favorece sua continuação. A chance de uma nova fonte é de 30%, com uma fonte garantida na 3ª, 6ª, 9ª expansão e assim por diante. O ponto pode fornecer qualquer um dos cinco materiais e precisa ser acessível. Minas adicionais compartilham a reserva e a fila de mineração da colônia.
 
 ## 17. Sincronização e visitas do protótipo 0.4
 Cada conta possui uma colônia e pode abrir várias sessões. Se duas sessões usarem o mesmo número de comando, somente uma ação será aplicada. A outra recebe o estado atual. As revisões da colônia são independentes do número de comando porque a produção também altera o estado.
@@ -304,4 +310,4 @@ O estudo anterior Jardim de orvalho apresenta a colônia como um jardim em minia
 
 O [atlas da colônia](docs/sprites.html) reúne as folhas em client/assets. Quadros PNG de 192 × 192 têm margem transparente. O SVG de terreno usa quadros de 256 × 128. O catálogo client/src/sprites.ts define a ordem, a aparência padrão e as variantes permitidas. Há uma aparência por espécie nesta entrega. A prévia usa um mapa ilustrativo de 10 × 10.
 
-O recorte vetorial anterior usa losangos de 64 × 32 e centros de célula em (0, 16) a partir do vértice superior. A grade real permanece em 14 × 14. Os estudos de criatura ocupam uma caixa de 32 × 32, com os pés perto da base. Ancoragem definitiva, limites e estados de animação continuam sujeitos à F09.06. O guia usa SVG para permitir ajustes de escala. A F10.02 poderá exportar imagens rasterizadas conforme a necessidade do Canvas. A F10.03 integrou as folhas ao Canvas e aos painéis. Os terrenos ocupam losangos lógicos de 64 × 32 e os indivíduos usam 32 × 32. Células compartilhadas exibem a quantidade de indivíduos com preferência visual para o selecionado. As visitas mantêm apenas os dados públicos do mapa.
+O recorte vetorial anterior usa losangos de 64 × 32 e centros de célula em (0, 16) a partir do vértice superior. A grade real cresce a partir de 14 × 14. Os estudos de criatura ocupam uma caixa de 32 × 32, com os pés perto da base. Ancoragem definitiva, limites e estados de animação continuam sujeitos à F09.06. O guia usa SVG para permitir ajustes de escala. A F10.02 poderá exportar imagens rasterizadas conforme a necessidade do Canvas. A F10.03 integrou as folhas ao Canvas e aos painéis. Os terrenos ocupam losangos lógicos de 64 × 32 e os indivíduos usam 32 × 32. Células compartilhadas exibem a quantidade de indivíduos com preferência visual para o selecionado. As visitas mantêm apenas os dados públicos do mapa.

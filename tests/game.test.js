@@ -39,7 +39,8 @@ test("validação estrita", () => {
 	for (const action of [
 		{ type: "collect", amount: 200 },
 		{ type: "build", building: "constructor", x: 0, y: 0 },
-		{ type: "build", building: "casa", x: 14, y: 0 },
+		{ type: "build", building: "casa", x: -1, y: 0 },
+		{ type: "build", building: "casa", x: 14.5, y: 0 },
 		null,
 	]) {
 		assert.equal(

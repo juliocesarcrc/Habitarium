@@ -7,7 +7,7 @@ import { bonuses } from "./config/progression.config.js";
 import { maxEnergy, traits, type Creature } from "./creatures.js";
 import { navigation, neighbors } from "./navigation.js";
 import { mining } from "./config/mining.config.js";
-import { sources, banksFor } from "./world.js";
+import { sourcesFor, banksFor } from "./world.js";
 
 import {
 	canReturnLoad,
@@ -32,20 +32,14 @@ function workRoutes(p: Player) {
 			.flatMap(neighbors),
 	);
 	const banks = banksFor(p, terrain);
-	const base = p.sites ?? sources;
-	const sites = [...base, ...banks];
-	const paths = new Map(
-		base.map((s) => [
-			s.resource,
-			route(
-				sites
-					.filter((b) => b.resource === s.resource)
-					.map(({ x, y }) => ({ x, y })),
-			),
-		]),
-	);
-	const mine = p.mine;
-	const minePath = mine ? route([{ x: mine.x, y: mine.y }]) : null;
+	const sites = [...sourcesFor(p), ...banks];
+	const pathTo = (resource: SiteResource) =>
+		route(sites.filter((s) => s.resource === resource).map(({ x, y }) => ({ x, y })));
+	type SiteResource = (typeof sites)[number]["resource"];
+	const paths = new Map<SiteResource, ReturnType<typeof route>>();
+	for (const { resource } of sites)
+		if (resource !== "cristal" && !paths.has(resource)) paths.set(resource, pathTo(resource));
+	const minePath = p.mine ? pathTo("cristal") : null;
 	return { route, spawn, goals, storage, sites, paths, minePath };
 }
 
@@ -326,7 +320,7 @@ export function advance(p: Player, steps: number) {
 					const key = `${target.x},${target.y}`;
 					if (!goals.has(key)) goals.set(key, route([target]));
 					path = goals.get(key);
-				} else delete c.gatherAt;
+				} else if (c.mineOrder === undefined) delete c.gatherAt;
 			}
 			const move = path?.(c.position, phase && !c.cargo ? 0 : stats.speed);
 			if (!move) {
@@ -357,12 +351,8 @@ export function advance(p: Player, steps: number) {
 				if (resource === "cristal") continue;
 			}
 			if (!move.arrived) continue;
-			if (
-				resource === "cristal" &&
-				mine &&
-				c.position.x === mine.x &&
-				c.position.y === mine.y
-			) {
+			// All crystal sites use the same colony reserve and extraction timer.
+			if (resource === "cristal" && mine) {
 				if (!mine.stock) {
 					c.activity = "depleted";
 					continue;

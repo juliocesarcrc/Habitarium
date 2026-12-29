@@ -1,3 +1,4 @@
+import { expansionOffer } from "./config/expansion.config.js";
 import { affinityBonusPercent, affinityChances } from "./config/affinities.config.js";
 import { affinityLoad, boostedLoad } from "./affinities.js";
 import { rest } from "./config/energy.config.js";
@@ -21,19 +22,21 @@ import {
 } from "./workTiming.js";
 
 type Position = { x: number; y: number };
-export function inside({ x, y }: Position) {
+export function inside({ x, y }: Position, side = size) {
 	return (
 		Number.isInteger(x) &&
 		Number.isInteger(y) &&
 		x >= 0 &&
 		y >= 0 &&
-		x < size &&
-		y < size
+		x < side &&
+		y < side
 	);
 }
 type Tile = "grass" | "water" | "rock";
 type Grid = Tile[][];
+export type Patch = (Position & { tile: "water" | "rock" })[];
 export type Landscape = {
+	expansions?: Patch[];
 	buildings: Position[];
 	id?: string;
 	mine?: Position | null;
@@ -104,7 +107,7 @@ export const sources = [
 	{ x: 5, y: 9, resource: "agua" },
 	{ x: 6, y: 3, resource: "polen" },
 ] as const;
-type Site = Position & { resource: (typeof sources)[number]["resource"] };
+export type Site = Position & { resource: (typeof sources)[number]["resource"] | "cristal" };
 export function generateSites(
 	id: string,
 	terrain: Grid,
@@ -172,7 +175,7 @@ export function sourcesFor(p: Pick<Player, "sites" | "mine">) {
 		: base;
 }
 export function placement(p: Player, target: Position) {
-	if (!inside(target)) return "Posição inválida.";
+	if (!inside(target, size + p.expansions.length)) return "Posição inválida.";
 	const { x, y } = target;
 	if (sourcesFor(p).some((s) => s.x === x && s.y === y))
 		return "Ponto de coleta reservado.";
@@ -185,19 +188,24 @@ export function placement(p: Player, target: Position) {
 }
 export function terrainFor(p: Landscape) {
 	const terrain = generateLandscape(p.id ?? "");
-	if (p.mine && inside(p.mine)) terrain[p.mine.y][p.mine.x] = "grass";
+	for (const patch of p.expansions ?? []) {
+		for (const row of terrain) row.push("grass");
+		terrain.push(Array(terrain.length + 1).fill("grass"));
+		for (const { x, y, tile } of patch) terrain[y][x] = tile;
+	}
+	if (p.mine && inside(p.mine, terrain.length)) terrain[p.mine.y][p.mine.x] = "grass";
 	// Preserve existing structures from maps created before terrain was introduced.
-	for (const b of p.buildings) if (inside(b)) terrain[b.y][b.x] = "grass";
+	for (const b of p.buildings) if (inside(b, terrain.length)) terrain[b.y][b.x] = "grass";
 	return terrain;
 }
 // Banks are usable grass, not reserved building sites.
 export function banksFor(p: Player, terrain = terrainFor(p)) {
 	const occupied = new Set(
-		[...p.buildings, ...sourcesFor(p)].map((b) => b.y * size + b.x),
+		[...p.buildings, ...sourcesFor(p)].map((b) => b.y * terrain.length + b.x),
 	);
 	return terrain.flatMap((row, y) =>
 		row.flatMap((tile, x) => {
-			if (tile !== "grass" || occupied.has(y * size + x)) return [];
+			if (tile !== "grass" || occupied.has(y * terrain.length + x)) return [];
 			const around = [
 				row[x - 1],
 				row[x + 1],
@@ -234,9 +242,10 @@ export function removalReason(p: Player, b: Player["buildings"][number]) {
 }
 export function snapshotPlayer(p: Player) {
 	const terrain = terrainFor(p);
-	const { workPhase: _phase, sites: _sites, ...visible } = p;
+	const { workPhase: _phase, sites: _sites, expansions: _expansions, ...visible } = p;
 	return {
 		...visible,
+		expansion: expansionOffer(p.expansions.length),
 		creatures: p.creatures.map((c) => ({
 			...c,
 			speed: traits[c.species].speed,

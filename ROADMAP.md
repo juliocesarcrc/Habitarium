@@ -73,10 +73,12 @@ Dependências: F01.
 ### F03 — Mundo lógico, construções e economia básica (P1)
 Dependências: F02.
 - [x] F03.01 Implementar grade, coordenadas, limites, terrenos, ocupação e colisões no servidor.
+  - [x] Expandir uma linha e uma coluna para baixo, conservar coordenadas, sortear relevo e garantir ponto de coleta a cada terceira expansão.
 - [x] F03.02 Implementar inventário, capacidade, custos e recompensas.
 - [x] F03.03 Construir, mover, melhorar e remover edifícios com regras configuráveis.
 - [x] F03.04 Implementar produção offline baseada em timestamps do servidor, com limites e capacidade.
 - [x] F03.05 Usar transações, restrições e identificadores de comandos contra gasto ou recompensa duplicados.
+  - [x] Registrar o débito por expansão e atualizar cristais, selos e mapa na mesma transação.
 - [x] F03.06 Criar interface funcional com placeholders: grade isométrica, seleção, menus, câmera, zoom e toque básico.
 
 **Aceite (v0.3):** posicionamento inválido e saldo negativo são rejeitados; produção offline respeita limites; comandos repetidos não duplicam efeitos; interface utilizável sem arte final.
@@ -107,7 +109,7 @@ Dependências: F03–F04.
   - [x] Fixar a classe carregador por espécie, ajustar tempos por raridade e cobrir as quatro classes nas cinco raridades com artes provisórias.
   - [ ] Melhoria futura — substituir as 14 variantes provisórias conforme o [plano de arte](docs/artes-classes.md).
   - [x] Documentar configuração, módulos, fluxos e manutenção em [SISTEMA.md](docs/SISTEMA.md).
-  - [x] Reunir os nove arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
+  - [x] Reunir os dez arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
   - [x] Mostrar décimos no contador de tarefas apenas abaixo de um segundo.
   - [x] Exibir ícones e quantidades positivas no menu do depósito e no painel de criaturas.
   - [x] Separar estoque local e saldo disponível, transportar ao centro com carregadores e trabalhadores e exibir progresso por nível.
@@ -295,7 +297,8 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 | Fusão | Consome dois pais e gera um indivíduo N1. A chance de rara ou superior varia de 35% a 92%. Cada afinidade parental tem 75% de chance de transmissão. |
 | Economia | Patrulha semanal de 1 selo e 75 XP. Contas persistentes têm extrato e conciliação de selos. A compra com dinheiro real segue desativada. |
 | Administração | Painel local com concessões, suspensão, banimento, reativação e histórico de ações. |
-| Manutenção | Nove arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
+| Território | Expansão pelo menu Construir a partir de 14 × 14. Preço inicial de 5 selos e 100 cristais, com aumento de 1 selo e 10 cristais por etapa. |
+| Manutenção | Dez arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
 
 Antes da F11, permanecem abertas a validação em dispositivo físico e rede local (F09.04), a revisão de balanceamento (F09.05) e a revisão dos recursos visuais e sonoros (F09.06). O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
 
@@ -931,6 +934,16 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 #### 29/12/2026 — Revisão da documentação do protótipo 0.7
 
 - [x] Atualizar [README](README.md), [GDD](GDD.md), [SISTEMA](docs/SISTEMA.md) e os checklists deste roadmap. Conferir as regras de energia, afinidades, reprodução, exclusão de ovos, Patrulha da semana, selos e administração. Verificados os links locais, as tabelas e `git diff --check`. A revisão é documental e mantém a F10.05 aberta.
+
+#### 29/12/2026 — F03.01, F03.05 e F10.05, expansão da colônia
+
+- [x] Atender ao pedido de expansão antes da próxima etapa de estabilização. O servidor conserva a área anterior e gera relevo nas bordas inferiores, com possibilidade de continuidade. A estrutura garantida a cada três compras é um ponto de coleta acessível. Minas compartilham reserva e fila.
+- [x] Mostrar preço, dimensão e garantia em Construir. Ajustar câmera, navegação, construção, seleção e visitas ao tamanho de cada colônia. Aplicar a migração 005 com validação e histórico de débitos.
+- [x] Build, tipos, lint e 69 testes direcionados passaram, incluindo PostgreSQL em esquemas temporários. No Edge, com dados simulados, verificados cancelamento, confirmação, clique na célula (14, 14) e saldo insuficiente. Banco local sem divergências de selos após a migração. F10.05 permanece aberta.
+
+#### 29/12/2026 — F10.05, custo da expansão
+
+- [x] Exibir selos e cristais na ordem custo/saldo. Conferidos 5/24 e 100/727 com dados simulados no cliente compilado. Build, lint e tipos passaram.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

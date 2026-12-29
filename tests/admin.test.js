@@ -135,6 +135,44 @@ test("administração local, créditos únicos, presentes, moderação e revoga�
 	state.eggs[0].readyAt = 1;
 	hatch({ ...state, id: colony }, 1);
 	assert.equal(state.creatures.at(-1).origin.method, "admin");
+	// Exercise the real account transaction in the same isolated schema.
+	await db.query("UPDATE inventory SET quantity=100 WHERE colony_id=$1 AND resource='cristal'", [colony]);
+	await assert.rejects(db.query(
+		"INSERT INTO seal_ledger(colony_id,kind,reference,delta) VALUES($1,'expansion','1',-4)", [colony],
+	), {code:"23514"});
+	await assert.rejects(db.query(
+		"UPDATE colonies SET state=jsonb_set(state,'{expansions}','[[]]'::jsonb) WHERE id=$1", [colony],
+	), {code:"23514"});
+	const ws = new WebSocket(base.replace("http", "ws"));
+	t.after(() => ws.terminate());
+	const waitState = () => new Promise(resolve => {
+		function receive(raw) {
+			const msg = JSON.parse(raw);
+			if(msg.type !== "state") return;
+			ws.off("message", receive);
+			resolve(msg.player);
+		}
+		ws.on("message", receive);
+	});
+	await once(ws,"message");
+	const start = waitState();
+	ws.send(JSON.stringify({v:1,type:"resume",token}));
+	const initial = await start;
+	const purchase = JSON.stringify({v:1,type:"action",commandId:initial.nextCommand,
+		action:{type:"expand",step:1,confirmed:true}});
+	const update = waitState();
+	ws.send(purchase);
+	const expanded = await update;
+	assert.equal(expanded.terrain.length,15);
+	assert.equal(expanded.resources.cristal,0);
+	assert.equal(expanded.exchange.seals,10);
+	const replay = waitState();
+	ws.send(purchase);
+	assert.deepEqual((await replay).terrain,expanded.terrain);
+	const audit = await post("data",search);
+	assert.equal(audit.ledger[0].kind,"expansion");
+	assert.equal(Number(audit.ledger[0].delta),-5);
+	assert.equal(audit.totals.discrepancies,0);
 	await post("action", cmd("suspend", { hours: 24 }));
 	assert.equal((await post("data", search)).colonies[0].status, "Suspensa");
 	assert.equal((await game({ type: "resume", token })).code, "EXPIRED");

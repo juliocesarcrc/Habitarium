@@ -59,6 +59,19 @@ Clique com o botão direito sobre uma construção ou mantenha o dedo parado por
 
 O menu mostra nível, informações, custos de melhoria e ações disponíveis. Para mover, escolha o destino na grama. A demolição exige confirmação e não devolve recursos. O centro é permanente. Os atalhos abrem os painéis de criaturas, estoque, pesquisa, evolução, reprodução, incubação ou defesa conforme a construção.
 
+## Expandir o mapa
+
+Abra **Construir → Expandir mapa**. Confira o tamanho, o saldo e o custo antes de confirmar. Cada expansão adiciona uma linha e uma coluna nas bordas inferiores. O centro, as construções e as fontes existentes conservam suas coordenadas. Uma nova fonte precisa ter caminho até o centro. Se a borda estiver completamente isolada, abra uma passagem e tente novamente. A tentativa recusada não gera cobrança.
+
+| Expansão | Tamanho | Selos | Cristais | Novo ponto de coleta |
+| --- | --- | ---: | ---: | --- |
+| 1ª | 15 × 15 | 5 | 100 | 30% |
+| 2ª | 16 × 16 | 6 | 110 | 30% |
+| 3ª | 17 × 17 | 7 | 120 | Garantido |
+| 4ª | 18 × 18 | 8 | 130 | 30% |
+
+Cada compra seguinte custa mais 1 selo e 10 cristais. A cada terceira expansão surge um ponto de coleta, mesmo se a anterior já tiver gerado um. Uma mina adicional dá acesso à mesma reserva da colônia. Arraste um trabalhador para fixar a fonte desejada.
+
 ## Lago e montanhas
 Cada colônia tem um relevo gerado a partir do seu identificador. A forma e o tamanho do lago e da serra variam dentro de setores opostos do mapa. Recarregar a página ou visitar a colônia mantém o mesmo desenho.
 
@@ -272,6 +285,7 @@ Os arquivos de balanceamento ficam em [server/src/config/](server/src/config/). 
 | [combat.config.ts](server/src/config/combat.config.ts) | Atributos, habilidades e encontros |
 | [egg-probabilities.config.ts](server/src/config/egg-probabilities.config.ts) | Chances dos ovos e bônus dos pais |
 | [energy.config.ts](server/src/config/energy.config.ts) | Energia máxima por nível e raridade e bônus de elemento e forma |
+| [expansion.config.ts](server/src/config/expansion.config.ts) | Custos, garantia e probabilidades da expansão. Alterar o preço em selos exige também uma nova migração. |
 | [fusion.config.ts](server/src/config/fusion.config.ts) | Chances por raridade, herança, custo e requisitos das fusões |
 | [mining.config.ts](server/src/config/mining.config.ts) | Reserva, extração e regeneração da mina |
 | [progression.config.ts](server/src/config/progression.config.ts) | Níveis, evolução, pesquisa e recompensas |
