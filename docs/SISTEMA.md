@@ -142,6 +142,19 @@ Os dez arquivos de balanceamento ficam em [server/src/config/](../server/src/con
 - A cada terceira expansão, o servidor cria um ponto de coleta em grama acessível ao centro. Nas outras, a chance é de 30%. A posição e o material ficam em `sites`. Os pontos de cristal usam a reserva e a fila de `mine`. O resultado não é sorteado novamente ao entrar.
 - A [migração 005](../server/migrations/005_map_expansion.sql) registra a etapa como referência única do débito `expansion` por colônia. O banco confere preço, sequência, quantidade de expansões e conciliação do saldo. Mapa, inventário e débito são gravados na mesma transação. Para alterar o preço em selos, crie uma nova migração compatível com os lançamentos anteriores.
 
+#### Probabilidades e diagnóstico da expansão
+
+Em [expansion.config.ts](../server/src/config/expansion.config.ts), `sourcePercent` controla a chance de uma fonte e `guaranteeEvery` define o intervalo de garantia. Em [expansion.ts](../server/src/expansion.ts), o servidor escolhe uniformemente um material da lista `types` quando gera a fonte. A lista inclui cristal somente se `p.mine` existir.
+
+| Estado da colônia | Materiais elegíveis | Chance por material em etapa comum | Chance por material em etapa garantida |
+| --- | ---: | ---: | ---: |
+| Com mina | 5 | 30% ÷ 5 = 6% | 100% ÷ 5 = 20% |
+| Sem mina | 4 | 30% ÷ 4 = 7,5% | 100% ÷ 4 = 25% |
+
+Com mina, a probabilidade de obter ao menos uma mina adicional em três etapas consecutivas é `1 − (0,94 × 0,94 × 0,80) = 29,312%`. Sem mina, a expansão nunca sorteia cristal. Para investigar uma colônia antiga nessa condição, consulte `createMine` e a restauração em [accounts.ts](../server/src/accounts.ts).
+
+No cliente, `renderExpansion` exibe `preço/saldo` para selos e cristais. Os cristais vêm de `state.resources.cristal`. Um saldo de testes acima da capacidade pode ser gasto. A função `grant` em [economy.ts](../server/src/economy.ts) preserva o excedente e bloqueia novos créditos desse material até haver espaço.
+
 ### Construções
 
 `placement` recusa coordenadas inválidas, terreno impróprio, fontes, criaturas e prédios. `removalReason` informa ao servidor e à interface por que uma construção não pode ser demolida. `occupied` protege instalações em uso. Mover é gratuito e demolir não devolve recursos.

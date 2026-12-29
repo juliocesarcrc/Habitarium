@@ -945,5 +945,10 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 
 - [x] Exibir selos e cristais na ordem custo/saldo. Conferidos 5/24 e 100/727 com dados simulados no cliente compilado. Build, lint e tipos passaram.
 
+#### 29/12/2026 — Revisão da documentação de expansão
+
+- [x] Registrar no README, GDD e manual técnico a ordem custo/saldo e as chances por material. Com `sourcePercent = 30`, `guaranteeEvery = 3` e uma mina existente, a chance de outra mina é de 6% nas etapas comuns e 20% nas garantidas.
+- [x] Registrar a concessão pontual de 10.000 cristais em ambiente local para testes de expansão. O crédito preservou o saldo anterior e a capacidade normal de armazenamento.
+
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

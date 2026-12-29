@@ -63,14 +63,16 @@ O menu mostra nível, informações, custos de melhoria e ações disponíveis. 
 
 Abra **Construir → Expandir mapa**. Confira o tamanho, o saldo e o custo antes de confirmar. Cada expansão adiciona uma linha e uma coluna nas bordas inferiores. O centro, as construções e as fontes existentes conservam suas coordenadas. Uma nova fonte precisa ter caminho até o centro. Se a borda estiver completamente isolada, abra uma passagem e tente novamente. A tentativa recusada não gera cobrança.
 
-| Expansão | Tamanho | Selos | Cristais | Novo ponto de coleta |
-| --- | --- | ---: | ---: | --- |
-| 1ª | 15 × 15 | 5 | 100 | 30% |
-| 2ª | 16 × 16 | 6 | 110 | 30% |
-| 3ª | 17 × 17 | 7 | 120 | Garantido |
-| 4ª | 18 × 18 | 8 | 130 | 30% |
+O painel mostra **custo/saldo disponível**. Por exemplo, **Selos · 5/24** e **Cristais · 100/727** indicam que a compra custa 5 selos e 100 cristais. Após confirmar, sobram 19 selos e 627 cristais.
 
-Cada compra seguinte custa mais 1 selo e 10 cristais. A cada terceira expansão surge um ponto de coleta, mesmo se a anterior já tiver gerado um. Uma mina adicional dá acesso à mesma reserva da colônia. Arraste um trabalhador para fixar a fonte desejada.
+| Expansão | Tamanho | Selos | Cristais | Novo ponto de coleta | Nova mina de cristal |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1ª | 15 × 15 | 5 | 100 | 30% | 6% |
+| 2ª | 16 × 16 | 6 | 110 | 30% | 6% |
+| 3ª | 17 × 17 | 7 | 120 | 100% | 20% |
+| 4ª | 18 × 18 | 8 | 130 | 30% | 6% |
+
+Cada compra seguinte custa mais 1 selo e 10 cristais. A cada terceira expansão surge um ponto de coleta, mesmo se a anterior já tiver gerado um. Em colônias com a mina inicial, cada um dos cinco materiais tem 20% de chance quando surge um ponto. Uma mina adicional dá acesso à mesma reserva da colônia. Arraste um trabalhador para fixar a fonte desejada.
 
 ## Lago e montanhas
 Cada colônia tem um relevo gerado a partir do seu identificador. A forma e o tamanho do lago e da serra variam dentro de setores opostos do mapa. Recarregar a página ou visitar a colônia mantém o mesmo desenho.

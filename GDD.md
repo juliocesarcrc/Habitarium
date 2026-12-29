@@ -149,7 +149,11 @@ O custo de melhoria é o custo de construção multiplicado pelo nível atual, a
 
 No menu Construir, o jogador confirma a compra de uma linha e uma coluna nas duas bordas inferiores. A primeira expansão libera 29 células por 5 selos e 100 cristais. A cada nova compra, o custo aumenta em 1 selo e 10 cristais. O mapa anterior mantém todas as coordenadas.
 
-Cada borda tem 65% de chance de receber um trecho de lago ou montanha. Quando já existe relevo na borda anterior, o sorteio favorece sua continuação. A chance de uma nova fonte é de 30%, com uma fonte garantida na 3ª, 6ª, 9ª expansão e assim por diante. O ponto pode fornecer qualquer um dos cinco materiais e precisa ser acessível. Minas adicionais compartilham a reserva e a fila de mineração da colônia.
+O painel apresenta o custo antes do saldo disponível e sinaliza quando a próxima expansão garante uma fonte. Cada borda tem 65% de chance de receber um trecho de lago ou montanha. Se houver relevo adjacente, o trecho sorteado tem 75% de chance de continuar uma formação existente.
+
+O sorteio de fontes é separado do relevo. Há 30% de chance de surgir uma fonte acessível, com garantia na 3ª, 6ª, 9ª expansão e assim por diante. A garantia segue o número da compra, mesmo quando a expansão anterior já gerou uma fonte.
+
+Com a mina inicial, os cinco materiais têm pesos iguais. A chance de uma mina adicional é de 6% nas etapas comuns e 20% nas garantidas. Nas três primeiras expansões, a chance de obter pelo menos uma nova mina é de **29,31%**. As minas compartilham reserva, regeneração e fila de trabalho. Uma nova mina oferece outra rota de coleta sem aumentar a produção de cristais da reserva.
 
 ## 17. Sincronização e visitas do protótipo 0.4
 Cada conta possui uma colônia e pode abrir várias sessões. Se duas sessões usarem o mesmo número de comando, somente uma ação será aplicada. A outra recebe o estado atual. As revisões da colônia são independentes do número de comando porque a produção também altera o estado.
