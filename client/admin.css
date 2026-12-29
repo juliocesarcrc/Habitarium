@@ -1,0 +1,296 @@
+* {
+	box-sizing: border-box;
+}
+[hidden] {
+	display: none !important;
+}
+body {
+	margin: 0;
+	background: #eff5f3;
+	color: #193d3a;
+	font:
+		14px / 1.5 "Segoe UI",
+		sans-serif;
+}
+header {
+	background: #173d3d;
+	color: white;
+}
+nav,
+main {
+	width: min(1120px, 94%);
+	margin: auto;
+}
+nav,
+.line,
+#search {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+}
+nav {
+	min-height: 68px;
+	flex-wrap: wrap;
+	padding: 10px 0;
+}
+nav b {
+	letter-spacing: 2px;
+	font-size: 17px;
+}
+i {
+	color: #ffd375;
+	font-style: normal;
+}
+nav span {
+	color: #add3c7;
+	border-left: 1px solid #47706b;
+	padding-left: 14px;
+}
+a {
+	color: #fff;
+	margin-left: auto;
+}
+main {
+	padding: 24px 0 60px;
+}
+h1,
+h2,
+h3,
+p {
+	margin: 0;
+}
+h1 {
+	font-size: 24px;
+}
+h2 {
+	font-size: 19px;
+}
+h3 {
+	font-size: 16px;
+}
+small,
+#identifier,
+#hint,
+#operator,
+time {
+	color: #54736b;
+	font-size: 13px;
+}
+.line {
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+#operator {
+	margin-left: auto;
+}
+.panel,
+dialog,
+#stats article {
+	background: white;
+	padding: 22px;
+	border: 1px solid #d3e3dd;
+	border-radius: 15px;
+	box-shadow: 0 4px 14px #18433206;
+	min-width: 0;
+}
+#login {
+	max-width: 405px;
+	margin: 10vh auto;
+	padding: 32px;
+}
+#login small {
+	font-weight: 700;
+	letter-spacing: 1.4px;
+	color: #327a5d;
+}
+#login button {
+	width: 100%;
+	margin-top: 22px;
+}
+label {
+	display: grid;
+	gap: 5px;
+	font-weight: 600;
+	margin-top: 14px;
+	min-width: 0;
+}
+input,
+select,
+button {
+	min-width: 0;
+	font: inherit;
+	color: inherit;
+	border: 1px solid #c6dad2;
+	background: white;
+	border-radius: 8px;
+	padding: 10px 12px;
+}
+input,
+select {
+	width: 100%;
+	font-weight: 400;
+}
+button {
+	background: #f0f7f3;
+	color: #28634c;
+	font-weight: 600;
+	cursor: pointer;
+	padding: 9px 14px;
+}
+button:hover {
+	filter: brightness(0.96);
+}
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.primary {
+	background: #267656;
+	border-color: transparent;
+	color: white;
+}
+.danger {
+	background: #a43636;
+}
+#stats,
+#balances,
+.layout,
+.fields {
+	display: grid;
+	gap: 14px;
+}
+#stats {
+	grid-template-columns: repeat(5, 1fr);
+	margin: 18px 0;
+}
+#stats article {
+	padding: 14px 18px;
+}
+article strong {
+	display: block;
+	font-size: 22px;
+	font-variant-numeric: tabular-nums;
+}
+.layout {
+	grid-template-columns: minmax(290px, 1fr) minmax(0, 2fr);
+	align-items: start;
+}
+#search {
+	margin: 16px 0;
+	gap: 6px;
+}
+#players {
+	max-height: 60vh;
+	overflow: auto;
+	margin-bottom: 12px;
+}
+#players button {
+	background: white;
+	text-align: left;
+	display: block;
+	width: 100%;
+	margin-bottom: 6px;
+	border-color: transparent;
+	overflow-wrap: anywhere;
+}
+#players button[aria-current="true"] {
+	border-color: #72ac94;
+	background: #eaf6ef;
+}
+#players small {
+	display: block;
+	font-weight: 400;
+}
+#status {
+	font-weight: 600;
+	border-radius: 20px;
+	background: #e6f5ec;
+	color: #246844;
+	padding: 4px 11px;
+}
+#status.blocked,
+#message.error {
+	color: #963c34;
+	background: #fff0ee;
+}
+#identifier {
+	margin: 5px 0 16px;
+	overflow-wrap: anywhere;
+}
+#balances {
+	grid-template-columns: repeat(4, 1fr);
+	background: #f2f7f5;
+	padding: 14px;
+	border-radius: 12px;
+}
+#balances strong {
+	font-size: 18px;
+}
+#action {
+	margin: 22px 0;
+}
+.fields {
+	grid-template-columns: 2fr 1fr;
+}
+#action .line,
+dialog .line {
+	margin-top: 16px;
+}
+details {
+	border-top: 1px solid #dbe8e2;
+	padding: 12px 0;
+}
+summary {
+	font-weight: 600;
+	cursor: pointer;
+}
+details p,
+dialog p {
+	margin: 10px 0;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+time {
+	display: block;
+}
+#message {
+	padding: 12px;
+	background: #daf0e4;
+	border-radius: 8px;
+	margin-bottom: 15px;
+}
+dialog {
+	width: min(430px, 94%);
+	color: inherit;
+}
+dialog::backdrop {
+	background: #102f3066;
+}
+@media (max-width: 760px) {
+	.layout,
+	.fields {
+		grid-template-columns: 1fr;
+	}
+	.fields {
+		gap: 0;
+	}
+	#stats,
+	#balances {
+		grid-template-columns: repeat(2, 1fr);
+	}
+	#players {
+		max-height: 180px;
+	}
+	nav span {
+		display: none;
+	}
+	.panel {
+		padding: 16px;
+	}
+	#stats article {
+		padding: 10px;
+	}
+	.line {
+		gap: 6px;
+	}
+}

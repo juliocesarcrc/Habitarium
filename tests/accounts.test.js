@@ -254,7 +254,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 	child.kill();
 	await once(child, "exit");
 	// Logical snapshot of the game data. Session credentials must not survive restoration.
-	const tables = ["accounts", "colonies", "inventory"];
+	const tables = ["accounts", "colonies", "inventory", "seal_ledger"];
 	const backup = {};
 	await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
 	for (const table of tables) {
@@ -528,6 +528,19 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		const resumedMiner = (await (await client())(restart, "welcome")).player;
 		assert.deepEqual(resumedMiner.mine, mined.mine);
 		assert.equal(resumedMiner.resources.cristal, mined.resources.cristal);
+		const week = resumedMiner.progression.weekly;
+		await db.query(
+			"UPDATE colonies SET state=jsonb_set(state,'{progress,patrol}',$2::jsonb) WHERE id=$1",
+			[target, { week: Number(week.id.split("_")[1]), day: 0, days: week.days, wins: [], claimed: false }],
+		);
+		const claim = { type: "action", action: { type: "claim", goal: week.id } };
+		const rewarded = (await reconnectAlice(claim, "state")).player;
+		assert.equal(rewarded.exchange.seals, resumedMiner.exchange.seals + 1);
+		assert.equal((await reconnectAlice(claim)).code, "DENIED");
+		assert.equal((await db.query(
+			"SELECT 1 FROM seal_ledger WHERE colony_id=$1 AND kind='weekly' AND reference=$2 AND delta=1",
+			[target, week.id],
+		)).rowCount, 1);
 		await testEggTrade(client, db);
 		await testFriendships(client, db);
 		await testCommunity(client, db);
@@ -604,6 +617,23 @@ async function testEggTrade(client, db) {
 	assert.equal(listed.exchange.seals, 0);
 	const listing = listed.exchange.listings[0];
 	assert.equal(listing.fee, 1);
+	for (const forged of [1, 3, -1, 1.5, "2", null]) {
+		await assert.rejects(db.query(
+			"UPDATE colonies SET state=jsonb_set(state,'{exchange,seals}',$2::jsonb) WHERE id=$1",
+			[b.p.id, JSON.stringify(forged)],
+		));
+	}
+	await assert.rejects(db.query("UPDATE colonies SET state=state-'exchange' WHERE id=$1", [b.p.id]));
+	await assert.rejects(db.query("UPDATE seal_ledger SET delta=1 WHERE colony_id=$1", [b.p.id]));
+	await assert.rejects(db.query("DELETE FROM seal_ledger WHERE colony_id=$1", [b.p.id]));
+	await assert.rejects(db.query(
+		"INSERT INTO seal_ledger(colony_id,kind,reference,delta) VALUES($1,'victory','grove',2)",
+		[b.p.id],
+	), { code: "23514" });
+	await assert.rejects(db.query(
+		"INSERT INTO seal_ledger(colony_id,kind,reference,delta) VALUES($1,'weekly','patrol_0',1)",
+		[b.p.id],
+	), { code: "23514" });
 	assert.equal(
 		(
 			await a.send({
@@ -650,6 +680,7 @@ async function testEggTrade(client, db) {
 		assert.equal(unchanged.exchange.seals, side.p.exchange.seals);
 		assert.equal(unchanged.exchange.history.length, 0);
 	}
+	assert.equal((await db.query("SELECT 1 FROM seal_ledger WHERE reference=$1", [listing.id])).rowCount, 0);
 	await db.query("ALTER TABLE colonies DROP CONSTRAINT trade_rollback");
 	const replies = await Promise.all([b.send(buy, "race"), c.send(buy, "race")]);
 	assert.deepEqual(replies.map((r) => r.code ?? r.type).sort(), [
@@ -668,6 +699,12 @@ async function testEggTrade(client, db) {
 	assert.equal(received.exchange.listings.length, 0);
 	assert.equal(received.exchange.seals, 1);
 	assert.equal(received.exchange.history[0].fee, 1);
+	assert.deepEqual((await db.query(
+		"SELECT colony_id,kind,delta::int FROM seal_ledger WHERE reference=$1 ORDER BY kind", [listing.id],
+	)).rows, [
+		{ colony_id: winner.p.id, kind: "purchase", delta: -2 },
+		{ colony_id: a.p.id, kind: "sale", delta: 1 },
+	]);
 	assert.equal((await winner.send(buy)).code, "STALE");
 	const back = (
 		await (

@@ -6,6 +6,7 @@ import {
 	evolve,
 	initialProgress,
 	rememberMilestones,
+	recordVictory,
 	claim,
 	levelUp,
 } from "./progression.js";
@@ -118,6 +119,7 @@ export function act(
 	} else if (action.type === "battle") {
 		const result = battle(p, action.encounter, action.team);
 		if (!result) return reject("Confira a equipe e os requisitos do encontro.");
+		if (result.won) recordVictory(p, result.encounter, now);
 		message = result.won
 			? result.reward
 				? `Vitória! +${result.reward} XP.`
@@ -133,7 +135,7 @@ export function act(
 		if (!refine(p)) return reject("Falta espaço ou recursos para refinar.");
 		message = "Refino concluído.";
 	} else if (action.type === "claim") {
-		if (!claim(p, action.goal)) return reject("Objetivo indisponível.");
+		if (!claim(p, action.goal, now)) return reject("Objetivo indisponível.");
 		message = "Recompensa recebida.";
 	} else if (action.type === "research") {
 		if (!study(p, action.project))

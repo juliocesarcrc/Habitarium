@@ -10,6 +10,7 @@
     "lint": "biome lint server/src shared/src client/src tests",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test tests/*.test.js",
+    "admin": "npm run build && node --env-file-if-exists=.env dist/server/src/adminRole.js",
     "migrate": "npm run build && node --env-file-if-exists=.env dist/server/src/migrate.js"
   },
   "dependencies": {

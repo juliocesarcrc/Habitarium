@@ -121,13 +121,26 @@ Para ativar o modo persistente, configure DATABASE_URL e reinicie o servidor ap�
 
 Execute `npm run migrate` duas vezes. A segunda execução deve aplicar zero migrações. O script verifica a ordem e o checksum dos arquivos em server/migrations e usa uma transação com bloqueio para serializar execuções. Crie um novo arquivo numerado para cada alteração.
 
-Para incluir o teste SQL, defina TEST_DATABASE_URL no ambiente do processo apontando para um banco de testes já migrado. Em PowerShell, se DATABASE_URL estiver exportada e apontar para esse banco, execute `$env:TEST_DATABASE_URL=$env:DATABASE_URL` e `npm.cmd test`. Use um banco dedicado com permissão para criar esquemas. A suíte usa rollback e esquemas temporários exclusivos, removidos ao final. Sem a variável, dois testes de integração são pulados. Para parar o serviço Compose preservando o volume, use `docker compose stop db`.
+Para incluir o teste SQL, defina TEST_DATABASE_URL no ambiente do processo apontando para um banco de testes já migrado. Em PowerShell, se DATABASE_URL estiver exportada e apontar para esse banco, execute `$env:TEST_DATABASE_URL=$env:DATABASE_URL` e `npm.cmd test`. Use um banco dedicado com permissão para criar esquemas. A suíte usa rollback e esquemas temporários exclusivos, removidos ao final. Sem a variável, quatro testes de integração são pulados. Para parar o serviço Compose preservando o volume, use `docker compose stop db`.
 
 ## Contas locais
 
 Com DATABASE_URL configurada, escolha um nome de 3 a 32 letras ASCII, dígitos ou sublinhados e uma senha de 12 a 128 caracteres. Clique em **Criar conta**. O nome é normalizado para minúsculas. Ao retornar, use **Entrar**. **Sair** revoga a sessão atual. Cada aba guarda o token em sessionStorage por até 12 horas. Fechar a aba não revoga o token no servidor.
 
 O servidor limita cadastro e login a 6 tentativas por nome e 30 por IP a cada minuto no processo atual. O cliente envia intenções pelo WebSocket local. Custos, propriedade e saldo são validados no servidor. O salvamento ocorre a cada ação aceita e ciclo de produção. Cada ação usa o próximo commandId da colônia. Um número fora de ordem recebe STALE e o estado atualizado.
+
+## Administração local
+
+Com o PostgreSQL migrado, abra [Administração](http://127.0.0.1:3000/admin) no computador do servidor. Entre com as credenciais de uma conta autorizada. A sessão administrativa dura 30 minutos e é separada da partida.
+
+Para autorizar ou remover um administrador, use o terminal na raiz do projeto. Substitua `usuario` pelo nome de uma conta existente. A remoção invalida as sessões do painel dessa conta.
+
+```powershell
+npm.cmd run admin -- grant usuario
+npm.cmd run admin -- revoke usuario
+```
+
+Busque por usuário, colônia ou ID. Confira a conta, escolha a ação, preencha o motivo e revise os dados antes de confirmar. O painel registra o histórico das ações e permite consultar denúncias, saldo e extrato. A suspensão termina automaticamente ou por reativação manual. O banimento dura até a reativação. Ambos encerram as sessões do jogo e preservam a colônia. Contas administrativas precisam perder o privilégio antes de ser bloqueadas.
 
 ## Como jogar na grade
 
@@ -337,9 +350,17 @@ Se o resultado for comum, dois pais comuns passam a espécie com chances iguais.
 
 Ovos guardados não têm prazo de eclosão. Para abrir o **Mercado de ovos**, clique no ícone de loja abaixo da mochila, à direita do mapa. A janela reúne saldo, ofertas, anúncios próprios e últimas negociações. Para vender, abra **Vender um ovo**, selecione o ícone do ovo na grade e defina o preço total em Selos de Expedição. A numeração corresponde à da mochila. Em **Meus anúncios**, cada cartão mostra a raridade, o preço, a taxa, o valor líquido e o botão **Retirar anúncio**. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
 
-Cada primeira vitória rende selos uma única vez por colônia. Bosque rende 2, Pântano 3, Serra 5 e Defesa 4. Vitórias anteriores contam. Os selos não se regeneram e treinos não rendem moedas. Também é possível receber selos vendendo ovos.
+**Patrulha da semana.** Em **Exploração e defesa**, vença dois encontros diferentes no mesmo dia, em três dias da semana. Os dias podem ser alternados. Vitórias em treino contam, inclusive nos mesmos encontros em dias diferentes. Com a equipe inicial, evoluir os dois trabalhadores para N2 ajuda a vencer o Bosque e o Pântano. Resgate **1 Selo de Expedição e 75 XP** no pergaminho **Progresso da colônia** antes da renovação de segunda-feira às 00h de Brasília. O progresso e a recompensa pendente expiram nessa hora.
 
-A compra requer uma conta, saldo e vaga livre. Só o preço total é mostrado ao comprador. O vendedor pode estar offline. Anunciar e retirar são gratuitos. A taxa padrão de 10% é arredondada para cima e descontada apenas na venda. O vendedor precisa receber pelo menos um selo. Por exemplo, ao anunciar por 11, a taxa é 2 e o líquido é 9. O histórico guarda as últimas 20 negociações.
+Cada primeira vitória rende selos uma única vez por colônia. Bosque rende 2, Pântano 3, Serra 5 e Defesa 4. Vitórias anteriores contam. Treinos não pagam selos diretamente. Também é possível receber selos vendendo ovos.
+
+A compra requer uma conta, saldo e vaga livre. Só o preço total é mostrado ao comprador. O vendedor pode estar offline. Anunciar e retirar são gratuitos. A taxa padrão de 10% é arredondada para cima e descontada apenas na venda. O vendedor precisa receber pelo menos um selo. Por exemplo, ao anunciar por 11, a taxa é 2 e o líquido é 9. O histórico visível guarda as últimas 20 negociações.
+
+### Proteção dos selos
+
+A migração 003 registra o saldo de abertura das colônias existentes. Depois dela, cada operação em conta persistente registra créditos e débitos em `seal_ledger`. O PostgreSQL recusa uma transação cujo saldo divirja do histórico. Para conferir todas as contas sem alterar dados, execute `SELECT * FROM seal_discrepancies;`. O resultado esperado é vazio. Inclua o histórico no backup integral do banco.
+
+A compra de selos com dinheiro real continua desativada. Consulte as [pendências para pagamentos](docs/SISTEMA.md#proteção-dos-selos) antes de integrar um provedor.
 
 Ajuste `eggMarket.feePercent`, `firstWins`, `maxPrice` e `maxListings` em `server/src/config/reproduction.config.ts`. Reinicie após alterar. Anúncios existentes preservam a taxa confirmada na publicação.
 

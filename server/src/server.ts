@@ -1,3 +1,4 @@
+import {adminApi, adminHost} from "./admin.js";
 import { snapshotPlayer } from "./world.js";
 import { pool } from "./accounts.js";
 import { attachAccounts } from "./accountSockets.js";
@@ -15,6 +16,10 @@ const files = new Map(
 	Object.entries({
 		"/": "client/index.html",
 		"/index.html": "client/index.html",
+		"/admin": "client/admin.html",
+		"/admin/": "client/admin.html",
+		"/admin/style.css": "client/admin.css",
+		"/admin/page.js": "dist/client/src/admin.js",
 		"/style.css": "client/style.css",
 		"/game.js": "dist/client/src/game.js",
 		"/camera.js": "dist/client/src/camera.js",
@@ -34,7 +39,14 @@ const files = new Map(
 	}),
 );
 const server = createServer((req, res) => {
-	const file = files.get(req.url?.split("?")[0] ?? "");
+	const path = req.url?.split("?")[0] ?? "";
+	if (path.startsWith("/admin")) {
+		if (!adminHost(req)) return res.writeHead(404).end();
+		res.setHeader("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
+		res.setHeader("Referrer-Policy", "no-referrer");
+		if (req.method !== "GET") return void adminApi(req, res);
+	}
+	const file = files.get(path);
 	if (!file || req.method !== "GET") return res.writeHead(404).end();
 	readFile(file, (err, data) => {
 		if (err) {

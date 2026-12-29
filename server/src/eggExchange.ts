@@ -93,6 +93,13 @@ export function exchangeEggs(
 	const listing = sale.listings.find((l) => l.id === deal.listing);
 	if (
 		!listing ||
+		!Number.isSafeInteger(book.seals) ||
+		!Number.isSafeInteger(sale.seals) ||
+		sale.seals < 0 ||
+		!Number.isSafeInteger(listing.price) ||
+		listing.price > eggMarket.maxPrice ||
+		!Number.isSafeInteger(listing.fee) ||
+		listing.fee < 0 ||
 		listing.price !== deal.price ||
 		book.seals < listing.price ||
 		actor.creatures.length + actor.eggs.length + actor.nests.length >=

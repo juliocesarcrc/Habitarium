@@ -2193,7 +2193,7 @@ function renderBestiary() {
 				const line = document.createElement("p");
 				const changes = o.mutations.map((i) => state.genetics.rules.loci[i]);
 				if (o.affinityMutation) changes.push(`afinidade com ${resourceLabels[o.affinityMutation][1]}`);
-				line.textContent = `${o.method === "breed" ? "Ovo" : "Fusão"} · ${o.parents.map((id, i) => labels.get(id) ?? speciesData[o.parentSpecies?.[i]]?.name ?? "progenitor ausente").join(" + ")} · ${price(o.cost)} · ${changes.length ? `Mutação em ${changes.join(" e ")}` : "Sem mutação"}`;
+				line.textContent = o.method === "admin" ? "Presente da administração" : `${o.method === "breed" ? "Ovo" : "Fusão"} · ${o.parents.map((id, i) => labels.get(id) ?? speciesData[o.parentSpecies?.[i]]?.name ?? "progenitor ausente").join(" + ")} · ${price(o.cost)} · ${changes.length ? `Mutação em ${changes.join(" e ")}` : "Sem mutação"}`;
 				row.append(line);
 			}
 			return row;
@@ -2293,7 +2293,7 @@ function renderProgression() {
 		),
 	);
 	updateRows(element("projects"), ...cards, ...completed);
-	const missions = [...view.objectives].sort(
+	const missions = [view.weekly, ...view.objectives].filter(Boolean).sort(
 		(a, b) => missionOrder(a) - missionOrder(b),
 	);
 	updateRows(
@@ -2302,7 +2302,14 @@ function renderProgression() {
 			progressCard(
 				g.id,
 				g.title,
-				`+${g.xp} XP`,
+				g === view.weekly
+					? [
+						`Vença ${g.encounters} encontros diferentes por dia em ${g.days} dias da semana. Treinos contam.`,
+						`Dias concluídos: ${g.daysDone}/${g.days}${g.completed ? "" : ` · Hoje: ${Math.min(g.today.length, g.encounters)}/${g.encounters}`}`,
+						`+${g.seals} selo · +${g.xp} XP`,
+						"Renova segunda às 00h (Brasília).",
+					].join("\n")
+					: `+${g.xp} XP`,
 				g.claimed ? "Recebido" : g.completed ? "Receber" : "Em andamento",
 				g.completed && !g.claimed,
 				() => sendAction({ type: "claim", goal: g.id }),
@@ -2367,7 +2374,7 @@ function renderExpedition() {
 			progressCard(
 				r.id,
 				r.title,
-				`${r.enemy} · Vida ${r.hp} · Ataque ${r.attack} · Defesa ${r.armor}${r.defense ? ` · Proteção da torre +${r.cover}` : ""} · ${r.cleared ? "Sem nova recompensa" : `${r.loot} · ${r.xp} XP · ${state.eggMarket?.firstWins[r.id] ?? 0} selos`}`,
+				`${r.enemy} · Vida ${r.hp} · Ataque ${r.attack} · Defesa ${r.armor}${r.defense ? ` · Proteção da torre +${r.cover}` : ""} · ${r.cleared ? (state.progression?.weekly?.today.includes(r.id) ? "Vitória hoje" : "Treino") : `${r.loot} · ${r.xp} XP · ${state.eggMarket?.firstWins[r.id] ?? 0} selos`}`,
 				r.locked ||
 					(r.cleared ? "Treinar" : r.defense ? "Defender" : "Explorar"),
 				!r.locked && squad.size > 0,

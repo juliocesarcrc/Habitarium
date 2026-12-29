@@ -5,6 +5,7 @@ import { capacity, pay } from "./economy.js";
 import {
 	refining,
 	missions,
+	weeklyMission,
 	fairs,
 	research,
 	evolutionRoles,
@@ -14,8 +15,52 @@ import {
 	xp,
 } from "./config/progression.config.js";
 
+// Segunda-feira às 00h de Brasília (UTC-3). A época Unix começou numa quinta.
+function calendar(now: number) {
+	const day = Math.floor((now - 3 * 3600000) / 86400000);
+	return { day, week: Math.floor((day + 3) / 7) };
+}
+type Patrol = {
+	week: number;
+	day: number;
+	wins: string[];
+	days: number;
+	claimed: boolean;
+};
+
+export function recordVictory(p: Player, encounter: string, now: number) {
+	const { day, week } = calendar(now);
+	let patrol = p.progress.patrol;
+	if (!patrol || patrol.week < week) {
+		patrol = { day, week, wins: [], days: 0, claimed: false };
+		p.progress.patrol = patrol;
+	}
+	if (day < patrol.day || patrol.days >= weeklyMission.days) return;
+	if (day !== patrol.day) {
+		patrol.day = day;
+		patrol.wins = [];
+	}
+	if (patrol.wins.includes(encounter)) return;
+	patrol.wins.push(encounter);
+	if (patrol.wins.length === weeklyMission.encounters) patrol.days++;
+}
+
+function patrolView(p: Player, now: number) {
+	const { day, week } = calendar(now);
+	const current = p.progress.patrol?.week === week ? p.progress.patrol : null;
+	const daysDone = current?.days ?? 0;
+	return {
+		...weeklyMission,
+		id: `patrol_${week}`,
+		daysDone,
+		today: current?.day === day ? current.wins : [],
+		completed: daysDone >= weeklyMission.days,
+		claimed: current?.claimed ?? false,
+	};
+}
+
 export function initialProgress() {
-	return { discoveries: [] as Species[], completedMissions: [] as string[], lastFair: -1, research: [] as string[], claimed: [] as string[] };
+	return { patrol: null as Patrol | null, discoveries: [] as Species[], completedMissions: [] as string[], lastFair: -1, research: [] as string[], claimed: [] as string[] };
 }
 export function levelUp(p: Player) {
 	while (p.xp >= p.level * xp.level) {
@@ -50,7 +95,16 @@ export function rememberMilestones(p: Player) {
 	const completed = objectives(p).filter((goal) => "method" in goal && goal.completed);
 	p.progress.completedMissions = completed.map((goal) => goal.id);
 }
-export function claim(p: Player, id: string) {
+export function claim(p: Player, id: string, now: number) {
+	const patrol = patrolView(p, now);
+	if (id === patrol.id) {
+		if (!patrol.completed || patrol.claimed || !p.progress.patrol) return false;
+		if (!Number.isSafeInteger(p.exchange.seals + patrol.seals)) return false;
+		p.progress.patrol.claimed = true;
+		p.exchange.seals += patrol.seals;
+		p.xp += patrol.xp;
+		return true;
+	}
 	const goal = objectives(p).find((g) => g.id === id);
 	if (!goal?.completed || goal.claimed) return false;
 	p.progress.claimed.push(id);
@@ -135,6 +189,7 @@ export function trade(p: Player, day: number, now: number) {
 }
 export function progressionView(p: Player, now = Date.now()) {
 	return {
+		weekly: patrolView(p, now),
 		fair: fair(p, now),
 		refining: refinery(p),
 		projects: projects(p),

@@ -1,6 +1,6 @@
 # Minimun · Documentação do sistema
 
-**Revisão de 28/12/2026** · Protótipo 0.7 · Protocolo 1 · Regras de reprodução 14
+**Revisão de 29/12/2026** · Protótipo 0.7 · Protocolo 1 · Regras de reprodução 14
 
 Esta é a referência para entender o que o jogo executa, localizar uma regra e estimar o impacto de uma mudança. Os valores numéricos retratam os arquivos salvos na data da revisão. Para diagnosticar uma partida, confira também a versão compilada e quando o servidor foi iniciado.
 
@@ -103,7 +103,7 @@ Os nove arquivos de balanceamento ficam em [server/src/config/](../server/src/co
 | [energy.config.ts](../server/src/config/energy.config.ts) | `baseEnergy` e `energyBonus` | `maxEnergy` e `energyByGene` calculam a capacidade individual. A validação exige que o bônus máximo preserve a ordem das raridades por nível. |
 | [fusion.config.ts](../server/src/config/fusion.config.ts) | `rarityPercent`, `affinityInheritancePercent`, `cost`, `requiredBuilding` e `xp` | `fusionSpecies` e a prévia de chances. |
 | [mining.config.ts](../server/src/config/mining.config.ts) | `capacity`, `extractionCycles`, `load`, `regenerationCycles`, `regenerationAmount` e `position` | Criação e recuperação da mina, extração, reposição e contadores. `position` serve à recuperação de mapas antigos. |
-| [progression.config.ts](../server/src/config/progression.config.ts) | `xp`, `goals`, `missions`, `unlocks`, `research`, `evolutionRoles`, `evolution`, `bonuses`, `refining` e `fairs` | Progressão, capacidade, carga, ciclos de coleta, feira e refino. |
+| [progression.config.ts](../server/src/config/progression.config.ts) | `xp`, `goals`, `missions`, `weeklyMission`, `unlocks`, `research`, `evolutionRoles`, `evolution`, `bonuses`, `refining` e `fairs` | Progressão, capacidade, carga, ciclos de coleta, feira e refino. |
 | [reproduction.config.ts](../server/src/config/reproduction.config.ts) | `population`, `laboratoryCost`, `fixedRoles`, `founderGenes`, `reproduction` e `eggMarket` | Moradia, criação de indivíduos, genética, ninho, incubação, selos e mercado. Aumente `reproduction.version` ao mudar as regras de linhagem. |
 | [task-speed.config.ts](../server/src/config/task-speed.config.ts) | `taskReduction` e `taskSeconds` | Aplica o desconto de raridade à coleta, mineração, carregamento e geração. A redução começa em zero, cresce em múltiplos de 10 e fica abaixo de 100%. |
 
@@ -288,6 +288,7 @@ Cada uma das nove linhas de `rarityPercent` deve somar 100%. Dois raros e um par
 | Função | Regra |
 | --- | --- |
 | `levelUp` | Cada nível exige `nível atual × 100` XP. Desconta a faixa atingida e conserva o excedente. Construir dá 10 XP, melhorar dá 5 e coletar manualmente dá 2. |
+| `recordVictory`, `patrolView` e `claim` | A Patrulha da semana registra vitórias em dois encontros distintos por dia em três dias, incluindo treinos. O servidor mantém semana, dia, encontros do dia, dias completos e resgate em `progress.patrol`. O ID inclui a semana. A virada de segunda às 00h de Brasília (UTC−3) invalida o progresso e resgates anteriores. A recompensa é 1 selo e 75 XP por colônia e semana. |
 | `objectives` e `claim` | Verificam prédios, nascimento, fusão e evolução. Resgatar grava o ID em `progress.claimed` para impedir duplicação. |
 | `study` | Logística exige colônia N2 e laboratório N1. Acrescenta 1 à carga comum de coleta e habilita evolução. Engenharia exige colônia N3 e laboratório N2 e acrescenta 50 de capacidade por nível de depósito. |
 | `evolve` | Exige Logística, classe elegível, nível seguinte e criatura fora do ninho. Para N2, exige colônia N2, laboratório N1, 15 unidades de água, 12 de pólen e 1 cristal. Para N3, exige colônia N3, laboratório N2, 30 unidades de água, 24 de pólen e 2 cristais. |
@@ -319,10 +320,39 @@ Cada uma das nove linhas de `rarityPercent` deve somar 100%. Dois raros e um par
 | `sessions` | Identificador derivado do token, conta, expiração e revogação. |
 | `colonies` | Uma linha por conta. `state` em JSONB, `revision` para sincronização e `produced_at` como referência da simulação. |
 | `inventory` | Uma linha por par colônia/recurso. Apenas o saldo disponível do centro, com quantidades inteiras não negativas. |
+| `seal_ledger` | Lançamentos de selos por colônia, tipo, referência, valor com sinal e horário do banco. |
 | `player_reports` | Denúncias para revisão manual. |
+| `administrators` e `admin_sessions` | Permissões explícitas e sessões locais do painel. |
+| `admin_events` e `admin_role_history` | Histórico de concessões e moderação por conta e de alterações de permissão pelo operador do banco. |
 | `schema_migrations` | Nomes e verificações de integridade das migrações aplicadas. |
 
 Veja [001_accounts.sql](../server/migrations/001_accounts.sql) e [002_reports.sql](../server/migrations/002_reports.sql). [migrate.ts](../server/src/migrate.ts) lê arquivos no padrão `NNN_nome.sql` em ordem, verifica o histórico e serializa a aplicação em uma transação. Acrescente um arquivo numerado a cada mudança de esquema. Alterar uma migração aplicada invalida a verificação de integridade.
+
+### Administração local
+
+A [migração 004](../server/migrations/004_administration.sql) inclui suspensões e banimentos, permissões e auditoria. [adminRole.ts](../server/src/adminRole.ts) recebe `grant` ou `revoke` e o nome de uma conta existente pelo terminal. A remoção da permissão invalida as sessões administrativas. Não há concessão automática por nome nem atribuição de permissões pelo navegador.
+
+[admin.ts](../server/src/admin.ts) atende [a página de administração](../client/admin.html) apenas no endereço de loopback. O acesso exige PostgreSQL. A API exige POST com JSON e origem local correspondente. O login usa a senha da conta e emite cookie HttpOnly SameSite Strict de 30 minutos, restrito a /admin. O banco armazena o resumo do token e a API revalida sessão e permissão em cada consulta e operação. O painel é destinado a desenvolvimento local. Não o exponha por proxy ou túnel.
+
+- A pesquisa traz até 20 contas por página. A seleção mostra as últimas 30 ações administrativas, 20 denúncias recebidas e 30 movimentações da carteira.
+- O servidor valida o motivo e o identificador único do pedido. Em uma transação, registra a ação e concede de 1 a 10.000 selos ou de 1 a 20 ovos ou criaturas de uma espécie. As vagas incluem criaturas, ovos e ninhos em produção. O seletor de espécies segue a ordem de comum a lendária e ordena os nomes alfabeticamente em cada raridade. Ovos chegam guardados. Criaturas chegam no nível 1. Os presentes usam os genes da espécie e o sorteio de afinidades dos fundadores.
+- Um crédito de selos exige um evento administrativo do mesmo valor e da mesma colônia no histórico. O tipo `admin` no extrato identifica uma concessão manual. Compras com dinheiro real seguem desativadas.
+- A suspensão aceita de 1 a 8.760 horas. O banimento não expira. As duas operações revogam as sessões de jogo e impedem novos logins enquanto vigentes. Reativar permite novo login, sem restaurar tokens revogados.
+
+### Proteção dos selos
+
+A [migração 003](../server/migrations/003_seal_ledger.sql) registra o saldo existente como abertura, inclusive zero. Só colônias legadas sem carteira nem lista de anúncios recebem a soma das primeiras vitórias anteriores. Esse ponto de partida preserva o saldo encontrado e não comprova a origem dos valores anteriores. Contas novas começam com zero.
+
+Em [accounts.ts](../server/src/accounts.ts), `postSeals` registra as recompensas por encontro ou semana. Compras de ovos geram uma saída pelo preço cheio e uma entrada pelo líquido, vinculadas ao mesmo anúncio. A diferença é a taxa. O banco confere os comprovantes, as referências únicas, o saldo inteiro não negativo e a soma do histórico ao concluir a transação. Uma falha desfaz também a entrega do ovo. A lista de 20 negociações exibida pelo cliente não limita o histórico do banco. Convidados sem PostgreSQL ficam fora desse controle.
+
+Para auditoria, consulte `SELECT * FROM seal_discrepancies;`. Se houver divergência, suspenda operações na conta afetada e investigue o histórico. Evite corrigir o JSON manualmente. Faça backup integral, incluindo esquema e lançamentos, e restaure em banco vazio com os gatilhos instalados após a carga dos dados. Reconciliar após a restauração é essencial, pois uma restauração parcial pode omitir registros. Os gatilhos bloqueiam edição, remoção e truncamento em uso normal. Um administrador com poder para alterar o esquema pode desativá-los.
+
+**Antes de vender selos por dinheiro real**
+
+- Separar o papel da aplicação do proprietário das tabelas e do papel de migração. Restringir privilégios, proteger credenciais, usar transporte seguro e manter cópias de auditoria fora do banco operacional.
+- Definir pacotes, preço em unidades monetárias mínimas, moeda e conta no servidor. Criar uma tabela de pedidos e uma referência única por provedor e pagamento. Não existe comando de compra de selos no protocolo atual.
+- Autenticar notificações, confirmar o pagamento com o provedor e conferir pedido, valor, moeda e destinatário. Creditar uma única vez na mesma transação da confirmação, mesmo com notificações repetidas ou fora de ordem. Ver [guia da OWASP para integração de pagamentos](https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Payment_Gateway_Integration_Cheat_Sheet.html).
+- Planejar estornos e contestações com lançamentos compensatórios vinculados ao original, inclusive quando os selos já tiverem sido gastos. Distinguir selos pagos dos ganhos em jogo e definir as regras de transferência pelo mercado antes de liberar a compra.
 
 ### Leitura e gravação de uma colônia
 
@@ -350,7 +380,7 @@ Esses fluxos de conta passam por `accountRequest` e `attachAccounts`. A conexão
 
 **Permissões.** Amizade não libera visitas automaticamente. A autorização termina ao revogar, fechar a conexão que autorizou, desconectar todas as abas do visitante ou reiniciar o processo. Remover amizade ou bloquear também encerra permissões entre as contas. O bloqueio afeta convites, amizade, presença e chat. Ranking e mercado continuam públicos.
 
-**Mercado.** [eggExchange.ts](../server/src/eggExchange.ts) inicializa `emptyExchange` e recupera versões anteriores em `restoreExchange`. A moeda é o selo de expedição. As primeiras vitórias em `grove`, `marsh`, `ridge` e `siege` concedem 2, 3, 5 e 4 selos respectivamente.
+**Mercado.** [eggExchange.ts](../server/src/eggExchange.ts) inicializa `emptyExchange` e recupera versões anteriores em `restoreExchange`. A moeda é o selo de expedição. As primeiras vitórias em `grove`, `marsh`, `ridge` e `siege` concedem 2, 3, 5 e 4 selos respectivamente. A Patrulha da semana concede mais 1 selo por resgate.
 
 - `list` exige ovo guardado, preço inteiro até 1.000.000 e no máximo 10 anúncios ativos. A taxa de 10% é arredondada para cima e deve deixar valor líquido positivo. O servidor confere a taxa e a registra com a oferta.
 - `cancel` retira a oferta sem cobrar taxa. O ovo volta a poder ser incubado.
@@ -377,7 +407,7 @@ O cliente atual utiliza Canvas 2D, JavaScript, TypeScript, HTML e CSS. A infraes
 - **Inventário de ovos.** A mochila à direita do mapa abre `egg-inventory`. `renderEggs` conta os ovos da colônia e desenha a grade quando a janela está aberta. A seleção acompanha o ID do ovo durante atualizações. O estado vem de `readyAt` e dos anúncios. Ninhos em geração aparecem à parte e ficam fora da contagem. Incubação e venda continuam na incubadora e no mercado.
 - **Criaturas e genética.** O ícone de besouro e os atalhos da casa, depósito e tutorial chamam `openCreatures` para abrir o diálogo `worker-panel` no indivíduo selecionado. `renderCreatures` lista classe, raridade, nível, energia e atividade. `drawWork` mostra o contador no mapa. `showChances` valida o par na interface. `renderEggOdds` usa os pesos do servidor para mostrar cada raridade com ícone, chance e tempo de incubação. Os retratos de espécies comuns mostram probabilidades condicionadas ao resultado comum. `openIncubation` e `renderIncubation` exibem no menu da incubadora uma grade de ovos guardados sem anúncio. A seleção usa o ID do ovo e o comando usa as coordenadas da construção aberta. Se o ovo sair da grade, a confirmação fica desabilitada até uma nova escolha. `openParents` mostra os dois seletores dentro do menu flutuante do ninho livre. `refreshBuildingMenu` restaura as ações da construção quando o ninho fica ocupado. `selectedNest` determina as coordenadas enviadas ao servidor. O ícone de fusão fica centralizado na borda direita do mapa, fora da área de rolagem. `openFusion` abre a janela de seleção das criaturas e `showFusion` atualiza as chances e os requisitos sem exigir ninho. Na fusão, `choosePair` inclui a raridade do catálogo entre o número e a classe, seguida das afinidades presentes. Em cada seletor, `fusionSelection` exibe o retrato ao lado do nome e adiciona imagens às opções em navegadores com suporte a `base-select`. A prévia agrupa as espécies por raridade e usa `chanceRow` para exibir retratos e chances individuais. Clicar fora do diálogo ou cancelar fecha a janela sem enviar a ação. O ícone de fichas abre `bestiary-dialog`. Enquanto a janela está aberta, `renderBestiary` atualiza a contagem de espécies, os retratos, a classe, a raridade, os genes e a origem de cada criatura.
 - **Construção.** O botão `#open-build` abre `#build-dialog` com as seis estruturas. `renderSelection` atualiza os custos com `state.costs` e destaca o atalho durante a construção. Escolher uma estrutura fecha a janela e devolve o foco ao mapa. A escolha do terreno continua enviando a ação `build` ao servidor. O tutorial usa os mesmos botões `data-tool` diretamente. Esc no mapa ou **Selecionar** no menu cancela o modo.
-- **Progresso da colônia.** O pergaminho, o menu do centro e o atalho **Ver metas** do tutorial abrem `#missions-dialog`. A janela exibe desbloqueios e uma cópia ordenada de `progression.objectives` com missões em andamento, concluídas com XP disponível e resgatadas, nessa ordem. O resgate envia `claim` ao servidor.
+- **Progresso da colônia.** O pergaminho, o menu do centro e o atalho **Ver metas** do tutorial abrem `#missions-dialog`. A janela exibe desbloqueios e uma lista ordenada de `progression.weekly` e `progression.objectives` com missões em andamento, concluídas com XP disponível e resgatadas, nessa ordem. O resgate envia `claim` ao servidor.
 - **Exploração e defesa.** O mapa com X vermelho, a torre e a ação de equipe no menu da criatura abrem `#expedition`. A função `renderExpedition` combina os retratos das espécies com os atributos de `expedition.roster` na ordem da colônia. A equipe de até três criaturas, os achados, os encontros e o último relatório ficam na mesma janela. O servidor valida a ação `battle`.
 - **Pesquisa e evolução.** O elixir roxo e o laboratório abrem `#research-dialog`. A lista `#projects` reúne pesquisas, evolução da criatura selecionada quando elegível, refino e feira. `renderProgression` coloca pesquisas concluídas, evolução no nível máximo e troca diária realizada depois das opções pendentes. O servidor continua validando as ações.
 - **Experiência da colônia.** `renderProgression` atualiza a faixa inferior da moldura do mapa com `state.level`, `state.xp` e `state.progression.requiredXp`. A faixa fica fora da área de rolagem da câmera.

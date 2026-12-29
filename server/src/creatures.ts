@@ -51,9 +51,9 @@ export type Creature = {
 	genes: Genome;
 	affinities: Resource[];
 	origin?: {
-		method: "breed" | "fuse";
+		method: "breed" | "fuse" | "admin";
 		version: number;
-		parents: [string, string];
+		parents: [string, string] | [];
 		parentSpecies?: [Species, Species];
 		cost: Record<string, number>;
 		mutations: number[];

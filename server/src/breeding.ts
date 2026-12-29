@@ -19,7 +19,7 @@ export type Egg = {
 	cost: Record<string, number>;
 	role?: Creature["role"];
 	incubator?: Site;
-	parents: [string, string];
+	parents: [string, string] | [];
 	createdAt: number;
 	readyAt: number | null;
 	species: Species;
@@ -157,7 +157,7 @@ export function hatch(p: Player, now: number) {
 			...individual(e.species, p.creatures.length, e.id, e.genes,
 				e.affinities ?? legacyAffinities(e.genes[0])),
 			origin: {
-				method: "breed",
+				method: e.parents.length ? "breed" : "admin",
 				version: e.version,
 				parents: e.parents,
 				cost: e.cost,

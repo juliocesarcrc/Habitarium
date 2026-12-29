@@ -1,3 +1,5 @@
+import { eggMarket } from "./config/reproduction.config.js";
+import { weeklyMission } from "./config/progression.config.js";
 import { restoreExchange, exchangeEggs } from "./eggExchange.js";
 import { emptySocial, changeSocial, notify } from "./social.js";
 import type { SocialCommand, Deal } from "../../shared/src/protocol.js";
@@ -25,7 +27,7 @@ export const pool = process.env.DATABASE_URL
 	: undefined;
 pool?.on("error", () => console.error("database_connection_error"));
 export class Refusal extends Error {}
-async function transaction<T>(fn: (db: PoolClient) => Promise<T>) {
+export async function transaction<T>(fn: (db: PoolClient) => Promise<T>) {
 	if (!pool) throw Error("Database unavailable");
 	const db = await pool.connect();
 	try {
@@ -71,6 +73,7 @@ export async function authenticate(
 	username: string,
 	password: string,
 	ip: string,
+	admin = false,
 ) {
 	if (!pool) throw Error();
 	limit(`ip:${ip}`, 30);
@@ -120,7 +123,23 @@ export async function authenticate(
 				);
 				await saveResources(db, cid, resources);
 			}
+			// Serialize login with moderation so a concurrent ban cannot leave a live token.
+			const active = await db.query(
+				"SELECT id FROM accounts WHERE id=$1 AND NOT banned AND (suspended_until IS NULL OR suspended_until<=clock_timestamp()) FOR SHARE",
+				[id],
+			);
+			if (!active.rowCount) throw new Refusal("AUTH_FAILED");
 			const token = randomBytes(32).toString("hex");
+			if (admin) {
+				if (type !== "login") throw new Refusal("AUTH_FAILED");
+				await db.query("DELETE FROM admin_sessions WHERE expires_at<=clock_timestamp()");
+				const created = await db.query(
+					"INSERT INTO admin_sessions(token_hash,account_id) SELECT $1,account_id FROM administrators WHERE account_id=$2",
+					[digest(token), id],
+				);
+				if (!created.rowCount) throw new Refusal("AUTH_FAILED");
+				return token;
+			}
 			await db.query(
 				"INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '12 hours')",
 				[digest(token), id],
@@ -131,6 +150,21 @@ export async function authenticate(
 		hashing--;
 	}
 }
+// Only server-validated events reach the journal. Never accept a delta from a client.
+async function postSeals(
+	db: PoolClient,
+	colony: string,
+	kind: "victory" | "weekly" | "purchase" | "sale",
+	reference: string,
+	delta: number,
+) {
+	if (!Number.isSafeInteger(delta) || delta === 0) throw Error("Invalid seal entry");
+	await db.query(
+		"INSERT INTO seal_ledger(colony_id,kind,reference,delta) VALUES($1,$2,$3,$4)",
+		[colony, kind, reference, delta],
+	);
+}
+
 async function saveResources(
 	db: PoolClient,
 	id: string,
@@ -218,6 +252,7 @@ FOR UPDATE OF s,c`,
 
 		const previous = row.produced_at.getTime();
 		const initialBalances = { ...player.resources };
+		const initialSeals = player.exchange.seals;
 		const beforeMotion = JSON.stringify(player.creatures);
 		const nestCount = player.nests.length;
 		const eggCount = player.eggs.length;
@@ -229,6 +264,13 @@ FOR UPDATE OF s,c`,
 			const result = act(player, action, now);
 			if (!result.ok) throw new Refusal("DENIED", { cause: result.message });
 			message = result.message;
+			if (player.exchange.seals !== initialSeals) {
+				if (action.type === "battle" && player.combat.last?.won)
+					await postSeals(db, row.id, "victory", action.encounter, eggMarket.firstWins[action.encounter]);
+				else if (action.type === "claim" && action.goal.startsWith("patrol_"))
+					await postSeals(db, row.id, "weekly", action.goal, weeklyMission.seals);
+				else throw Error("Unexpected seal balance change");
+			}
 		}
 		if (
 			data.exchange?.listings === undefined ||
@@ -317,7 +359,8 @@ async function pairedCommand(
 		actor: ColonyRow,
 		other: ColonyRow | undefined,
 		now: number,
-	) => string,
+		db: PoolClient,
+	) => string | Promise<string>,
 ) {
 	if (target === actor) throw new Refusal("INVALID");
 	return transaction(async (db) => {
@@ -344,7 +387,7 @@ async function pairedCommand(
 			await db.query("SELECT clock_timestamp() AS instant")
 		).rows[0].instant.getTime();
 		for (const row of rows) row.state.social ??= emptySocial();
-		const message = apply(a, b, now);
+		const message = await apply(a, b, now, db);
 		a.state.nextCommand = commandId + 1;
 		for (const row of rows)
 			await db.query(
@@ -385,7 +428,7 @@ export function tradeEggs(
 		actor,
 		commandId,
 		deal.kind === "buy" ? deal.seller : undefined,
-		(a, b, now) => {
+		async (a, b, now, db) => {
 			function side(row: ColonyRow) {
 				row.state.exchange = restoreExchange(
 					row.state.exchange,
@@ -401,12 +444,22 @@ export function tradeEggs(
 					exchange: row.state.exchange,
 				};
 			}
-			const message = exchangeEggs(side(a), b ? side(b) : undefined, deal, now);
+			const buyer = side(a);
+			const seller = b ? side(b) : undefined;
+			const listing = deal.kind === "buy"
+				? seller?.exchange.listings.find((item) => item.id === deal.listing)
+				: undefined;
+			const message = exchangeEggs(buyer, seller, deal, now);
 			if (!message)
 				throw new Refusal("DENIED", {
 					cause:
 						"Confira o anúncio, o saldo, as vagas e os ovos guardados. Ovos em incubação não podem ser negociados.",
 				});
+			if (deal.kind === "buy") {
+				if (!b || !listing) throw Error("Missing sale");
+				await postSeals(db, a.id, "purchase", listing.id, -listing.price);
+				await postSeals(db, b.id, "sale", listing.id, listing.price - listing.fee);
+			}
 			if (b)
 				notify(
 					b.state.social,

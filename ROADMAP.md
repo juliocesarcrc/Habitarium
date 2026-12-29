@@ -149,6 +149,7 @@ Dependências: F06.
 - [x] F07.03 Definir fontes, sumidouros e limites dos recursos.
   - [x] Distinguir cristais renováveis da mina e Selos de Expedição sem regeneração. A primeira vitória em cada encontro concede selos uma única vez por colônia, inclusive para vitórias anteriores. Bosque concede 2, Pântano 3, Serra 5 e Defesa 4. Treinos não rendem selos.
 - [x] F07.04 Implementar missões e eventos configuráveis.
+  - [x] Registrar a Patrulha da semana e resgatar 1 selo e 75 XP uma vez por semana.
 - [x] F07.05 Simular progressão e ajustar custos, taxas e gargalos.
 
 **Aceite (v0.7):** ciclo jogável de coleta, construção, reprodução e evolução; progressão mensurável e sem exploits econômicos conhecidos.
@@ -174,6 +175,7 @@ Dependências: F04, F07, F08.
   - [x] Mostrar ao comprador apenas o preço cheio. Antes de publicar, mostrar ao vendedor a taxa e o valor líquido. Fixar a taxa no anúncio e descontá-la somente na venda. O padrão de `eggMarket.feePercent` é 10%, com dedução arredondada para cima e líquido mínimo de 1 selo.
   - [x] Transferir o ovo, debitar o comprador, creditar o líquido ao vendedor, retirar o anúncio e registrar a operação na mesma transação. Exibir 12 anúncios por página e manter as últimas 20 negociações de cada conta.
 - [x] F09.03 Implementar ranking, chat, bloqueio, denúncia e controles de abuso.
+  - [x] Criar painel administrativo local com permissões, auditoria, concessões, suspensão, banimento e reativação.
   - [x] Consultar as 20 primeiras colônias por nível e XP, incluindo contas offline.
   - [x] Entregar mensagens de chat ao vivo a sessões válidas, com limites por conta e bloqueios persistentes.
   - [x] Registrar denúncias de jogadores e mensagens com validação de autoria e entrega, sem punição automática.
@@ -182,6 +184,8 @@ Dependências: F04, F07, F08.
   - [ ] Medir desempenho e verificar navegação por toque em dispositivo móvel físico.
   - [ ] Confirmar acesso a partir de outro dispositivo físico da mesma sub-rede.
 - [ ] F09.05 Corrigir falhas críticas e balancear economia, genética e combate.
+  - [x] Registrar créditos e débitos em histórico separado e conferir o saldo ao confirmar a transação.
+  - [ ] Antes da venda de selos, separar permissões do banco, integrar um provedor com confirmação e crédito único por pagamento, definir estornos e distinguir selos pagos dos ganhos.
   - [ ] Avaliar se a retirada de selos pelas taxas reduz demais o volume de compras, especialmente nos anúncios de baixo valor e após as quatro primeiras vitórias.
 - [ ] F09.06 Consolidar contratos de assets, dimensões, pontos de ancoragem e estados de animação.
   - [ ] Revisar as licenças dos demais assets, medir carregamento, memória e desempenho e avaliar a transição da música por escuta.
@@ -890,6 +894,25 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 #### 28/12/2026 — F10.05, raridade nos seletores de fusão
 
 - Incluída a raridade entre o número e a classe na seleção e na lista de opções. Build, tipos e lint passaram. O Edge confirmou os dois seletores e a quebra de linha com cinco afinidades.
+
+#### 29/12/2026 — F07.04, Patrulha da semana
+
+- Vitória em dois encontros diferentes em cada um de três dias, inclusive treinos. Renovação segunda às 00h de Brasília. O cartão em Progresso da colônia mostra os contadores e permite resgatar 1 selo e 75 XP.
+- Build, tipos, lint e 13 testes de progressão e combate passaram. Verificados a virada de semana, o resgate único, a restauração via JSON e o cartão no Edge com dados temporários. Sem teste de integração PostgreSQL neste incremento.
+
+#### 29/12/2026 — F09.02, proteção dos selos
+
+- A migração 003 registra o saldo de abertura e cria um histórico separado para as recompensas e o mercado. O PostgreSQL recusa divergências nos dois sentidos e transferências incompletas. Pagamentos reais permanecem desativados.
+- Build, tipos, lint, 42 testes de jogo e três testes PostgreSQL em banco temporário passaram. Cobertos alteração direta, duplicação, resgate semanal, concorrência, reversão de venda e migração de dados antigos. Migração local aplicada, saldos preservados e zero divergências. Servidor reiniciado com HTTP 200.
+
+#### 29/12/2026 — F09.03, administração local
+
+- Adicionados /admin, a migração 004 e o comando local para conceder e remover privilégios de várias contas. As sessões de administração duram 30 minutos e são independentes do jogo. O painel permite consultar denúncias e extratos, conceder selos, ovos e criaturas e bloquear ou reativar contas.
+- Build, tipos, lint, 32 testes de jogo e genética e quatro testes PostgreSQL passaram. O Edge abriu o painel com dados fictícios e confirmou a revisão de uma concessão. No banco local, aplicada a migração e autorizada a conta indicada pelo usuário. Servidor reiniciado, página HTTP 200 e consulta sem sessão HTTP 401. Nenhuma concessão ou punição foi realizada no jogo local.
+
+#### 29/12/2026 — F09.03, catálogo administrativo
+
+- [x] Ordenar as espécies de ovos e criaturas de comum a lendária, com nomes em ordem alfabética dentro de cada raridade. Build, tipos, lint e teste de integração do painel passaram.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

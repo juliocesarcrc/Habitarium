@@ -26,6 +26,14 @@ export const goals = [
 	},
 ];
 
+export const weeklyMission = {
+	title: "Patrulha da semana",
+	days: 3,
+	encounters: 2,
+	seals: 1,
+	xp: 75,
+};
+
 export const missions = [
 	{ id: "birth", title: "Choque um ovo", method: "breed", xp: 55 },
 	{ id: "fusion", title: "Faça uma fusão", method: "fuse", xp: 35 },

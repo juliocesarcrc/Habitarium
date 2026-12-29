@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minimun · Administração</title>
+<link rel="stylesheet" href="/admin/style.css">
+<script type="module" src="/admin/page.js"></script>
+</head>
+<body>
+<header><nav><b><i>✦</i> MINIMUN</b><span>Administração</span><a href="/">Voltar ao jogo</a><button id="logout" hidden>Sair</button></nav></header>
+<main>
+<p role="status" id="message" hidden></p>
+<form id="login" class="panel">
+<small>ACESSO LOCAL</small><h1>Painel administrativo</h1>
+<label>Usuário<input name="username" required autocomplete="username" maxlength="32"></label>
+<label>Senha<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label>
+<button class="primary">Entrar no painel</button>
+</form>
+<div id="dashboard" hidden>
+<div class="line"><h1>Visão geral</h1><span id="operator"></span><button id="refresh">Atualizar</button></div>
+<div id="stats"></div>
+<div class="layout">
+<aside class="panel">
+<h2>Contas e colônias</h2>
+<form id="search"><input id="query" type="search" aria-label="Buscar usuário ou colônia" placeholder="Usuário, colônia ou ID" maxlength="40"><button>Buscar</button></form>
+<div id="players"></div>
+<div class="line"><button id="prev">Anterior</button><span id="page"></span><button id="next">Próxima</button></div>
+</aside>
+<section id="profile" class="panel">
+<div class="line"><h2 id="name"></h2><span id="status"></span></div>
+<p id="identifier"></p>
+<div id="balances"></div>
+<form id="action">
+<h3>Administrar colônia</h3>
+<div class="fields">
+<label>Ação<select id="kind"></select></label>
+<label id="amount">Quantidade<input id="quantity" type="number" min="1" value="1" required></label>
+<label id="duration">Duração em horas<input id="hours" type="number" min="1" max="8760" value="24" required></label>
+</div>
+<label id="choose">Espécie<select id="species"></select></label>
+<label>Motivo<input id="reason" placeholder="Descreva o motivo para o histórico" required minlength="3" maxlength="250"></label>
+<div class="line"><span id="hint"></span><button class="primary" id="review">Revisar ação</button></div>
+</form>
+<details open><summary>Histórico administrativo</summary><div id="history"></div></details>
+<details><summary id="reportTitle">Denúncias</summary><div id="reports"></div></details>
+<details><summary>Extrato de selos</summary><div id="ledger"></div></details>
+</section>
+</div>
+</div>
+</main>
+<dialog id="confirm" aria-labelledby="confirmTitle"><h2 id="confirmTitle">Confirmar ação</h2><p id="summary"></p><p id="justification"></p><div class="line"><button id="cancel">Cancelar</button><button id="execute" class="primary">Confirmar</button></div></dialog>
+</body></html>

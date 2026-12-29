@@ -70,6 +70,7 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 .goal{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#f3f8f6;padding:12px;border-radius:12px;font-size:13px}
 .goal button{margin-top:auto}
 .goal button:disabled{color:#496459;background:#e1ede6;opacity:1}
+#goals .goal small{white-space:pre-line;line-height:1.55}
 .goal small{color:#496459;font-size:12px}
 #squad{min-width:0;margin:0;padding:6px;border:1px solid #b8d5c8;border-radius:12px}
 #squad legend{font-weight:700;padding:0 6px}

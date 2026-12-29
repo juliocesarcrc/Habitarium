@@ -1,3 +1,4 @@
+import { progressionView } from "../dist/server/src/progression.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { act, newPlayer, settle } from "../dist/server/src/game.js";
@@ -217,4 +218,56 @@ test("reprodutor evolui até N3 sem receber tarefas nem mudar de profissão", ()
 				second: p.creatures[0].id,
 			}).ok,
 	);
+});
+
+test("Patrulha exige encontros distintos em três dias e paga uma vez por semana", () => {
+	let p = newPlayer("1", "Ana");
+	const team = p.creatures.map((c) => c.id);
+	for (const c of p.creatures.slice(0, 2)) c.level = 2;
+	const monday = Date.parse("2026-12-28T03:00:00Z");
+	const day = 86400000;
+	const weekly = (at) => progressionView(p, at).weekly;
+	const fight = (encounter, at, ids = team) => {
+		assert.ok(act(p, { type: "battle", encounter, team: ids }, at).ok);
+	};
+	const claim = { type: "claim", goal: weekly(monday).id };
+	assert.ok(accountRequest.safeParse({ v: 1, type: "action", action: claim, commandId: 1 }).success);
+	fight("grove", monday, [team[0]]);
+	assert.deepEqual(weekly(monday).today, []);
+	fight("grove", monday);
+	fight("grove", monday);
+	assert.deepEqual(weekly(monday).today, ["grove"]);
+	fight("marsh", monday);
+	fight("ridge", monday);
+	assert.equal(weekly(monday).daysDone, 1);
+	assert.deepEqual(weekly(monday + day).today, []);
+	assert.equal(act(p, claim, monday + day).ok, false);
+	for (const offset of [2, 6]) {
+		const now = monday + offset * day;
+		fight("marsh", now);
+		fight("grove", now);
+	}
+	const reset = monday + 7 * day;
+	const last = reset - 1;
+	assert.equal(weekly(last).daysDone, 3);
+	assert.equal(weekly(last).completed, true);
+	const before = p.exchange.seals;
+	const xp = p.xp;
+	assert.ok(act(p, claim, last).ok);
+	assert.equal(p.exchange.seals, before + 1);
+	assert.equal(p.level, 2);
+	assert.equal(p.xp, xp + 75 - 100);
+	p = JSON.parse(JSON.stringify(p));
+	assert.equal(act(p, claim, last).ok, false);
+	assert.equal(weekly(reset).claimed, false);
+	assert.equal(weekly(reset).daysDone, 0);
+	assert.notEqual(weekly(reset).id, claim.goal);
+	for (let i = 0; i < 3; i++) {
+		fight("grove", reset + i * day);
+		fight("marsh", reset + i * day);
+	}
+	const now = reset + 2 * day;
+	assert.equal(act(p, claim, now).ok, false);
+	assert.ok(act(p, { type: "claim", goal: weekly(now).id }, now).ok);
+	assert.equal(p.exchange.seals, before + 2);
 });
