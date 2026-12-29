@@ -348,6 +348,8 @@ Se o resultado for comum, dois pais comuns passam a espécie com chances iguais.
 | Épica | 1% | Ametilo, Violeta, Noctis ou Nébul | 10 min |
 | Lendária | 0,02% | Estelisco, Solário, Aurora ou Auréol | 15 min |
 
+Na **mochila**, selecione um ovo com status **Guardado** e clique em **Excluir ovo**. Confira o número e a raridade, marque a confirmação e clique em **Excluir definitivamente**. A exclusão libera uma vaga e não devolve materiais ou selos. Ovos anunciados, em incubação ou ainda no ninho não podem ser excluídos.
+
 Ovos guardados não têm prazo de eclosão. Para abrir o **Mercado de ovos**, clique no ícone de loja abaixo da mochila, à direita do mapa. A janela reúne saldo, ofertas, anúncios próprios e últimas negociações. Para vender, abra **Vender um ovo**, selecione o ícone do ovo na grade e defina o preço total em Selos de Expedição. A numeração corresponde à da mochila. Em **Meus anúncios**, cada cartão mostra a raridade, o preço, a taxa, o valor líquido e o botão **Retirar anúncio**. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
 
 **Patrulha da semana.** Em **Exploração e defesa**, vença dois encontros diferentes no mesmo dia, em três dias da semana. Os dias podem ser alternados. Vitórias em treino contam, inclusive nos mesmos encontros em dias diferentes. Com a equipe inicial, evoluir os dois trabalhadores para N2 ajuda a vencer o Bosque e o Pântano. Resgate **1 Selo de Expedição e 75 XP** no pergaminho **Progresso da colônia** antes da renovação de segunda-feira às 00h de Brasília. O progresso e a recompensa pendente expiram nessa hora.

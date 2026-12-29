@@ -349,14 +349,25 @@
     <p id="egg-summary"></p>
     <div id="egg-slots" role="group" aria-label="Ovos da colônia"></div>
     <div id="egg-detail" role="status"></div>
+    <button type="button" id="delete-egg" class="primary full cancel-action" aria-haspopup="dialog" hidden>Excluir ovo</button>
     <div id="egg-nests" hidden></div>
     <p id="egg-housing" hidden>Sem vagas. Construa ou melhore uma casa.</p>
+  </dialog>
+  <dialog id="delete-egg-dialog" aria-labelledby="delete-egg-title" aria-describedby="delete-egg-warning">
+    <h2 id="delete-egg-title">Excluir ovo?</h2>
+    <div id="delete-egg-preview"></div>
+    <p id="delete-egg-warning">O ovo será removido permanentemente. Você não receberá materiais nem selos de volta.</p>
+    <label><input type="checkbox" id="delete-egg-consent"> Entendo que não poderei recuperar este ovo.</label>
+    <div class="action-row">
+      <button type="button" id="keep-egg" class="primary" autofocus>Cancelar</button>
+      <button type="button" id="confirm-delete-egg" class="primary" disabled>Excluir definitivamente</button>
+    </div>
   </dialog>
   <dialog id="fusion-dialog" class="side-card" aria-labelledby="fusion-title">
     <h2 id="fusion-title">Fusão de criaturas</h2>
     <div class="pair-fields">
-      <label>Primeira criatura<span class="fusion-picker"><select id="fusion-a"></select></span></label>
-      <label>Segunda criatura<span class="fusion-picker"><select id="fusion-b"></select></span></label>
+      <label>Primeira criatura<span class="creature-picker"><select id="fusion-a"></select></span></label>
+      <label>Segunda criatura<span class="creature-picker"><select id="fusion-b"></select></span></label>
     </div>
     <div id="fusion-odds" role="group" aria-label="Resultados possíveis"></div>
     <p id="fusion-inheritance"></p>
@@ -407,8 +418,8 @@
     <div id="nest-parents" hidden>
       <button id="nest-back" type="button">‹ Voltar ao ninho</button>
       <div class="pair-fields">
-        <label>Primeiro progenitor<select id="parent-a"></select></label>
-        <label>Segundo progenitor<select id="parent-b"></select></label>
+        <label>Primeiro progenitor<span class="creature-picker"><select id="parent-a"></select></span></label>
+        <label>Segundo progenitor<span class="creature-picker"><select id="parent-b"></select></span></label>
       </div>
       <p id="generation"></p>
       <details><summary>Chances e incubação</summary><div id="odds"></div></details>

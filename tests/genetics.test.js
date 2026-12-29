@@ -786,3 +786,30 @@ test("fusão aplica 75% por afinidade e mantém o histórico das criaturas consu
 		assert.ok(act(saved, {type: "claim", goal: "evolution"}).ok);
 	}
 });
+
+test("exclusão exige confirmação e só remove o ovo guardado da própria mochila", () => {
+	const p = newPlayer("1", "Ana");
+	const makeEgg = () => egg(p.creatures[0], p.creatures[2], 0, 1, () => 0);
+	const stored = makeEgg(), listed = makeEgg(), incubating = makeEgg(), pending = makeEgg();
+	p.eggs.push(stored, listed, incubating);
+	p.nests.push({ ...nest, egg: pending, breeders: [], finishesAt: 60000 });
+	assert.ok(exchangeEggs(p, undefined, { kind:"list", egg:listed.id, price:2, fee:1 }, 0));
+	assert.ok(act(p, { type:"incubate", ...incubator, egg:incubating.id }, 1).ok);
+	const before = structuredClone(p);
+	const remove = { type:"deleteEgg", egg:stored.id, confirmed:true };
+	const valid = (action) => accountRequest.safeParse({ v:1, type:"action", commandId:p.nextCommand, action }).success;
+	assert.ok(valid(remove));
+	for (const confirmed of [false, undefined]) {
+		assert.ok(!valid({...remove, confirmed}));
+		assert.ok(!act(p, {...remove, confirmed}).ok);
+	}
+	for (const other of [listed, incubating, pending, makeEgg()])
+		assert.ok(!act(p, {...remove, egg:other.id}).ok);
+	assert.deepEqual(p, before);
+	assert.ok(act(p, remove).ok);
+	assert.ok(!act(p, remove).ok);
+	assert.deepEqual(p.eggs, before.eggs.slice(1));
+	assert.deepEqual(p.nests,before.nests);
+	assert.deepEqual(p.exchange,before.exchange);
+	assert.deepEqual(p.resources,before.resources);
+});

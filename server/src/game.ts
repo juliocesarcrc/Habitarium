@@ -100,7 +100,16 @@ export function act(
 	roll: Roll = randomInt,
 ): { ok: boolean; message: string | undefined } {
 	let message: string | undefined;
-	if (action.type === "incubate") {
+	if (action.type === "deleteEgg") {
+		const index = p.eggs.findIndex((e) => e.id === action.egg);
+		const egg = p.eggs[index];
+		if (action.confirmed !== true || !egg || egg.readyAt !== null || egg.incubator)
+			return reject("Confirme a exclusão de um ovo guardado.");
+		if (p.exchange.listings.some((offer) => offer.egg === egg.id))
+			return reject("Retire o anúncio antes de excluir o ovo.");
+		p.eggs.splice(index, 1);
+		message = "Ovo excluído. Uma vaga foi liberada.";
+	} else if (action.type === "incubate") {
 		if (
 			!p.buildings.some(
 				(b) => b.type === "incubadora" && sameSite(b, action),

@@ -148,19 +148,30 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 .egg-slot .slot-number{position:absolute;left:5px;top:4px;font-size:10px}
 #egg-detail{background:#edf6f1;border-radius:12px;padding:12px;margin-top:12px;line-height:1.5}
 #egg-detail strong{display:block}
+#delete-egg[hidden]{display:none}
+#delete-egg-dialog{width:min(390px,94vw);border:1px solid #d6e5dd;border-radius:16px;padding:20px;color:#233f42;font-size:14px}
+#delete-egg-dialog::backdrop{background:#1237}
+#delete-egg-title{margin:0 0 12px;font-size:18px}
+#delete-egg-preview,#delete-egg-dialog label{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#edf6f1;font-weight:800}
+#delete-egg-dialog label{background:#fff4f4;color:#672828;cursor:pointer;font-weight:600}
+#delete-egg-consent{flex:none;width:18px;height:18px;accent-color:#a13636}
+#delete-egg-dialog .action-row{margin-top:16px}
+#delete-egg-dialog button{flex:auto}
+#confirm-delete-egg{background:#a13636}
+#confirm-delete-egg:disabled{background:#f1e4e4;color:#785757;cursor:default}
 #egg-nests,#egg-housing{margin:12px 0 0;font-size:13px;line-height:1.6}
 #egg-nests strong{display:block}
 :is(#worker-panel,#egg-inventory,#egg-trades,#bestiary-dialog,#guide,#build-dialog,#missions-dialog,#research-dialog,#expedition)::backdrop,#fusion-dialog::backdrop{background:#1237}
-.fusion-picker{display:flex;align-items:center;gap:6px;margin-top:4px;padding:4px 8px;background:white;border:1px solid #bfd9cc;border-radius:9px}
-.fusion-picker:focus-within{outline:2px solid #317b5a}
-.fusion-picker .sprite{margin:0}
-.fusion-picker select{min-width:0;min-height:42px;margin:0;padding:4px 0;border:0;outline:none;text-overflow:ellipsis}
+.creature-picker{display:flex;align-items:center;gap:6px;margin-top:4px;padding:4px 8px;background:white;border:1px solid #bfd9cc;border-radius:9px}
+.creature-picker:focus-within{outline:2px solid #317b5a}
+.creature-picker .sprite{margin:0}
+.creature-picker select{font:12px Nunito,sans-serif;min-width:0;min-height:42px;margin:0;padding:4px 0;border:0;outline:none;text-overflow:ellipsis}
 @supports (appearance:base-select){
-  .fusion-picker select,.fusion-picker select::picker(select){appearance:base-select}
-  .fusion-picker select{display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:normal;overflow-wrap:anywhere;text-align:left}
-  .fusion-picker select::picker(select){border:1px solid #bfd9cc;border-radius:9px;max-width:90vw;max-height:45vh}
-  .fusion-picker option{display:flex;align-items:center;gap:8px;padding:6px 10px;white-space:normal;cursor:pointer}
-  .fusion-picker option:checked{background:#e1f1e7;color:#226b48}
+  .creature-picker select,.creature-picker select::picker(select){appearance:base-select}
+  .creature-picker select{display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+  .creature-picker select::picker(select){border:1px solid #bfd9cc;border-radius:9px;max-width:90vw;max-height:45vh}
+  .creature-picker option{display:flex;align-items:center;gap:8px;padding:6px 10px;white-space:normal;cursor:pointer}
+  .creature-picker option:checked{background:#e1f1e7;color:#226b48}
 }
 #fusion-odds:not(:empty){margin:12px 0 4px;border-top:1px solid #e1ebe6}
 #fusion-odds summary{cursor:pointer;color:#226b48;padding:8px 4px;font-weight:800;border-bottom:1px solid #e1ebe6}

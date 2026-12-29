@@ -173,6 +173,7 @@ const {
 		element("chat-lines").replaceChildren();
 		element("report-dialog").close();
 		element("fusion-dialog").close();
+		element("delete-egg-dialog").close();
 		element("egg-inventory").close();
 		bestiaryDialog.close();
 		expeditionDialog.close();
@@ -1334,6 +1335,7 @@ for (const dialog of [
 	creatureMenu,
 	element("fusion-dialog"),
 	element("egg-inventory"),
+	element("delete-egg-dialog"),
 	element("egg-trades"),
 ])
 	dialog.addEventListener("click", (e) => {
@@ -1803,9 +1805,7 @@ function choosePair(prefix, preferred) {
 		const name = `${species?.name || c.species} #${i + 1}`;
 		const role = `(${c.role})`;
 		const affinity = c.affinities?.length ? affinitySummary(c) : "";
-		const label = prefix === "fusion"
-			? [name, species?.rarity, role, affinity].filter(Boolean).join(" - ")
-			: `${name} ${role}${affinity ? ` · ${affinity}` : ""}`;
+		const label = [name, species?.rarity, role, affinity].filter(Boolean).join(" - ");
 		return [[c.id, label]];
 	});
 	tradeChoices(first, choices, "Sem criaturas livres");
@@ -1825,7 +1825,7 @@ function openFusion(preferred) {
 	showFusion();
 	element("fusion-dialog").showModal();
 }
-function fusionSelection(id) {
+function creatureSelection(id) {
 	const select = element(id);
 	const selected = state.creatures.find((c) => c.id === select.value);
 	const picker = select.parentElement;
@@ -1884,8 +1884,8 @@ function showRandomFusion(odds, rules, a, b) {
 }
 function showFusion() {
 	choosePair("fusion");
-	const a = fusionSelection("fusion-a");
-	const b = fusionSelection("fusion-b");
+	const a = creatureSelection("fusion-a");
+	const b = creatureSelection("fusion-b");
 	const { rules, fusionCost } = state.genetics;
 	const valid = !!a && !!b && a !== b;
 	const reason =
@@ -2017,8 +2017,8 @@ function renderEggOdds(a, b, rules) {
 }
 function showChances(nest) {
 	if (!nest) return;
-	const a = state.creatures.find((c) => c.id === element("parent-a").value);
-	const b = state.creatures.find((c) => c.id === element("parent-b").value);
+	const a = creatureSelection("parent-a");
+	const b = creatureSelection("parent-b");
 	const { rules } = state.genetics;
 	if (!a || !b) {
 		element("breed").disabled = true;
@@ -2056,6 +2056,36 @@ function showChances(nest) {
 }
 let selectedEggId = null;
 const inventory = element("egg-inventory");
+const deleteDialog = element("delete-egg-dialog");
+const consent = element("delete-egg-consent");
+const confirmDelete = element("confirm-delete-egg");
+let pendingDeletion = null;
+function canDeleteEgg(egg) {
+	return egg?.readyAt === null && !egg.incubator &&
+		!state.exchange.listings.some((offer) => offer.egg === egg.id);
+}
+element("delete-egg").onclick = () => {
+	const index = state.eggs.findIndex((egg) => egg.id === selectedEggId);
+	const egg = state.eggs[index];
+	if (!inventory.open || !canDeleteEgg(egg)) return;
+	pendingDeletion = { id: egg.id, index };
+	consent.checked = false;
+	confirmDelete.disabled = true;
+	element("delete-egg-preview").replaceChildren(
+		badge("eggs", egg.rarity, 46) ?? "🥚",
+		`Ovo #${index + 1} · ${egg.rarity}`,
+	);
+	deleteDialog.showModal();
+};
+consent.onchange = () => { confirmDelete.disabled = !consent.checked; };
+element("keep-egg").onclick = () => deleteDialog.close();
+confirmDelete.onclick = () => {
+	if (!deleteDialog.open || !consent.checked || !pendingDeletion) return;
+	const { id, index } = pendingDeletion;
+	deleteDialog.close();
+	if (inventory.open && state.eggs[index]?.id === id && canDeleteEgg(state.eggs[index]))
+		sendAction({ type: "deleteEgg", egg: id, confirmed: true });
+};
 element("open-eggs").onclick = () => {
 	inventory.showModal();
 	renderEggs();
@@ -2102,6 +2132,9 @@ function renderEggs() {
 	const index = Math.max(0, selected);
 	const current = state.eggs[index];
 	selectedEggId = current?.id ?? null;
+	element("delete-egg").hidden = !canDeleteEgg(current);
+	if (deleteDialog.open && (pendingDeletion?.id !== selectedEggId ||
+		pendingDeletion.index !== index || !canDeleteEgg(current))) deleteDialog.close();
 	const status = (egg) =>
 		egg.readyAt !== null
 			? "Incubando"
@@ -2131,7 +2164,7 @@ function renderEggs() {
 		if (current.readyAt !== null) {
 			hint = `Em incubação até ${clockTime(current.readyAt)}. Troca bloqueada.`;
 		} else if (listed.has(current.id)) {
-			hint = "Anunciado. Retire o ovo do mercado para incubar.";
+			hint = "Anunciado. Retire o anúncio para incubar ou excluir o ovo.";
 		} else {
 			const minutes = state.genetics.rules.incubationMs[current.rarity] / 60000;
 			hint = `Incubação de ${minutes.toLocaleString("pt-BR")} min. Selecione uma incubadora no mapa.`;

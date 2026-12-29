@@ -22,6 +22,11 @@ const action = z.discriminatedUnion("type", [
 		y: coordinate,
 	}),
 	z.strictObject({
+		type: z.literal("deleteEgg"),
+		egg: z.uuid(),
+		confirmed: z.literal(true),
+	}),
+	z.strictObject({
 		type: z.literal("incubate"),
 		egg: z.uuid(),
 		x: coordinate,

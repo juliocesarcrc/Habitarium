@@ -914,5 +914,13 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 
 - [x] Ordenar as espécies de ovos e criaturas de comum a lendária, com nomes em ordem alfabética dentro de cada raridade. Build, tipos, lint e teste de integração do painel passaram.
 
+#### 29/12/2026 — F10.05, seletores do ninho
+
+- [x] Usar nos dois campos de progenitores os retratos e rótulos da fusão. Mantidas as regras de reprodução e a disposição vertical. Build, tipos, lint e 29 testes de genética passaram. No Edge, conferidos os retratos, o bloqueio sem reprodutor e o envio do par escolhido em uma colônia temporária.
+
+#### 29/12/2026 — F10.05, exclusão de ovos na mochila
+
+- [x] Permitir exclusão individual apenas de ovos guardados, com confirmação explícita e validação no servidor. Build, tipos, lint e 30 testes de genética passaram. No Edge, verificados o cancelamento, a confirmação e o bloqueio quando o ovo é anunciado durante a confirmação, com dados simulados.
+
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.
