@@ -108,14 +108,13 @@ Dependências: F03–F04.
   - [ ] Melhoria futura — substituir as 14 variantes provisórias conforme o [plano de arte](docs/artes-classes.md).
   - [x] Documentar configuração, módulos, fluxos e manutenção em [SISTEMA.md](docs/SISTEMA.md).
   - [x] Reunir os nove arquivos de configuração em [server/src/config/](server/src/config/) e atualizar imports, testes e documentação.
-  - [x] Aplicar a soma das raridades dos pais nas chances de fusão e na prévia.
-  - [x] Centralizar chances por raridade, custo, construção e XP em [fusion.config.ts](server/src/config/fusion.config.ts), aceitando os pais em qualquer ordem.
   - [x] Mostrar décimos no contador de tarefas apenas abaixo de um segundo.
   - [x] Exibir ícones e quantidades positivas no menu do depósito e no painel de criaturas.
   - [x] Separar estoque local e saldo disponível, transportar ao centro com carregadores e trabalhadores e exibir progresso por nível.
   - [x] Descarregar nos depósitos secundários em dois segundos após a chegada.
   - [x] Mostrar o progresso da coleta e descarregar no centro em um segundo após a chegada.
-  - [x] Descartar carga sem espaço, respeitar a nova ordem e trocar de recurso quando o estoque encher.
+  - [x] Descartar carga recém-coletada sem espaço, respeitar a nova ordem e trocar de recurso quando o estoque encher.
+  - [x] Preservar a carga retirada de depósitos e permitir a devolução quando outro material puder ser transportado.
 - [x] F05.05 Implementar limites populacionais, alojamento e comportamento ocioso.
 - [x] F05.06 Integrar simulação online/offline sem contabilizar produção duas vezes.
 
@@ -126,6 +125,7 @@ Dependências: F05.
 - [x] F06.01 Definir catálogo de espécies, genes, compatibilidades e regras de herança em dados versionados.
   - [x] Sortear afinidades individuais por herança e mutação e aplicar o bônus de material à coleta, mineração e transporte.
 - [x] F06.02 Separar criação, armazenamento, incubação manual e eclosão dos ovos.
+  - [x] Validar `deleteEgg` por ID, propriedade, confirmação explícita, ausência de incubação e de anúncio. Liberar uma vaga sem reembolso.
   - [x] Usar um ninho por geração, reservar vaga, manter os reprodutores no local e calcular a duração pela raridade dos dois pais e pelo desconto do nível do ninho.
   - [x] Sortear a espécie no servidor e revelar a raridade ao concluir a geração. O ovo guardado mantém a vaga e pode permanecer sem prazo, inclusive offline.
   - [x] Selecionar um ovo guardado ao clicar em uma incubadora livre e aplicar na eclosão a classe fixa da espécie, inclusive em ovos anteriores à v6.
@@ -133,6 +133,7 @@ Dependências: F05.
   - [x] Aplicar os tempos de `egg.incubationSeconds` em [reproduction.config.ts](server/src/config/reproduction.config.ts). Comum leva 1 minuto, incomum 2, rara 5 e lendária 15. A faixa épica de 10 minutos se aplica ao Ametilo desde a v7.
 - [x] F06.03 Implementar fusão aleatória por raridade, com herança genética e mutações.
   - [x] Consumir os dois pais mediante confirmação, liberar uma vaga e configurar separadamente herança e distribuição por raridade.
+  - [x] Usar a soma das raridades dos pais na prévia e no sorteio, com espécies equiprováveis dentro de cada faixa. Centralizar pesos, custo, construção exigida e XP em [fusion.config.ts](server/src/config/fusion.config.ts).
 - [x] F06.04 Definir probabilidades configuráveis de raridade; validar normalização e combinações impossíveis.
   - [x] Aumentar proporcionalmente as chances superiores pela raridade de ambos os pais e exibir a prévia.
   - [x] Configurar em arquivo próprio as chances de ovos de dois progenitores comuns e integrar a espécie épica.
@@ -145,11 +146,11 @@ Dependências: F05.
 ### F07 — Progressão e economia avançada (P2)
 Dependências: F06.
 - [x] F07.01 Implementar XP, níveis, objetivos e desbloqueios.
-- [x] F07.02 Implementar pesquisa, evolução de trabalhadores e reprodutores e melhorias de edifícios.
+- [x] F07.02 Implementar pesquisa, evolução de trabalhadores, carregadores e reprodutores e melhorias de edifícios.
 - [x] F07.03 Definir fontes, sumidouros e limites dos recursos.
-  - [x] Distinguir cristais renováveis da mina e Selos de Expedição sem regeneração. A primeira vitória em cada encontro concede selos uma única vez por colônia, inclusive para vitórias anteriores. Bosque concede 2, Pântano 3, Serra 5 e Defesa 4. Treinos não rendem selos.
+  - [x] Distinguir cristais renováveis da mina e Selos de Expedição sem regeneração. A primeira vitória em cada encontro concede selos uma única vez por colônia, inclusive para vitórias anteriores. Bosque concede 2, Pântano 3, Serra 5 e Defesa 4. Vitórias em treino contam para a Patrulha da semana sem repetir o prêmio direto.
 - [x] F07.04 Implementar missões e eventos configuráveis.
-  - [x] Registrar a Patrulha da semana e resgatar 1 selo e 75 XP uma vez por semana.
+  - [x] Exigir dois encontros distintos por dia em três dias, permitir o resgate de 1 selo e 75 XP e renovar a Patrulha toda segunda às 00h de Brasília.
 - [x] F07.05 Simular progressão e ajustar custos, taxas e gargalos.
 
 **Aceite (v0.7):** ciclo jogável de coleta, construção, reprodução e evolução; progressão mensurável e sem exploits econômicos conhecidos.
@@ -171,7 +172,7 @@ Dependências: F04, F07, F08.
   - [x] Exibir amigos online e offline. Manter visitas temporárias com autorização explícita e encerrar o acesso nos dois sentidos ao remover a amizade.
 - [x] F09.02 Implementar o mercado de ovos guardados por Selos de Expedição, em substituição à troca direta entre jogadores.
   - [x] Permitir que o vendedor defina o preço inteiro, publique até 10 anúncios e os retire sem custo. Os anúncios continuam ativos com o vendedor offline. Para incubar um ovo anunciado, o dono precisa retirar o anúncio.
-  - [x] Excluir ovos em incubação, trabalhadores, reprodutores e guerreiros. O comprador precisa de saldo e vaga livre e recebe o ovo guardado, com identidade e genética preservadas.
+  - [x] Restringir a venda a ovos guardados. Todas as classes de criaturas ficam fora do mercado. O comprador precisa de saldo e vaga livre e recebe o ovo guardado, com identidade e genética preservadas.
   - [x] Mostrar ao comprador apenas o preço cheio. Antes de publicar, mostrar ao vendedor a taxa e o valor líquido. Fixar a taxa no anúncio e descontá-la somente na venda. O padrão de `eggMarket.feePercent` é 10%, com dedução arredondada para cima e líquido mínimo de 1 selo.
   - [x] Transferir o ovo, debitar o comprador, creditar o líquido ao vendedor, retirar o anúncio e registrar a operação na mesma transação. Exibir 12 anúncios por página e manter as últimas 20 negociações de cada conta.
 - [x] F09.03 Implementar ranking, chat, bloqueio, denúncia e controles de abuso.
@@ -218,7 +219,8 @@ Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verifi
   - [x] Registrar a distribuição livre de Astounding Habitarium conforme informação do usuário.
   - [x] Substituir definitivamente a gravação de 48 s do Sound por Astounding Habitarium.
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
-  - [x] Mostrar retratos e raridade ao lado dos nomes nos dois seletores de fusão.
+  - [x] Mostrar retratos, nome, número, raridade, classe e afinidades nos seletores de pais do ninho e da fusão.
+  - [x] Oferecer exclusão individual somente na mochila para ovos guardados, com prévia, caixa de confirmação e cancelamento.
   - [x] Adotar Minimun como nome do jogo na interface, no pacote e na documentação.
   - [ ] Refazer a interface para reduzir o excesso de informações na tela.
   - [x] Integrar nível, XP e barra de progresso à borda inferior do mapa.
@@ -289,9 +291,13 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 | Automação | A fila da mina permite coleta temporária. Transportadores consideram o espaço reservado por cargas em trânsito. A espera recupera energia. |
 | Criaturas | 22 espécies em quatro classes. O menu mostra atributos, bônus por gene e afinidades de material. Bjorn é o segundo carregador raro. |
 | Reprodução | Cinco resultados raros equiprováveis. Com dois pais comuns, cada espécie rara representa 1% de todos os ovos. |
+| Mochila | Ovos guardados podem ser excluídos mediante confirmação. Anúncios, incubação e geração bloqueiam a exclusão. |
+| Fusão | Consome dois pais e gera um indivíduo N1. A chance de rara ou superior varia de 35% a 92%. Cada afinidade parental tem 75% de chance de transmissão. |
+| Economia | Patrulha semanal de 1 selo e 75 XP. Contas persistentes têm extrato e conciliação de selos. A compra com dinheiro real segue desativada. |
+| Administração | Painel local com concessões, suspensão, banimento, reativação e histórico de ações. |
 | Manutenção | Nove arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
 
-Antes da F11, permanecem abertas a validação em dispositivo físico e rede local (F09.04), a revisão de balanceamento (F09.05) e a revisão dos recursos visuais e sonoros (F09.06). O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
+Antes da F11, permanecem abertas a validação em dispositivo físico e rede local (F09.04), a revisão de balanceamento (F09.05) e a revisão dos recursos visuais e sonoros (F09.06). O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
 
 ### Histórico de execução
 
@@ -921,6 +927,10 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 #### 29/12/2026 — F10.05, exclusão de ovos na mochila
 
 - [x] Permitir exclusão individual apenas de ovos guardados, com confirmação explícita e validação no servidor. Build, tipos, lint e 30 testes de genética passaram. No Edge, verificados o cancelamento, a confirmação e o bloqueio quando o ovo é anunciado durante a confirmação, com dados simulados.
+
+#### 29/12/2026 — Revisão da documentação do protótipo 0.7
+
+- [x] Atualizar [README](README.md), [GDD](GDD.md), [SISTEMA](docs/SISTEMA.md) e os checklists deste roadmap. Conferir as regras de energia, afinidades, reprodução, exclusão de ovos, Patrulha da semana, selos e administração. Verificados os links locais, as tabelas e `git diff --check`. A revisão é documental e mantém a F10.05 aberta.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

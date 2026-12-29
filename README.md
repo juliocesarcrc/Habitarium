@@ -37,9 +37,9 @@ A colônia tem mapa isométrico procedural, sete construções disponíveis e ci
 | Besouro | Abra **Suas criaturas** para consultar atributos, definir tarefas e conferir depósitos e mina. |
 | Fichas de espécies | Consulte o **Bestiário** e a linhagem dos indivíduos. |
 | Convergência | Compare resultados e chances antes de confirmar uma **Fusão**. |
-| Mochila | Veja os ovos guardados, em geração ou em incubação. |
+| Mochila | Confira os ovos e seus estados. Só é possível excluir ovos **Guardados**. |
 | Loja | Anuncie e compre ovos com selos no **Mercado de ovos**. |
-| Pergaminho | Consulte as missões em **Progresso da colônia** e resgate XP. |
+| Pergaminho | Resgate missões em **Progresso da colônia**, incluindo 1 selo e 75 XP da Patrulha da semana. |
 | Elixir roxo | Abra **Pesquisa e evolução** para pesquisar, evoluir, refinar e trocar materiais na feira. |
 | Mapa com X vermelho | Monte uma equipe para **Exploração e defesa** e consulte o último combate. |
 
@@ -84,7 +84,7 @@ Para renovar cristais, atribua a coleta de água e use **Refinar**. A feira ofer
 Edite `server/src/config/progression.config.ts` para ajustar custos, bônus, missões e XP. Preserve os IDs já usados em contas. Reinicie com `npm start` após editar. As regras de reprodução continuam separadas em `server/src/config/reproduction.config.ts`.
 
 ## Exploração e defesa
-Abra **Exploração e defesa** pelo mapa com X vermelho na lateral direita do jogo. Toque nos retratos para selecionar até três criaturas e clique em **Explorar** no Bosque de névoa. A primeira criatura selecionada na ordem da lista recebe os ataques. A primeira vitória de cada encontro concede XP e um achado exclusivo. A Resina lunar abre o Pântano azul e o Sal azul abre a Serra de vidro. Evolua os dois trabalhadores para enfrentar o guardião. **Treinar** repete a batalha sem novo prêmio.
+Abra **Exploração e defesa** pelo mapa com X vermelho na lateral direita do jogo. Toque nos retratos para selecionar até três criaturas e clique em **Explorar** no Bosque de névoa. A primeira criatura selecionada na ordem da lista recebe os ataques. A primeira vitória de cada encontro concede XP e um achado exclusivo. A Resina lunar abre o Pântano azul e o Sal azul abre a Serra de vidro. Evolua os dois trabalhadores para enfrentar o guardião. Vitórias em **Treinar** contam para a Patrulha da semana, sem repetir o prêmio do encontro.
 
 Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da melhor torre absorve dois pontos por golpe na defesa. Expanda o último resultado para ver o dano por rodada. Contas salvam as vitórias, os achados e o último relatório. Ajuste atributos e encontros em `server/src/config/combat.config.ts`. Mantenha os IDs dos encontros para preservar o progresso.
 
@@ -140,7 +140,9 @@ npm.cmd run admin -- grant usuario
 npm.cmd run admin -- revoke usuario
 ```
 
-Busque por usuário, colônia ou ID. Confira a conta, escolha a ação, preencha o motivo e revise os dados antes de confirmar. O painel registra o histórico das ações e permite consultar denúncias, saldo e extrato. A suspensão termina automaticamente ou por reativação manual. O banimento dura até a reativação. Ambos encerram as sessões do jogo e preservam a colônia. Contas administrativas precisam perder o privilégio antes de ser bloqueadas.
+Busque por usuário, colônia ou ID. É possível conceder de 1 a 10.000 selos ou de 1 a 20 ovos ou criaturas por ação. Para ovos e criaturas, escolha uma espécie na lista ordenada por raridade e depois por nome. Confira as vagas disponíveis. Ovos chegam guardados e criaturas chegam no nível 1.
+
+Confira a conta, escolha a ação, preencha o motivo e revise os dados antes de confirmar. O painel registra o histórico das ações e permite consultar denúncias, saldo e extrato. A suspensão termina automaticamente ou por reativação manual. O banimento dura até a reativação. Ambos encerram as sessões do jogo e preservam a colônia. Contas administrativas precisam perder o privilégio antes de ser bloqueadas.
 
 ## Como jogar na grade
 
@@ -312,11 +314,11 @@ Se o mapa abrir com aviso de versão anterior, encerre o processo antigo no term
 
 ## Reprodução e fusão
 
-Para reprodução ou fusão, escolha duas criaturas diferentes pelos números da lista. Para fundir, clique no ícone **Realizar fusão** no centro da borda direita do mapa ou use o menu da criatura. Os dois seletores de fusão mostram retrato, nome, número, raridade, classe e afinidades de cada criatura. Cada resultado possível mostra retrato, nome, classe, raridade e chance. Use **Cancelar**, **Esc** ou clique fora da janela para sair sem fundir. Aguarde a entrega de cargas pendentes. Confira os nomes e marque a confirmação antes de fundir. A fusão remove os dois pais permanentemente e cria uma criatura de nível 1.
+Para reprodução ou fusão, escolha duas criaturas diferentes pelos números da lista. Para fundir, clique no ícone **Realizar fusão** no centro da borda direita do mapa ou use o menu da criatura. Os seletores do ninho e da fusão mostram retrato, nome, número, raridade, classe e afinidades de cada criatura. Cada resultado possível mostra retrato, nome, classe, raridade e chance. Use **Cancelar**, **Esc** ou clique fora da janela para sair sem fundir. Aguarde a entrega de cargas pendentes. Confira os nomes e marque a confirmação antes de fundir. A fusão remove os dois pais permanentemente e cria uma criatura de nível 1.
 
 1. Construa um **Ninho** com 20 madeiras e 10 pedras. Clique no ninho livre e escolha **Escolher pais e reproduzir**. Os dois seletores aparecem dentro do menu flutuante. **Voltar ao ninho** retorna às ações da construção. Abra **Chances e incubação** para ver o ícone, a probabilidade e o tempo de incubação de cada raridade. Em **Se o ovo for comum**, as porcentagens ao lado dos retratos indicam a chance de cada espécie entre os ovos comuns.
 2. Escolha o Aquafin reprodutor e um trabalhador. **Gerar ovo** custa 10 de água e 10 de pólen e reserva uma vaga. Os reprodutores escolhidos ficam no ninho até o fim. Cada geração simultânea exige outro ninho, um reprodutor livre e uma vaga.
-3. O ovo pronto fica guardado. Clique na **mochila** abaixo do ícone de fusão, à direita do mapa. Selecione um ovo para consultar a raridade, a situação e o tempo de incubação. Os ninhos em produção aparecem separadamente. Você pode vendê-lo ou construir uma **Incubadora** com 20 madeiras e 15 pedras. No modo **Selecionar**, clique na incubadora e depois em **Incubar ovo**. Dentro do menu, escolha o ovo pelo número, ícone, raridade e tempo. Clique em **Iniciar incubação** para confirmar ou **Voltar à incubadora** para retornar às ações da construção. Cada incubadora recebe um ovo de cada vez. O ovo fica intransferível.
+3. O ovo pronto fica guardado. Clique na **mochila** abaixo do ícone de fusão, à direita do mapa. Selecione um ovo para consultar a raridade, a situação e o tempo de incubação. Os ninhos em produção aparecem separadamente. Você pode mantê-lo guardado, anunciá-lo, excluí-lo ou construir uma **Incubadora** com 20 madeiras e 15 pedras. No modo **Selecionar**, clique na incubadora e depois em **Incubar ovo**. Dentro do menu, escolha o ovo pelo número, ícone, raridade e tempo. Clique em **Iniciar incubação** para confirmar ou **Voltar à incubadora** para retornar às ações da construção. Cada incubadora recebe um ovo de cada vez. O ovo fica intransferível.
 4. A espécie determina a classe. Veja as 22 espécies no [atlas de criaturas](docs/sprites.html) e o [plano das artes](docs/artes-classes.md). Geração e incubação continuam offline.
 
 Ao combinar Aquafin com um trabalhador comum, a chance de outro Aquafin é 41,99%. Com dois Aquafin distintos, é 83,98%. Em ambos os casos há também 1% de chance de Cristalume, outro reprodutor.
@@ -348,9 +350,20 @@ Se o resultado for comum, dois pais comuns passam a espécie com chances iguais.
 | Épica | 1% | Ametilo, Violeta, Noctis ou Nébul | 10 min |
 | Lendária | 0,02% | Estelisco, Solário, Aurora ou Auréol | 15 min |
 
-Na **mochila**, selecione um ovo com status **Guardado** e clique em **Excluir ovo**. Confira o número e a raridade, marque a confirmação e clique em **Excluir definitivamente**. A exclusão libera uma vaga e não devolve materiais ou selos. Ovos anunciados, em incubação ou ainda no ninho não podem ser excluídos.
+### O que fazer com cada ovo
 
-Ovos guardados não têm prazo de eclosão. Para abrir o **Mercado de ovos**, clique no ícone de loja abaixo da mochila, à direita do mapa. A janela reúne saldo, ofertas, anúncios próprios e últimas negociações. Para vender, abra **Vender um ovo**, selecione o ícone do ovo na grade e defina o preço total em Selos de Expedição. A numeração corresponde à da mochila. Em **Meus anúncios**, cada cartão mostra a raridade, o preço, a taxa, o valor líquido e o botão **Retirar anúncio**. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
+| Situação | Onde agir | Opções |
+| --- | --- | --- |
+| Em geração | Ninho | Acompanhe a produção. A vaga já está reservada. |
+| Guardado | Mochila, incubadora ou mercado | Guarde sem prazo, exclua pela mochila, inicie a incubação ou anuncie. |
+| Anunciado | Mercado → Meus anúncios | Retire o anúncio para voltar a **Guardado**. |
+| Incubando | Incubadora | Aguarde o nascimento. A criatura usa a vaga do ovo. |
+
+**Para excluir**, selecione um ovo **Guardado** na mochila e clique em **Excluir ovo**. Confira o número, o retrato e a raridade. Marque a caixa e clique em **Excluir definitivamente**. A exclusão é permanente, libera uma vaga e não devolve materiais nem selos. Para desistir, use **Cancelar** ou **Esc**. Se a posição ou o estado do ovo mudar durante a confirmação, confira a mochila novamente.
+
+### Mercado e Selos de Expedição
+
+Para abrir o **Mercado de ovos**, clique no ícone de loja abaixo da mochila, à direita do mapa. A janela reúne saldo, ofertas, anúncios próprios e últimas negociações. Para vender, abra **Vender um ovo**, selecione o ícone do ovo na grade e defina o preço total em Selos de Expedição. A numeração corresponde à da mochila. Em **Meus anúncios**, cada cartão mostra a raridade, o preço, a taxa, o valor líquido e o botão **Retirar anúncio**. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
 
 **Patrulha da semana.** Em **Exploração e defesa**, vença dois encontros diferentes no mesmo dia, em três dias da semana. Os dias podem ser alternados. Vitórias em treino contam, inclusive nos mesmos encontros em dias diferentes. Com a equipe inicial, evoluir os dois trabalhadores para N2 ajuda a vencer o Bosque e o Pântano. Resgate **1 Selo de Expedição e 75 XP** no pergaminho **Progresso da colônia** antes da renovação de segunda-feira às 00h de Brasília. O progresso e a recompensa pendente expiram nessa hora.
 
