@@ -204,7 +204,8 @@ FOR UPDATE OF s,c`,
 			[row.id],
 		);
 		if (balances.rowCount !== 5) throw Error("Incomplete inventory");
-		const { lastCollect = 0, ...data } = row.state;
+		const data = row.state;
+		delete data.lastCollect; // Descartar o campo legado ao salvar.
 		const player: Player = {
 			social: emptySocial(),
 			workPhase: 0,
@@ -260,8 +261,6 @@ FOR UPDATE OF s,c`,
 		const producedAt = settle(player, previous, now);
 		let message: string | undefined;
 		if (action) {
-			if (action.type === "collect" && now - lastCollect < 1000)
-				throw new Refusal("WAIT");
 			const result = act(player, action, now);
 			if (!result.ok) throw new Refusal("DENIED", { cause: result.message });
 			message = result.message;
@@ -294,14 +293,7 @@ FOR UPDATE OF s,c`,
 			const updated = await db.query(
 				`UPDATE colonies SET state=$2,revision=revision+1,updated_at=now(),
 produced_at=GREATEST(produced_at,$3::timestamptz) WHERE id=$1 RETURNING revision`,
-				[
-					id,
-					{
-						...state,
-						lastCollect: action?.type === "collect" ? now : lastCollect,
-					},
-					new Date(producedAt),
-				],
+				[id, state, new Date(producedAt)],
 			);
 			revision = updated.rows[0].revision;
 			if (

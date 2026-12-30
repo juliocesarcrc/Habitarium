@@ -1,18 +1,19 @@
-﻿import test from "node:test";
+﻿import { grant } from "../dist/server/src/economy.js";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {
 	colonyCues,
 	mapEffects,
 	workCountdown,
 } from "../dist/client/src/art.js";
-import { newPlayer, act } from "../dist/server/src/game.js";
+import { newPlayer } from "../dist/server/src/game.js";
 import { snapshotPlayer } from "../dist/server/src/world.js";
 
 test("efeitos refletem somente ganhos confirmados e respeitam o limite de estoque", () => {
 	const p = newPlayer("a", "Teste");
 	p.resources.madeira = 199;
 	const before = snapshotPlayer(structuredClone(p));
-	act(p, { type: "collect" }, Date.now());
+	grant(p, { madeira: 12, pedra: 6, polen: 3 });
 	const after = snapshotPlayer(p);
 	assert.deepEqual(colonyCues(null, after), []);
 	assert.deepEqual(colonyCues({ ...before, id: "b" }, after), []);

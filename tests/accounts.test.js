@@ -88,25 +88,26 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		b = await client();
 	const credentials = { username: "alice", password: randomUUID() };
 	const register = { type: "register", ...credentials };
-	const collect = { type: "action", action: { type: "collect" } };
-	assert.equal((await a(collect)).code, "JOIN_REQUIRED");
+	const pause = { type: "action", action: { type: "assign", creature: randomUUID(), task: null } };
+	assert.equal((await a(pause)).code, "JOIN_REQUIRED");
 	assert.equal((await a({ ...register, password: "short" })).code, "INVALID");
 	const alice = await a(register, "welcome");
 	assert.equal((await b(register)).code, "AUTH_FAILED");
 	const bob = await b({ ...register, username: "bob" }, "welcome");
 	assert.notEqual(alice.player.id, bob.player.id);
-	assert.equal((await b({ ...collect, id: alice.player.id })).code, "INVALID");
+	assert.equal((await b({ ...pause, id: alice.player.id })).code, "INVALID");
+	pause.action.creature = alice.player.creatures[1].id;
 	const peer = await client();
 	await peer({ type: "resume", token: alice.token }, "welcome");
 	const results = await Promise.all([
-		a(collect, "race"),
-		peer(collect, "race"),
+		a(pause, "race"),
+		peer(pause, "race"),
 	]);
 	assert.deepEqual(results.map((r) => r.code ?? r.type).sort(), [
 		"STALE",
 		"state",
 	]);
-	for (const r of results) assert.equal(r.player.xp, 2);
+	for (const r of results) assert.equal(r.player.xp, 0);
 	// Keep the legacy travel time in the offline delivery scenario.
 	await db.query(
 		"UPDATE colonies SET state=jsonb_set(state-'sites','{mine}', $1::jsonb) WHERE id=$2",
@@ -117,17 +118,18 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		type: "action",
 		action: { type: "build", building: "casa", ...house },
 	};
-	assert.equal((await a(build, "state")).player.resources.madeira, 97);
+	assert.equal((await a(build, "state")).player.resources.madeira, 85);
 	assert.equal((await a(build)).code, "DENIED");
 	const observer = await client();
 	await observer(
 		{ type: "resume", token: bob.token, incremental: true },
 		"welcome",
 	);
-	assert.equal((await b(collect, "state")).player.resources.madeira, 132);
+	const pauseBob = { ...pause, action: { ...pause.action, creature: bob.player.creatures[1].id } };
+	assert.equal((await b(pauseBob, "state")).player.creatures[1].task, null);
 	const patch = await observer(null, "patch");
 	assert.equal(patch.id, bob.player.id);
-	assert.equal(patch.changes.resources.madeira, 132);
+	assert.ok(patch.changes.creatures);
 	assert.ok(!("buildings" in patch.changes));
 	const synced = await observer({ type: "sync" }, "state");
 	assert.equal(synced.revision, patch.revision);
@@ -148,10 +150,10 @@ test("contas, isolamento, revogação e persistência após reinício", {
 	const assigned = await b(assign, "state");
 	assert.equal(assigned.player.creatures[0].task, "agua");
 	assert.equal(assigned.player.creatures[0].cargo.resource, "madeira");
-	assert.equal(assigned.player.resources.madeira, 132);
+	assert.equal(assigned.player.resources.madeira, 120);
 	// Force the inventory write to fail after the colony update.
 	await db.query(
-		"ALTER TABLE inventory ADD CONSTRAINT simulated_failure CHECK(resource <> 'madeira' OR quantity >= 90)",
+		"ALTER TABLE inventory ADD CONSTRAINT simulated_failure CHECK(resource <> 'madeira' OR quantity >= 80)",
 	);
 	assert.equal(
 		(await a({ ...build, action: { ...build.action, ...nest } })).code,
@@ -181,7 +183,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 	]);
 	const affinities = assigned.player.creatures[0].affinities;
 	assert.deepEqual(offline.player.creatures[0].affinities, affinities);
-	assert.equal(offline.player.resources.madeira, 132 + (affinities.includes("madeira") ? 9 : 6));
+	assert.equal(offline.player.resources.madeira, 120 + (affinities.includes("madeira") ? 9 : 6));
 	assert.equal(offline.player.creatures[0].task, "agua");
 	// Target the spring so a closer bank cannot change the number of trips.
 	const load = offline.player.creatures[0].cargo;
@@ -227,8 +229,8 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		[60000, 120000, 300000, 600000, 900000],
 	);
 	assert.equal(saved.player.buildings.length, 2);
-	assert.equal(saved.player.resources.madeira, 97);
-	assert.equal((await c({ ...collect, commandId: 1 })).code, "STALE");
+	assert.equal(saved.player.resources.madeira, 85);
+	assert.equal((await c({ ...pause, commandId: 1 })).code, "STALE");
 	await c({ type: "logout" }, "logout");
 	assert.equal((await (await client())(resume)).code, "EXPIRED");
 	const login = { ...credentials, type: "login" };
@@ -238,12 +240,12 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		"AUTH_FAILED",
 	);
 	const logged = await d(login, "welcome");
-	assert.equal(logged.player.xp, 12);
+	assert.equal(logged.player.xp, 10);
 	await db.query(
 		"UPDATE sessions SET created_at=now()-interval '2 days',expires_at=now()-interval '1 day' WHERE token_hash=$1",
 		[createHash("sha256").update(logged.token).digest()],
 	);
-	assert.equal((await d(collect)).code, "EXPIRED");
+	assert.equal((await d(pause)).code, "EXPIRED");
 	const e = await client();
 	for (let i = 0; i < 4; i++)
 		assert.equal(
@@ -282,7 +284,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		const recovered = await restoredClient(login, "welcome");
 		assert.equal(recovered.player.id, alice.player.id);
 		assert.deepEqual(recovered.player.buildings, saved.player.buildings);
-		assert.equal(recovered.player.xp, 12);
+		assert.equal(recovered.player.xp, 10);
 		assert.equal(recovered.player.resources.cristal, 8);
 		const secondAlice = await client(),
 			otherBob = await client();
@@ -307,7 +309,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		for (const response of [one, two]) {
 			assert.equal(response.player.id, alice.player.id);
 			assert.equal(response.player.resources.cristal, 5);
-			assert.equal(response.player.xp, 22);
+			assert.equal(response.player.xp, 20);
 			assert.equal(response.player.buildings.length, 3);
 		}
 		assert.equal(independent.player.id, other.player.id);
@@ -419,7 +421,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		child.kill();
 		await once(child, "exit");
 		await db.query(
-			"UPDATE colonies SET state=jsonb_set(state,'{eggs,0,readyAt}',to_jsonb((extract(epoch from clock_timestamp())*1000)::bigint-1)) WHERE id=$1",
+			"UPDATE colonies SET produced_at=now()-interval '2 minutes',state=jsonb_set(state,'{eggs,0,readyAt}',to_jsonb((extract(epoch from clock_timestamp())*1000)::bigint-1)) WHERE id=$1",
 			[target],
 		);
 		await start();
@@ -474,7 +476,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			assert.deepEqual(race.map((r) => r.code ?? r.type).sort(), [
 				"STALE",
 				"state",
-			]);
+			], JSON.stringify({ action, message: race[0].message, balance: born.resources }));
 			assert.deepEqual(race[0].player, race[1].player);
 		}
 		const persisted = (await (await client())(restart, "welcome")).player;

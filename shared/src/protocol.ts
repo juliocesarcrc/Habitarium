@@ -67,7 +67,6 @@ const action = z.discriminatedUnion("type", [
 	}),
 	z.strictObject({ type: z.literal("trade"), day: z.int().nonnegative() }),
 	z.strictObject({ type: z.literal("refine") }),
-	z.strictObject({ type: z.literal("collect") }),
 	z.strictObject({
 		type: z.literal("move"),
 		x: coordinate,

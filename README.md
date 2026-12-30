@@ -25,6 +25,8 @@ O processo aceita a interface configurada e clientes da mesma sub-rede IPv4, al�
 
 ## O que já funciona
 
+Após a entrada, o jogo ocupa a janela do navegador. Os controles de zoom ficam no canto superior esquerdo e **Sair** fica junto à barra de XP. Clique ou toque em uma construção para abrir seu menu. Os avisos aparecem temporariamente sobre o mapa.
+
 A colônia tem mapa isométrico procedural, sete construções disponíveis e cinco materiais. A barra superior mostra o saldo do centro e sua capacidade. A barra inferior mostra o nível e o XP. O material nos depósitos fica disponível para gastar após a entrega no centro.
 
 ### Atalhos do mapa
@@ -82,7 +84,7 @@ Cada colônia tem um relevo gerado a partir do seu identificador. A forma e o ta
 Arraste um trabalhador para ver os ícones de água e pedra na grama junto às bordas. Solte sobre um ícone para fixar o ponto de coleta. Para voltar à escolha automática do ponto mais próximo, atribua a tarefa no painel de criaturas. As fontes originais continuam disponíveis. As criaturas contornam a água e as montanhas.
 
 ## Som da colônia
-Clique no ícone de alto-falante no canto superior direito do mapa, abaixo dos materiais, para abrir **Som da colônia** e ative **Efeitos sonoros**. Use a coleta manual para ouvir o aviso de ganho. O navegador guarda a opção e os dois volumes. Após recarregar, clique na página para liberar os sons.
+Clique no ícone de alto-falante no canto superior direito do mapa, abaixo dos materiais, para abrir **Som da colônia** e ative **Efeitos sonoros**. Aguarde uma entrega no centro para ouvir o aviso de ganho. O navegador guarda a opção e os dois volumes. Após recarregar, clique na página para liberar os sons.
 
 **Bosque dos Pequenos** (48 s) começa ao abrir a página e toca em repetição. Ao trocar de aba, a música pausa. Ao voltar, ela continua do mesmo ponto se estiver ativada. Se o navegador bloquear a reprodução automática, clique, toque ou pressione uma tecla em qualquer parte da página. Não é preciso abrir o alto-falante. Use **Desativar música** na tela de entrada ou no alto-falante do mapa. A opção fica salva neste navegador até você escolher **Ativar música**.
 
@@ -96,7 +98,7 @@ Abra o pergaminho na lateral direita do mapa para consultar **Progresso da colô
 Clique na bússola no canto superior esquerdo do mapa para abrir **Primeiros passos**. Use **Escolher terreno** e toque em uma célula livre de grama. Pelo teclado, use as setas com o mapa em foco e pressione **Enter** para construir ou **Esc** para cancelar. Resgate o XP da casa e do laboratório no guia, evolua a colônia para N2 e pesquise Logística. A janela pode ser fechada a qualquer momento. A bússola desaparece quando as quatro etapas estão concluídas.
 
 ## Como testar a progressão
-Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas pelo pergaminho. Confirme a evolução no centro. Abra **Pesquisa e evolução** pelo elixir roxo na lateral direita do mapa ou pelo laboratório. No nível 2, pesquise Logística. No menu do laboratório, clique em **Evoluir criatura**. A grade mostra as criaturas disponíveis para evoluir agora, com retrato, nível atual, próximo nível e custos. Use **Evoluir** no card desejado. A evolução individual também continua disponível em **Pesquisa e evolução**. As pesquisas concluídas ficam no fim da lista. Ao selecionar um reprodutor ou guerreiro, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
+Construa uma casa e um laboratório e resgate as duas metas pelo pergaminho. Confirme a evolução no centro. Abra **Pesquisa e evolução** pelo elixir roxo na lateral direita do mapa ou pelo laboratório. No nível 2, pesquise Logística. No menu do laboratório, clique em **Evoluir criatura**. A grade mostra as criaturas disponíveis para evoluir agora, com retrato, nível atual, próximo nível e custos. Use **Evoluir** no card desejado. A evolução individual também continua disponível em **Pesquisa e evolução**. As pesquisas concluídas ficam no fim da lista. Ao selecionar um reprodutor ou guerreiro, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
 
 Para renovar cristais, atribua a coleta de água e use **Refinar**. A feira oferece uma troca por dia, renovada à meia-noite UTC. Com a colônia N2, pesquise Logística antes de melhorar o laboratório para N2. Com a colônia N3 e o laboratório N2, pesquise Engenharia antes de melhorar o laboratório para N3.
 
@@ -122,7 +124,7 @@ A revisão da interface continua aberta em **F10.05**. Antes do beta, ainda falt
 ## Verificação local
 Execute npm run lint, npm run typecheck e npm test (inclui npm run build). npm start recompila e lê PORT do arquivo .env opcional. No PowerShell use npm.cmd. Se 3000 estiver ocupada, configure PORT=31981 no .env e abra http://127.0.0.1:31981.
 
-Por padrão, o servidor aceita conexões apenas deste computador. Consulte [Acesso pela rede local](#acesso-pela-rede-local) para habilitar a LAN. A sessão anônima em sessionStorage permite retomar a partida na mesma aba por até 30 minutos após desconexão, enquanto o processo estiver vivo. Limite provisório de 256 sessões em memória e uma coleta manual por segundo. O renderizador JS continua fora da verificação estática de tipos.
+Por padrão, o servidor aceita conexões apenas deste computador. Consulte [Acesso pela rede local](#acesso-pela-rede-local) para habilitar a LAN. A sessão anônima em sessionStorage permite retomar a partida na mesma aba por até 30 minutos após desconexão, enquanto o processo estiver vivo. Limite provisório de 256 sessões em memória. O renderizador JS continua fora da verificação estática de tipos.
 
 ### Arquivos locais
 

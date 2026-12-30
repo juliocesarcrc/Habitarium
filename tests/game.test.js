@@ -37,7 +37,7 @@ test("produção, ocupação, saldo e fusão", () => {
 });
 test("validação estrita", () => {
 	for (const action of [
-		{ type: "collect", amount: 200 },
+		{ type: "collect" },
 		{ type: "build", building: "constructor", x: 0, y: 0 },
 		{ type: "build", building: "casa", x: -1, y: 0 },
 		{ type: "build", building: "casa", x: 14.5, y: 0 },
@@ -129,8 +129,8 @@ test("HTTP, duas sessões, isolamento e retomada", {
 	const a = await client(),
 		b = await client();
 	const join = { type: "join", name: "Ana" };
-	const collect = { type: "action", commandId: 1, action: { type: "collect" } };
-	a.send(collect);
+	const build = { type: "action", commandId: 1, action: { type: "build", building: "casa", x: 0, y: 0 } };
+	a.send(build);
 	assert.equal((await a.next("error")).code, "JOIN_REQUIRED");
 	a.ws.send("{");
 	assert.equal((await a.next("error")).code, "INVALID");
@@ -144,8 +144,9 @@ test("HTTP, duas sessões, isolamento e retomada", {
 	assert.notEqual(first.id, second.player.id);
 	assert.equal(second.world.players.length, 2);
 	assert.ok(!JSON.stringify(second).includes(token));
-	a.send(collect);
-	assert.equal((await a.next("state")).player.xp, 2);
+	build.action.x = first.terrain[0].findIndex((_, x) => !first.sources.some((s) => s.x === x && s.y === 0));
+	a.send(build);
+	assert.equal((await a.next("state")).player.xp, 10);
 	b.send({
 		type: "action",
 		commandId: 1,
@@ -166,7 +167,7 @@ test("HTTP, duas sessões, isolamento e retomada", {
 	c.send({ ...join, token });
 	const resumed = (await c.next("state")).player;
 	assert.equal(resumed.id, first.id);
-	assert.equal(resumed.xp, 2);
+	assert.equal(resumed.xp, 10);
 	c.ws.send(Buffer.from("binary"));
 	assert.equal((await c.next("error")).code, "INVALID");
 	const closed = once(c.ws, "close");

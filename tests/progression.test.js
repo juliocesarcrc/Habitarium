@@ -7,7 +7,7 @@ import { act, newPlayer, settle } from "../dist/server/src/game.js";
 import { snapshotPlayer } from "../dist/server/src/world.js";
 import { accountRequest } from "../dist/shared/src/protocol.js";
 
-test("metas únicas, XP excedente, avanço e desbloqueio", () => {
+test("metas únicas, XP exato, avanço e desbloqueio", () => {
 	const p = newPlayer("1", "Ana");
 	const claim = { type: "claim", goal: "shelter" };
 	assert.equal(act(p, claim).ok, false);
@@ -20,7 +20,6 @@ test("metas únicas, XP excedente, avanço e desbloqueio", () => {
 		}).success,
 		false,
 	);
-	assert.ok(act(p, { type: "collect" }).ok);
 	for (const [x, building, goal] of [
 		[0, "casa", "shelter"],
 		[1, "laboratorio", "lab"],
@@ -30,12 +29,13 @@ test("metas únicas, XP excedente, avanço e desbloqueio", () => {
 		assert.equal(act(p, { type: "claim", goal }).ok, false);
 	}
 	assert.equal(p.level, 1);
-	assert.equal(p.xp, 102);
+	assert.equal(p.xp, 100);
 	assert.ok(act(p, { type: "levelUp", target: 2 }).ok);
 	assert.equal(p.level, 2);
-	assert.equal(p.xp, 2);
+	assert.equal(p.xp, 0);
 	assert.equal(snapshotPlayer(p).progression.requiredXp, 200);
 	assert.equal(snapshotPlayer(p).progression.unlocks[0].active, true);
+	settle(p, 0, 120000);
 	assert.ok(act(p, { type: "remove", x: 0, y: 0 }).ok);
 	assert.ok(act(p, { type: "build", x: 0, y: 0, building: "casa" }).ok);
 	assert.equal(act(p, claim).ok, false);
@@ -164,10 +164,10 @@ test("avanço manual cobra os cinco recursos, conserva XP e rejeita repetição"
 
 test("evoluir a colônia libera a casa N2 e Logística", () => {
 	const p = newPlayer("1", "Ana");
+	settle(p, 0, 180000);
+	const wood = p.resources.madeira;
 	for (const a of [
-		{ type: "collect" },
 		{ type: "build", building: "casa", x: 0, y: 0 },
-		{ type: "collect" },
 		{ type: "build", building: "laboratorio", x: 1, y: 0 },
 		{ type: "claim", goal: "lab" },
 		{ type: "claim", goal: "shelter" },
@@ -176,10 +176,10 @@ test("evoluir a colônia libera a casa N2 e Logística", () => {
 		{ type: "research", project: "logistics" },
 	])
 		assert.ok(act(p, a).ok);
-	assert.equal(p.resources.madeira, 4);
+	assert.equal(p.resources.madeira, wood - 140);
 });
 test("simulação da colônia inicial até engenharia sem injetar recursos", () => {
-	const p = newPlayer("1", "Ana");
+	const p = newPlayer("1", "Ana", (limit) => limit - 1);
 	let now = p.lastAction;
 	const run = (action) => {
 		const result = act(p, action, now, () => 0);
@@ -194,7 +194,10 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 		);
 	};
 	const claim = (goal) => run({ type: "claim", goal });
-	run({ type: "collect" });
+	const work = () => {
+		now = settle(p, now, now + 300000);
+	};
+	work();
 	run({ type: "build", building: "casa", x: 0, y: 0 });
 	claim("shelter");
 	run({ type: "build", building: "laboratorio", x: 1, y: 0 });
@@ -203,10 +206,9 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 	assert.equal(p.level, 2);
 	const [a, b, c] = p.creatures;
 	run({ type: "research", project: "logistics" });
-	for (let n = 0; n < 3; n++) {
-		now += 2000;
-		run({ type: "collect" });
-	}
+	work();
+	for (const worker of [a, b]) run({ type: "assign", creature: worker.id, task: null });
+	now = settle(p, now, now + 60000);
 	run({ type: "build", building: "ninho", x: 2, y: 0 });
 	run({ type: "build", building: "incubadora", x: 3, y: 0 });
 	run({ type: "breed", x: 2, y: 0, first: a.id, second: c.id });
@@ -226,10 +228,8 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 	run({ type: "assign", creature: worker.id, task: "agua" });
 	settle(p, now, now + 180000);
 	now += 180000;
-	for (let i = 0; i < 10; i++) {
-		now += 2000;
-		run({ type: "collect" });
-	}
+	run({ type: "assign", creature: worker.id, task: "polen" });
+	work();
 	run({ type: "refine" });
 	run({ type: "levelUp", target: 3 });
 	assert.equal(p.level, 3);
@@ -305,8 +305,9 @@ test("reprodutor evolui até N3 sem receber tarefas nem mudar de profissão", ()
 	assert.ok(!act(p, assign).ok);
 	assert.equal(c.task, null);
 	assert.ok(!act(p, { ...evolve, target: 4 }).ok);
-	assert.ok(act(p, { type: "collect" }).ok);
-	assert.ok(act(p, { type: "collect" }).ok);
+	settle(p, 0, 120000);
+	assert.ok(act(p, { type: "assign", creature: p.creatures[1].id, task: "polen" }).ok);
+	settle(p, 120000, 300000);
 	assert.ok(
 		act(p, { type: "build", building: "ninho", x: 0, y: 0 }).ok &&
 			act(p, {

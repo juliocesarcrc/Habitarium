@@ -28,7 +28,6 @@ const errors: Record<string, string> = {
 	AUTH_FAILED:
 		"N\u00e3o foi poss\u00edvel entrar ou cadastrar com esses dados.",
 	EXPIRED: "Entre novamente.",
-	WAIT: "Aguarde um segundo.",
 	BUSY: "Aguarde a resposta anterior.",
 	RATE_LIMIT: "Muitas tentativas. Aguarde um minuto.",
 	UNAVAILABLE: "Banco indispon\u00edvel. Tente novamente.",

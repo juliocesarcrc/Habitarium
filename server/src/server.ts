@@ -133,7 +133,6 @@ type Session = {
 	player: Player;
 	socket?: WebSocket;
 	expires: number;
-	lastCollect: number;
 	producedAt: number;
 };
 const sessions = new Map<string, Session>();
@@ -211,7 +210,6 @@ else
 				session = prev ?? {
 					player: newPlayer(randomUUID(), msg.name),
 					expires: Infinity,
-					lastCollect: 0,
 					producedAt: now,
 				};
 				session.producedAt = settle(session.player, session.producedAt, now);
@@ -231,11 +229,6 @@ else
 				return;
 			}
 			session.producedAt = settle(session.player, session.producedAt, now);
-			if (msg.action.type === "collect") {
-				if (now - session.lastCollect < 1000)
-					return fail("WAIT", "Aguarde um segundo.");
-				session.lastCollect = now;
-			}
 			const result = act(session.player, msg.action);
 			if (!result.ok) return fail("DENIED", result.message);
 			if (result.message) send(ws, { type: "notice", message: result.message });

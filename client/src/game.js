@@ -223,8 +223,12 @@ const {
 	}
 	if (msg.message) notice(msg.message);
 });
+let noticeTimer;
 function notice(text) {
-	document.getElementById("notice").textContent = text;
+	const status = element("notice");
+	status.textContent = text;
+	clearTimeout(noticeTimer);
+	noticeTimer = setTimeout(() => { status.textContent = ""; }, 4500);
 }
 function iso(x, y) {
 	return {
@@ -969,7 +973,7 @@ setupCamera(
 			buildAt(t);
 		} else {
 			const facility = state.buildings.find(
-				(b) => ["ninho", "incubadora"].includes(b.type) && sameTile(b, t),
+				(b) => sameTile(b, t),
 			);
 			if (facility) return openBuildingMenu(facility, buildingScreen(facility));
 		}
@@ -1042,9 +1046,6 @@ document.querySelectorAll("[data-tool]").forEach((btn) => {
 		);
 	});
 });
-document
-	.getElementById("collect")
-	.addEventListener("click", () => sendAction({ type: "collect" }));
 element("fusion-confirm").onchange = showFusion;
 element("open-fusion").onclick = () => openFusion();
 element("fuse").onclick = () => {
@@ -1130,8 +1131,6 @@ function renderSelection() {
 		selected &&
 		state.buildings.find((b) => b.x === selected.x && b.y === selected.y);
 	if (buildingMenu.open) refreshBuildingMenu(building);
-	element("building-actions").hidden =
-		!building || building.type === "centro" || moving;
 	if (!selected) {
 		element("tile").textContent =
 			"Árvore · Pedras · Nascente · Flores de pólen" +
@@ -1162,20 +1161,8 @@ function renderSelection() {
 	const tileText = `(${x}, ${y}) ${label}`;
 	if (element("tile").textContent !== tileText)
 		element("tile").textContent = tileText;
-	if (building) {
-		const busy = !!facilityJob(building) || occupiedCabin(building);
-		element("move").disabled = busy;
-		element("remove").disabled = busy || !!building.removalReason;
-		element("remove").title = building.removalReason ?? "";
-		const locked = upgradeRequirements(building);
-		element("upgrade").disabled = busy || !building.upgrade || !!locked;
-		element("upgrade").hidden = ["incubadora", "cabana"].includes(building.type);
-		element("upgrade").textContent = building.upgrade
-			? locked || `Melhorar · ${price(building.upgrade)}`
-			: "Nível máximo";
-	}
 }
-element("move").onclick = () => {
+function beginMove() {
 	moving = true;
 	tool = "select";
 	document.querySelectorAll("[data-tool]").forEach((btn) => {
@@ -1184,12 +1171,7 @@ element("move").onclick = () => {
 	});
 	notice("Toque na grama livre para mover. Selecionar cancela.");
 	renderSelection();
-};
-element("upgrade").onclick = () => sendAction({ type: "upgrade", ...selected });
-element("remove").onclick = () => {
-	const b = state.buildings.find((b) => sameTile(b, selected));
-	if (b) openBuildingMenu(b, buildingScreen(b), true);
-};
+}
 
 const buildingMenu = element("building-menu");
 const buildingNames = {
@@ -1516,11 +1498,14 @@ element("building-accept").onclick = () => {
 	buildingMenu.close();
 	sendAction({ type: "remove", ...selected });
 };
-for (const id of ["move", "upgrade"])
-	element(`building-${id}`).onclick = () => {
-		buildingMenu.close();
-		element(id).click();
-	};
+element("building-move").onclick = () => {
+	buildingMenu.close();
+	beginMove();
+};
+element("building-upgrade").onclick = () => {
+	buildingMenu.close();
+	sendAction({ type: "upgrade", ...selected });
+};
 element("building-close").onclick = () => buildingMenu.close();
 element("building-info").ontoggle = positionBuildingMenu;
 window.addEventListener("resize", positionBuildingMenu);

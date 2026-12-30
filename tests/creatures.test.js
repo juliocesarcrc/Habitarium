@@ -180,14 +180,13 @@ test("uma entrega completa o estoque e redireciona os dois trabalhadores no mesm
 	assert.deepEqual(offline, p);
 	assert.ok(p.resources.polen > 60);
 });
-test("bônus que enche estoque respeita pausa e ignora fonte inacessível", () => {
+test("estoque cheio respeita pausa e ignora fonte inacessível", () => {
 	const p = newPlayer("1", "Ana"),
 		[a, b] = p.creatures;
 	simulate(p, 1);
-	p.resources.madeira = 199;
+	p.resources.madeira = 200;
 	p.buildings.push({ x: 6, y: 3, type: "casa", level: 1 });
 	assert.ok(act(p, { type: "assign", creature: b.id, task: null }).ok);
-	assert.ok(act(p, { type: "collect" }).ok);
 	assert.equal(a.cargo, null);
 	assert.equal(a.task, "agua");
 	assert.equal(b.task, null);

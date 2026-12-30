@@ -5,7 +5,7 @@ export const refining = {
 	efficient: 2,
 	level: 3,
 };
-export const xp = { level: 100, build: 10, collect: 2, upgrade: 5 };
+export const xp = { level: 100, build: 10, upgrade: 5 };
 // Custo por nível atual. N1 → N2 paga uma vez, N2 → N3 paga o dobro.
 export const colonyLevelCost = {
 	madeira: 10, pedra: 10, agua: 5, polen: 5, cristal: 1,

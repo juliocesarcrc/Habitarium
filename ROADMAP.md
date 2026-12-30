@@ -1047,5 +1047,10 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 
 - [x] Usar os mesmos IDs de `SPECIES` para listar e conceder ovos e criaturas. O teste administrativo em PostgreSQL isolado conferiu IDs, nomes, raridades, classes e a concessão do Folhácero. Build, lint e tipos passaram. Servidor reiniciado com 23 espécies e página administrativa acessível.
 
+#### 30/12/2026 — F10.05, jogo na janela inteira
+
+- [x] Remover a coleta manual, seus créditos e XP do cliente, protocolo e servidor. O servidor local reiniciado rejeitou o comando antigo com `INVALID`. A simulação chegou à Engenharia com entregas das criaturas.
+- [x] Ocupar a janela com o jogo, sem rodapé ou ações abaixo do mapa. Integrar zoom, avisos e saída ao jogo e concentrar os comandos das construções em seus menus. Build, tipos, lint e 75 testes passaram com PostgreSQL isolado. No Edge com dados simulados, verificar enquadramento, atalhos, zoom e abertura de construções em 320 × 568, 390 × 844, 844 × 390 e 1280 × 720. Sem teste em celular físico.
+
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

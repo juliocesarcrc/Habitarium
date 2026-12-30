@@ -109,7 +109,7 @@ export function setupCamera(
 		if (!before.width || !before.height) return;
 		const focus = mapPoint(anchor.x, anchor.y, before, 1, 1);
 		zoom = Math.max(1, Math.min(4, value));
-		canvas.style.width = `${100 * zoom}%`;
+		canvas.style.setProperty("--zoom", String(zoom));
 		reset.textContent = `${Math.round(zoom * 100)}% · ajustar`;
 		viewport.classList.toggle("zoomed", zoom > 1);
 		const after = canvas.getBoundingClientRect();
@@ -117,15 +117,19 @@ export function setupCamera(
 			after.left + focus.x * after.width - target.x,
 			after.top + focus.y * after.height - target.y,
 		);
-		// Preserve the logical coordinates and limit the backing buffer on mobile.
-		const scale = Math.min(3, Math.ceil(after.width / width));
-		if (canvas.width !== width * scale) {
+	};
+	// Keep terrain sharp when the window changes size, even before the first zoom.
+	if (typeof ResizeObserver !== "undefined") {
+		new ResizeObserver(() => {
+			if (!canvas.clientWidth) return;
+			const scale = Math.min(3, Math.ceil(canvas.clientWidth * window.devicePixelRatio / width));
+			if (canvas.width === width * scale) return;
 			canvas.width = width * scale;
 			canvas.height = height * scale;
 			ctx.scale(scale, scale);
 			redraw();
-		}
-	};
+		}).observe(canvas);
+	}
 	document
 		.getElementById("in")
 		?.addEventListener("click", () => change(zoom + 0.5));

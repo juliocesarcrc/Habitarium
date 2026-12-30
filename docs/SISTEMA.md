@@ -85,7 +85,6 @@ O envelope de uma ação inclui `v`, `type: "action"`, `commandId` e `action`. O
 | `walk`, `assign` | Identificam a criatura e enviam coordenadas ou a tarefa. `null` pausa. `transporte` habilita as viagens dos depósitos. |
 | `build`, `move`, `upgrade`, `remove` | Enviam o tipo para construir, as posições envolvidas ou a posição do prédio existente. O servidor verifica terreno, ocupação, nível e recursos. |
 | `expand` | Envia `step` e `confirmed: true`. O servidor confere a etapa, calcula o preço e sorteia a área adicional. |
-| `collect` | Solicita o bônus manual com intervalo de um segundo. É independente dos ciclos automáticos. |
 | `breed`, `incubate`, `fuse` | Enviam IDs dos pais ou do ovo e, quando necessário, a posição do ninho ou incubadora. O servidor escolhe espécie, genes e prazos. A fusão exige `consumeParents: true`. |
 | `deleteEgg` | Recebe `egg` (UUID) e `confirmed: true`. Remove um único ovo guardado da própria colônia e libera a vaga. |
 | `claim`, `research`, `evolve` | Resgatam uma meta, concluem um projeto ou evoluem uma criatura para o nível seguinte. |
@@ -184,7 +183,7 @@ No cliente, `renderExpansion` exibe `preço/saldo` para selos e cristais. Os cri
 
 `capacity` começa em 200 por recurso. Cada nível de depósito soma 100, ou 150 com Engenharia. Esse mesmo bônus multiplicado pelo nível determina o limite local por material daquele depósito. Por exemplo, com um depósito N1 sem Engenharia, o centro comporta 300 madeiras. Se houver 40 no centro e 12 no depósito, só 40 podem ser gastas. Após uma entrega integral de 12 ao centro, passam a ser 52.
 
-`pay` verifica todos os itens antes de descontar. `grant` limita créditos ao espaço livre e devolve quanto entrou. Uma ação manual `collect` tenta creditar até 20 madeiras pela fórmula `min(20, 8 + 2 × trabalhadores)`, metade disso em pedras arredondada para cima e 3 unidades de pólen. A coleta automática segue o fluxo abaixo.
+`pay` verifica todos os itens antes de descontar. `grant` limita créditos ao espaço livre e devolve quanto entrou. A coleta pelas criaturas segue o fluxo abaixo.
 
 <a id="5-trabalho"></a>
 ## 5. Trabalho, transporte e relógios
@@ -328,7 +327,7 @@ Cada uma das nove linhas de `rarityPercent` deve somar 100%. Dois raros e um par
 
 | Função | Regra |
 | --- | --- |
-| `levelUp` | A ação `levelUp` aceita apenas o nível alvo `target`. O servidor exige o próximo nível, recalcula `colonyUpgrade` e desconta `nível atual × 100` XP e `colonyLevelCost × nível atual` do estoque central em uma única operação. A base é 10 madeiras, 10 pedras, 5 águas, 5 pólens e 1 cristal. Conserva o XP excedente. Novas melhorias de estruturas exigem nível de colônia igual ou superior ao nível pretendido. Construir dá 10 XP, melhorar dá 5 e coletar manualmente dá 2. |
+| `levelUp` | A ação `levelUp` aceita apenas o nível alvo `target`. O servidor exige o próximo nível, recalcula `colonyUpgrade` e desconta `nível atual × 100` XP e `colonyLevelCost × nível atual` do estoque central em uma única operação. A base é 10 madeiras, 10 pedras, 5 águas, 5 pólens e 1 cristal. Conserva o XP excedente. Novas melhorias de estruturas exigem nível de colônia igual ou superior ao nível pretendido. Construir dá 10 XP e melhorar dá 5. |
 | `recordVictory`, `patrolView` e `claim` | A Patrulha da semana registra vitórias em dois encontros distintos por dia em três dias, incluindo treinos. O servidor mantém semana, dia, encontros do dia, dias completos e resgate em `progress.patrol`. O ID inclui a semana. A virada de segunda às 00h de Brasília (UTC−3) invalida o progresso e resgates anteriores. A recompensa é 1 selo e 75 XP por colônia e semana. |
 | `objectives` e `claim` | Verificam prédios, nascimento, fusão e evolução. Resgatar grava o ID em `progress.claimed` para impedir duplicação. |
 | `upgrade` do laboratório | `laboratoryResearch` exige Logística para N2 e Engenharia para N3. `missingUpgradeResearch` informa o título pendente em `missingResearch` e bloqueia a melhoria antes da cobrança. Laboratórios antigos preservam seu nível sem ganhar pesquisas automaticamente. |
@@ -402,7 +401,7 @@ Para auditoria, consulte `SELECT * FROM seal_discrepancies;`. Se houver divergê
 
 1. `colony` valida a sessão e bloqueia a linha necessária na transação. Reconstrói `Player` a partir da identidade, do JSONB e das cinco linhas do inventário. Dados salvos incluem construções e estoques locais, criaturas e cargas, fontes, mina, ovos, ninhos, progresso, combate, mercado, social e relógio.
 2. Para registros antigos, aplica valores iniciais e rotinas como `restoreCreatures` e `restoreExchange`. Ao adicionar um campo, defina como carregar uma colônia que ainda não o possui.
-3. Um `commandId` fora de ordem resulta em `STALE` e atualização do estado. Para uma ação válida, `settle` usa o relógio do banco antes de `act`. `WAIT` indica um intervalo ainda não cumprido, como o da coleta manual. `DENIED` indica uma regra de jogo que impediu a ação.
+3. Um `commandId` fora de ordem resulta em `STALE` e atualização do estado. Para uma ação válida, `settle` usa o relógio do banco antes de `act`. `DENIED` indica uma regra de jogo que impediu a ação.
 4. Ao persistir, `colony` separa `resources` do JSONB, incrementa `revision` e mantém `produced_at` monotônico. `saveResources` grava o inventário se houve mudança de saldo. Operações que envolvem duas contas usam `pairedCommand` e bloqueiam as colônias em ordem de ID.
 5. A aba recebe `state` completo ou `patch`. O primeiro comando esperado e a revisão do estado têm funções diferentes. Um ciclo autônomo pode mudar a revisão sem consumir um comando do jogador.
 
@@ -445,6 +444,8 @@ O cliente atual utiliza Canvas 2D, JavaScript, TypeScript, HTML e CSS. A infraes
 | [network.ts](../client/src/network.ts) | `connect` cuida da conexão, sessão por aba, reconexão, comandos e sincronização. |
 
 ### Nitidez das construções e criaturas no zoom
+
+A área de jogo ocupa a janela com altura dinâmica (100dvh). A câmera centraliza o terreno mantendo a proporção 960 × 650. Os controles das estruturas ficam no menu da própria construção e os avisos somem após 4,5 segundos.
 
 O Canvas `world` desenha o terreno e recebe os gestos. Sobre ele, `drawViewport` sincroniza duas camadas transparentes com a área visível. A primeira mostra fontes, construções, níveis e seleção. A segunda mostra criaturas, indicadores e efeitos. A animação das criaturas pode atualizar a segunda camada sem redesenhar a primeira. Em visitas, `drawMap` desenha o terreno e as estruturas no mesmo Canvas.
 

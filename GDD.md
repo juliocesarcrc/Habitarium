@@ -34,6 +34,8 @@ A inspiração vem do gênero de simulação de colônia e de jogos de gerenciam
 ## 5. Criaturas
 ### Classes e atributos
 
+A colônia ocupa a janela do navegador, com os materiais no topo, os atalhos sobre o mapa e o XP na base. As criaturas coletam e entregam os materiais. O jogador orienta o trabalho e escolhe as fontes.
+
 As 23 espécies têm classe fixa. A colônia começa com Lumifox e Musguito na coleta e Aquafin na reprodução.
 
 | Classe | Função |
@@ -241,10 +243,10 @@ O jogador confirma o avanço no menu do centro, também acessível pelo nível n
 
 | Recurso | Entrada | Principais usos |
 | --- | --- | --- |
-| Madeira | Trabalho e coleta manual | Construções, melhorias, pesquisas e feira |
-| Pedra | Trabalho e coleta manual | Construções, melhorias, Engenharia, refino e feira |
+| Madeira | Coleta por trabalhadores | Construções, melhorias, pesquisas e feira |
+| Pedra | Coleta por trabalhadores | Construções, melhorias, Engenharia, refino e feira |
 | Água | Trabalho | Ovos, pesquisas, evolução e refino |
-| Pólen | Trabalho e coleta manual | Ovos, fusão, Logística, evolução e refino |
+| Pólen | Coleta por trabalhadores | Ovos, fusão, Logística, evolução e refino |
 | Cristal | Estoque inicial, mineração, feira e refino | Laboratório, fusão e evolução |
 
 O limite por recurso começa em 200. Cada nível de depósito acrescenta 100, ou 150 com Engenharia. O laboratório N1 dá acesso à Logística no nível 2 da colônia. O bônus de uma unidade por viagem se soma a duas por nível adicional do trabalhador. A carga em trânsito permanece igual. Logística também libera a melhoria do laboratório para N2. Laboratório N2 e colônia N3 liberam Engenharia e a segunda evolução de criaturas após Logística. Engenharia é obrigatória para melhorar o laboratório para N3. Laboratórios existentes mantêm o nível adquirido.

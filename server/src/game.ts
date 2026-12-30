@@ -45,7 +45,7 @@ import {
 	stepsPerCycle,
 } from "./work.js";
 import { missingUpgradeResearch, upgradeCost } from "./economy.js";
-import { costs, grant, pay } from "./economy.js";
+import { costs, pay } from "./economy.js";
 import {
 	generateSites,
 	removalReason,
@@ -311,14 +311,6 @@ export function act(
 			if (reason) return reject(reason);
 			p.buildings.splice(p.buildings.indexOf(b), 1);
 		}
-	} else if (action.type === "collect") {
-		const amount = Math.min(
-			20,
-			8 + p.creatures.filter((c) => c.role === "trabalhador").length * 2,
-		);
-		if (!grant(p, { madeira: amount, pedra: Math.ceil(amount / 2), polen: 3 }))
-			return reject("Inventário cheio.");
-		p.xp += xp.collect;
 	} else if (action.type === "fuse" || action.type === "breed") {
 		const a = p.creatures.find((c) => c.id === action.first);
 		const b = p.creatures.find((c) => c.id === action.second);

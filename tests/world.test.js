@@ -1,3 +1,4 @@
+import { grant } from "../dist/server/src/economy.js";
 import { legacyPlayer } from "./legacy.js";
 import { settle } from "../dist/server/src/game.js";
 import test from "node:test";
@@ -54,14 +55,14 @@ test("capacidade, recompensa parcial, legado e saldo insuficiente", () => {
 	p.resources.madeira = 230;
 	p.resources.pedra = 199;
 	p.resources.polen = 200;
-	assert.ok(act(p, { type: "collect" }).ok);
+	assert.ok(grant(p, { madeira: 12, pedra: 6, polen: 3 }));
 	assert.equal(p.resources.madeira, 230);
 	assert.equal(p.resources.pedra, 200);
-	assert.equal(act(p, { type: "collect" }).ok, false);
-	assert.equal(p.xp, 2);
+	assert.equal(grant(p, { madeira: 12, pedra: 6, polen: 3 }), 0);
+	assert.equal(p.xp, 0);
 	assert.ok(act(p, { type: "build", building: "deposito", x: 0, y: 0 }).ok);
 	assert.equal(snapshotPlayer(p).capacity, 300);
-	assert.ok(act(p, { type: "collect" }).ok);
+	assert.ok(grant(p, { madeira: 12, pedra: 6, polen: 3 }));
 	assert.equal(p.resources.madeira, 217);
 	p.resources.cristal = 1;
 	const before = structuredClone(p);

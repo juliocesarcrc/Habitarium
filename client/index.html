@@ -20,7 +20,6 @@
     <div class="brand"><span class="brand-mark">✦</span><div><strong>MINIMUN</strong><small>PROTÓTIPO 0.7</small></div></div>
     <div id="connection" class="connection">Conectando...</div>
   </header>
-  <button id="logout" hidden>Sair</button>
 <form id="auth" class="side-card" hidden>
 <h2>Minha conta <button type="button" id="login-music">Desativar música</button></h2>
 <label>Usu&aacute;rio <input name="username" autocomplete="username" required pattern="[a-zA-Z0-9_]{3,32}" placeholder="3 a 32 letras, n&uacute;meros ou _"></label>
@@ -30,15 +29,7 @@
 <p id="feedback" role="status"></p>
 </form>
 <main class="layout" hidden>
-    <section class="game-panel">
-      <div class="world-heading"><div><h1>Sua colônia</h1><p>Construa, colete e descubra novas espécies.</p></div></div>
-      <p id="compatibility" role="alert" hidden>Servidor de uma versão anterior. Encerre o servidor antigo antes de executar npm start. Quando o endereço aparecer no terminal, recarregue esta página.</p>
-      <div class="toolbar camera">
-<button id="out" aria-label="Reduzir zoom">−</button>
-<button id="reset" title="Ajustar o mapa à tela">100% · ajustar</button>
-<button id="in" aria-label="Ampliar mapa">+</button>
-<span id="tile" role="status">Grama livre · Água e rocha bloqueadas</span>
-</div>
+    <section class="game-panel" aria-label="Sua colônia">
       <div class="map-frame">
         <div class="map-strip">
           <div class="resources" id="resources" role="group" aria-label="Materiais da colônia"></div>
@@ -67,6 +58,14 @@
         </div>
         <div class="map-play">
         <div class="map-stage">
+          <div class="toolbar camera" role="group" aria-label="Zoom do mapa">
+            <button id="out" aria-label="Reduzir zoom">−</button>
+            <button id="reset" title="Ajustar o mapa à tela">100% · ajustar</button>
+            <button id="in" aria-label="Ampliar mapa">+</button>
+          </div>
+          <div id="notice" role="status"></div>
+          <p id="compatibility" role="alert" hidden>Servidor desatualizado. Reinicie o servidor e recarregue a página.</p>
+          <div class="map-description"><span id="map-creature" role="status"></span><span id="tile" role="status"></span><span id="map-keys">Use as setas para escolher uma célula, Enter para construir, Shift + F10 para abrir o menu e Esc para cancelar.</span></div>
           <div class="canvas-wrap" tabindex="0" role="group" aria-label="Mapa da colônia" aria-describedby="map-keys tile"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas></div>
           <button type="button" id="open-guide" class="map-shortcut" aria-label="Primeiros passos" title="Primeiros passos" aria-haspopup="dialog" aria-controls="guide" hidden>
             <svg width="30" height="30" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true">
@@ -79,6 +78,7 @@
               <circle cx="32" cy="35" r="3.5" fill="#fff" stroke-width="2"/>
             </svg>
           </button>
+          <nav class="map-tools" aria-label="Opções da colônia">
           <button type="button" id="open-build" class="map-shortcut" aria-label="Construir" title="Construir" aria-haspopup="dialog" aria-controls="build-dialog">
             <svg aria-hidden="true" width="28" height="28" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
               <path d="M10 27H52V54H10Z" fill="#ffda87"/>
@@ -220,6 +220,7 @@
               <path d="M4 23H60" stroke-width="2.5"/>
             </svg>
           </button>
+          </nav>
         </div>
         <section id="chat-room" aria-labelledby="chat-heading" hidden>
           <div class="chat-bar">
@@ -243,15 +244,9 @@
           <button type="button" id="level" title="Evoluir colônia" aria-haspopup="dialog">Nível 1</button>
           <progress id="level-progress" aria-label="Experiência da colônia" hidden></progress>
           <span id="level-xp"></span>
+          <button id="logout" hidden>Sair</button>
         </div>
       </div>
-      <div class="map-controls"><strong id="map-creature" role="status"></strong><span>Arraste uma criatura cansada até a cabana para acelerar o descanso. Leve um trabalhador a uma fonte, à margem do lago ou ao sopé das montanhas. Para abrir o menu de uma criatura ou construção, clique com o botão direito ou mantenha o toque. Arraste o fundo para navegar. Use a roda ou a pinça para ampliar.</span><span id="map-keys">Com o mapa em foco, use as setas para escolher uma célula, Enter para construir, Shift + F10 para abrir o menu e Esc para cancelar.</span></div>
-      <div id="building-actions" class="toolbar" hidden>
-<button id="move">Mover</button>
-<button id="upgrade">Melhorar</button>
-<button id="remove">Demolir</button>
-</div>
-<div class="action-row"><button id="collect" class="primary">＋ Coleta manual bônus</button><span id="notice" role="status">Sua colônia está começando a crescer.</span></div>
     </section>
   </main>
 <dialog id="report-dialog"><form method="dialog">
@@ -509,7 +504,6 @@
     <canvas id="visit-map" width="960" height="650" aria-label="Mapa da visita"></canvas>
     <form method="dialog"><button class="primary">Voltar</button></form>
   </dialog>
-  <footer>Protótipo de desenvolvimento · Desenvolvimento local · Não é a versão final</footer>
   <script type="module" src="/game.js"></script>
 </body>
 </html>
