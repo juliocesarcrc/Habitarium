@@ -5,6 +5,8 @@ type Link = {
 	peer: string;
 	name: string;
 	status: "incoming" | "outgoing" | "friend";
+	allowed?: boolean;
+	canVisit?: boolean;
 };
 type Alert = { id: string; text: string; at: number; read: boolean };
 type Invitation = { peer: string; at: number };
@@ -88,6 +90,15 @@ export function changeSocial(
 		right.id !== cmd.link
 	)
 		return null;
+	if (cmd.kind === "friendVisit") {
+		if (left.status !== "friend" || right.status !== "friend") return null;
+		if (!!left.allowed === cmd.allow) return null;
+		left.allowed = right.canVisit = cmd.allow;
+		notify(peer, cmd.allow
+			? `${a.name} permitiu sua visita, inclusive offline.`
+			: `${a.name} revogou sua visita.`, now);
+		return cmd.allow ? "Visita permitida até você revogar." : "Visita revogada.";
+	}
 	if (cmd.kind === "accept" || cmd.kind === "decline") {
 		if (left.status !== "incoming" || right.status !== "outgoing") return null;
 		if (cmd.kind === "accept") {

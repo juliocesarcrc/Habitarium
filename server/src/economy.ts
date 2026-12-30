@@ -1,6 +1,6 @@
 import { rest } from "./config/energy.config.js";
 import { reproduction, laboratoryCost } from "./config/reproduction.config.js";
-import { bonuses } from "./config/progression.config.js";
+import { bonuses, laboratoryResearch, research } from "./config/progression.config.js";
 export function depositBonus(p: Player) {
 	return (
 		storageBonus +
@@ -57,6 +57,12 @@ export function grant(p: Player, reward: Amount) {
 
 export const storageBonus = 100;
 export const maxLevel = 3;
+export function missingUpgradeResearch(p: Player, b: Player["buildings"][number]) {
+	if (b.type !== "laboratorio") return;
+	const project = laboratoryResearch[b.level + 1];
+	if (project && !p.progress.research.includes(project)) return research[project].title;
+}
+
 export function upgradeCost(b: Player["buildings"][number]): Amount | null {
 	if (
 		b.type === "incubadora" ||

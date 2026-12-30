@@ -1,5 +1,5 @@
 import { affinityLoad } from "./affinities.js";
-import { traits, type Creature, type Resource } from "./creatures.js";
+import { movementSpeed, type Creature, type Resource } from "./creatures.js";
 import type { Player, Building } from "./game.js";
 import { neighbors, type navigation } from "./navigation.js";
 import {
@@ -43,7 +43,7 @@ export function logistics(
 		return path;
 	}
 	function pickup(c: Creature, units: number, phase: number) {
-		const speed = traits[c.species].speed;
+		const speed = movementSpeed(c);
 		if (!center(c.position, 0)) {
 			c.activity = "blocked";
 			delete c.pickup;

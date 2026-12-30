@@ -26,6 +26,7 @@ const skinIds = [
 	"aurora",
 	"aureol",
 	"bjorn",
+	"folhacero",
 ] as const;
 export const sheets = {
 	walking: {
@@ -109,6 +110,7 @@ export const appearances: Record<Species, Appearance> = {
 	trevol: { role: "carregador", rarity: "Incomum", skins: ["trevol"] },
 	azurim: { role: "trabalhador", rarity: "Rara", skins: ["azurim"] },
 	zafiro: { role: "guerreiro", rarity: "Rara", skins: ["zafiro"] },
+	folhacero: { role: "guerreiro", rarity: "Rara", skins: ["folhacero"] },
 	marol: { role: "carregador", rarity: "Rara", skins: ["marol"] },
 	bjorn: { role: "carregador", rarity: "Rara", skins: ["bjorn"] },
 	violeta: { role: "reprodutor", rarity: "Épica", skins: ["violeta"] },

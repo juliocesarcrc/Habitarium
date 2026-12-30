@@ -24,7 +24,7 @@ import {
 } from "./accounts.js";
 import { cycleMs, SPECIES, type Player } from "./game.js";
 const errors: Record<string, string> = {
-	FORBIDDEN: "Visita sem permissão ou jogador offline.",
+	FORBIDDEN: "Visita sem autorização válida.",
 	AUTH_FAILED:
 		"N\u00e3o foi poss\u00edvel entrar ou cadastrar com esses dados.",
 	EXPIRED: "Entre novamente.",
@@ -198,11 +198,6 @@ export function attachAccounts(wss: WebSocketServer) {
 					const id = await visitIdentity(token);
 					if (msg.type === "permission" && msg.allow)
 						communityLimit(id, "permission");
-					const targets = [...clients.values()]
-						.filter((c) => c.player.id === msg.target)
-						.map((c) => c.token);
-					if (!targets.length || !(await contacts(id, targets)).size)
-						throw new Refusal("FORBIDDEN");
 					if (
 						!current ||
 						clients.get(ws) !== current ||
@@ -211,7 +206,12 @@ export function attachAccounts(wss: WebSocketServer) {
 					)
 						throw new Refusal("FORBIDDEN");
 					if (msg.type === "permission") {
-						if (![...clients.values()].some((c) => c.player.id === msg.target))
+						const targets = [...clients.values()]
+							.filter((c) => c.player.id === msg.target)
+							.map((c) => c.token);
+						if (current.player.social.links.some((l) => l.peer === msg.target && l.status === "friend") ||
+							!targets.length || !(await contacts(id, targets)).size ||
+							clients.get(ws) !== current || ![...clients.values()].some((c) => c.player.id === msg.target))
 							throw new Refusal("FORBIDDEN");
 						const pair = key(id, msg.target);
 						const changed = grants.has(pair) !== msg.allow;
@@ -238,9 +238,7 @@ export function attachAccounts(wss: WebSocketServer) {
 					const pair = key(msg.target, id);
 					const host = grants.get(pair);
 					const owner = host && clients.get(host);
-					if (!owner || owner.player.id !== msg.target)
-						throw new Refusal("FORBIDDEN");
-					const map = await readMap(owner.token);
+					const map = await readMap(token, msg.target, owner?.token);
 					if (
 						map.id !== msg.target ||
 						grants.get(pair) !== host ||
@@ -281,6 +279,8 @@ export function attachAccounts(wss: WebSocketServer) {
 						throw new Refusal("DENIED", {
 							cause: "O jogador saiu. Tente de novo quando estiver online.",
 						});
+					if (cmd.kind === "friendVisit" && cmd.allow)
+						communityLimit(id, "permission");
 					if (cmd.kind === "block" || cmd.kind === "unblock")
 						communityLimit(id, "block");
 					const result = await socialAction(token, id, msg.commandId, cmd);
@@ -288,7 +288,7 @@ export function attachAccounts(wss: WebSocketServer) {
 						fail("STALE", "Estado desatualizado. Confira os convites.");
 						previous = undefined;
 					} else {
-						if (cmd.kind === "remove" || cmd.kind === "block") {
+						if (cmd.kind === "remove" || cmd.kind === "block" || cmd.kind === "accept") {
 							grants.delete(key(id, cmd.target));
 							grants.delete(key(cmd.target, id));
 							broadcast();

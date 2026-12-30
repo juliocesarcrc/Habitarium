@@ -249,6 +249,7 @@ test("fusão libera vaga com alojamento cheio e impede reutilizar os pais", () =
 	assert.equal(housing(p.buildings), 6);
 	p.creatures.push(individual("aquafin", 3), individual("lumifox", 4));
 	assert.equal(act(p, { type: "remove", x: 1, y: 0 }).ok, false);
+	p.level = 2;
 	assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }).ok);
 	assert.equal(housing(p.buildings), 8);
 });

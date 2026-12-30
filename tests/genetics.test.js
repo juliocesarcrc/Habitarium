@@ -1,3 +1,5 @@
+import { drawIVs } from "../dist/server/src/individualValues.js";
+import { fighter } from "../dist/server/src/combat.js";
 import { drawAffinities } from "../dist/server/src/affinities.js";
 import { exchangeEggs } from "../dist/server/src/eggExchange.js";
 import { commonParentsPercent } from "../dist/server/src/config/egg-probabilities.config.js";
@@ -30,6 +32,46 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { alleles, SPECIES } from "../dist/server/src/catalog.js";
 import { newPlayer as fresh } from "../dist/server/src/game.js";
+test("cada atributo herda inclusive zero, com novo sorteio a partir de 75%", () => {
+	const a = { ivs: { hp: 4, attack: 0, armor: 1, speed: 0, energy: 0 } };
+	const b = { ivs: { hp: 1, attack: 2, armor: 0, speed: 1, energy: 1 } };
+	const rolls = [74, 49, 0, 50, 74, 50, 0, 0, 75, 0, 0];
+	assert.deepEqual(drawIVs(() => rolls.shift(), [a, b]),
+		{ hp: 4, attack: 2, armor: 0, speed: 0, energy: 1 });
+	assert.equal(rolls.length, 0);
+	assert.deepEqual(drawIVs(() => 0, [{}, {}]), drawIVs(() => 0));
+});
+
+test("bônus persistem, afetam combate, deslocamento e energia sem acelerar a coleta", () => {
+	const p = fresh("1", "Ana", () => 0);
+	const c = p.creatures[2];
+	const base = { ...c };
+	delete base.ivs;
+	const normal = fighter(base);
+	const legacy = egg(c, p.creatures[0], 0, 1, () => 0);
+	delete legacy.ivs;
+	legacy.readyAt = 1;
+	p.eggs.push(legacy);
+	hatch(p, 1);
+	assert.equal(p.creatures.at(-1).ivs, undefined);
+	const boosted = fighter(c);
+	assert.equal(boosted.hp, normal.hp + 1);
+	assert.equal(boosted.maxHp, boosted.hp);
+	assert.equal(boosted.attack, normal.attack + 1);
+	assert.equal(boosted.armor, normal.armor + 1);
+	const saved = JSON.parse(JSON.stringify(p));
+	assert.equal(restoreCreatures(saved.creatures), false);
+	const row = snapshotPlayer(saved).creatures[2];
+	assert.deepEqual(row.ivs, c.ivs);
+	assert.equal(row.maxEnergy, 13);
+	assert.equal(row.energy, 13);
+	assert.equal(row.speed, 3);
+	assert.equal(snapshotPlayer(saved).creatures[0].collectionSeconds, 10);
+	assert.ok(act(saved, { type: "walk", creature: c.id, x: 6, y: 4 }, 0).ok);
+	settle(saved, 0, 1000);
+	assert.equal(saved.creatures[2].trail.length, 4);
+});
+
 const nest = { x: 1, y: 2 },
 	incubator = { x: 2, y: 2 };
 function newPlayer(...args) {
@@ -71,6 +113,9 @@ test("ovo reserva vaga e nasce uma vez pelo tempo do servidor", () => {
 	settle(p, 60099, 60100);
 	const { id } = p.eggs[0];
 	assert.equal(snapshotPlayer(p).eggs[0].species, undefined);
+	assert.equal(snapshotPlayer(p).eggs[0].ivs, undefined);
+	const storedIVs = structuredClone(p.eggs[0].ivs);
+	assert.deepEqual(storedIVs, p.creatures[0].ivs);
 	assert.equal(act(p, breed, 100).ok, false);
 	assert.equal(p.resources.agua, 70);
 	assert.equal(p.resources.polen, 50);
@@ -80,6 +125,7 @@ test("ovo reserva vaga e nasce uma vez pelo tempo do servidor", () => {
 	const bornAt = settle(p, cursor, 120100);
 	const child = snapshotPlayer(p).creatures.at(-1);
 	assert.equal(child.energy, child.maxEnergy);
+	assert.deepEqual(child.ivs, storedIVs);
 	settle(p, bornAt, 120100);
 	assert.equal(p.eggs.length, 0);
 	assert.equal(p.creatures.filter((c) => c.id === id).length, 1);
@@ -195,6 +241,7 @@ test("sorteio injetado no servidor e comandos sem campos de resultado", () => {
 				{ role: "guerreiro" },
 				{ species: "starwhisp" },
 				{ genes: [] },
+				{ ivs: { hp: 99 } },
 				{ readyAt: 1 },
 				{ rarity: "Rara" },
 			]) {
@@ -214,6 +261,7 @@ test("sorteio injetado no servidor e comandos sem campos de resultado", () => {
 	assert.equal(p.creatures.at(-1).role, "carregador");
 	assert.deepEqual(p.creatures.at(-1).genes, secondGenes);
 	assert.equal(p.creatures.at(-1).energy, 28);
+	assert.deepEqual(p.creatures.at(-1).ivs, { hp: 0, attack: 0, armor: 0, speed: 0, energy: 0 });
 });
 
 test("linhagem preserva pais, custos e resultado do catalogo sem descobrir ovo antecipadamente", () => {
@@ -298,7 +346,7 @@ test("dois comuns têm as chances exatas nas 10.000 posições do sorteio", () =
 		const counts = {};
 		for (let ticket = 0; ticket < 10000; ticket++) {
 			const species = eggSpecies("aquafin", other, (n) =>
-				n === rules.eggScale ? ticket * 100 : ticket,
+				n === rules.eggScale ? ticket * 100 : ticket % n,
 			);
 			const rarity = SPECIES[species].rarity;
 			counts[rarity] = (counts[rarity] ?? 0) + 1;
@@ -364,6 +412,20 @@ test("o resultado épico fica salvo e eclode como Ametilo após dez minutos", ()
 	assert.equal(child.role, "trabalhador");
 	assert.equal(child.origin.version, rules.version);
 });
+test("ovos raros oferecem uma posição por espécie, incluindo Folhácero", () => {
+	const rare = Object.keys(SPECIES).filter((id) => SPECIES[id].rarity === "Rara");
+	assert.ok(rare.includes("folhacero"));
+	const weights = rules.eggWeights[0];
+	const results = rare.map((_, index) =>
+		eggSpecies("aquafin", "lumifox", (limit) => {
+			if (limit === rules.eggScale) return weights.Comum + weights.Incomum;
+			assert.equal(limit, rare.length);
+			return index;
+		}),
+	);
+	assert.deepEqual(results, rare);
+});
+
 function forceSpecies(species) {
 	const rank = rules.eggRanks.indexOf(SPECIES[species].rarity);
 	const ticket = rules.eggRanks
@@ -376,7 +438,7 @@ function forceSpecies(species) {
 		n === rules.eggScale
 			? ticket
 			: rank
-				? Math.ceil((pool.indexOf(species) * n) / pool.length)
+				? Math.min(n - 1, Math.ceil((pool.indexOf(species) * n) / pool.length))
 				: 0;
 }
 test("bônus proporcional, simétrico e exato para todos os pares", () => {
@@ -543,6 +605,7 @@ test("compra exige saldo e vaga, desconta a taxa só na venda e preserva o ovo",
 	assert.ok(exchangeEggs(b, a, buy, 4));
 	assert.equal(exchangeEggs(b, a, buy, 5), null);
 	assert.deepEqual(b.eggs, [egg]);
+	assert.ok(egg.ivs);
 	assert.equal(a.eggs.length, 0);
 	assert.equal(a.exchange.seals, 1);
 	assert.equal(b.exchange.seals, 0);
@@ -561,6 +624,7 @@ test("duas estruturas, reprodutores independentes e incubação por célula", ()
 	const next = { x: 2, y: 1 };
 	for (const site of [nest, next])
 		assert.ok(act(p, { type: "build", building: "ninho", ...site }).ok);
+	p.level = 2;
 	assert.ok(act(p, { type: "upgrade", ...next }).ok);
 	assert.ok(act(p, action, 0, (n) => (n >= rules.scale ? 6000 : n - 1)).ok);
 	const saved = structuredClone(p);
@@ -611,6 +675,7 @@ test("classe por espécie em ovos antigos, novos e indivíduos salvos", () => {
 		trevol: "carregador",
 		azurim: "trabalhador",
 		zafiro: "guerreiro",
+		folhacero: "guerreiro",
 		marol: "carregador",
 		bjorn: "carregador",
 		violeta: "reprodutor",
@@ -755,6 +820,7 @@ test("ovo mantém as afinidades privadas até eclodir e fusão usa os mesmos pai
 	assert.ok(act(p, {type: "build", building: "laboratorio", x: 0, y: 0}).ok);
 	assert.ok(act(p, {type: "fuse", consumeParents: true, first: a.id, second: b.id}, 1, () => 0).ok);
 	assert.deepEqual(p.creatures.at(-1).affinities, child.affinities);
+	assert.deepEqual(p.creatures.at(-1).ivs, a.ivs);
 	assert.equal(p.creatures.at(-1).origin.affinityMutation, "madeira");
 });
 test("migração preserva afinidade antiga apenas quando o elemento corresponde a material", () => {

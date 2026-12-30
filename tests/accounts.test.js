@@ -457,6 +457,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		for (const action of [
 			{ type: "claim", goal: "shelter" },
 			{ type: "claim", goal: "lab" },
+			{ type: "levelUp", target: 2 },
 			{ type: "research", project: "logistics" },
 			{ type: "evolve", creature: first.id, target: 2 },
 			{
@@ -480,7 +481,8 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		assert.deepEqual(persisted.progress.claimed, ["shelter", "lab"]);
 		assert.deepEqual(persisted.progress.research, ["logistics"]);
 		assert.equal(persisted.creatures[0].level, 2);
-		assert.equal(persisted.resources.cristal, 2);
+		assert.equal(persisted.level, 2);
+		assert.equal(persisted.resources.cristal, 1);
 		assert.deepEqual(persisted.combat.cleared, ["grove"]);
 		assert.equal(persisted.combat.last.reward, 15);
 		assert.deepEqual(persisted.expedition.treasures, ["Resina lunar"]);
@@ -542,7 +544,11 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			[target, week.id],
 		)).rowCount, 1);
 		await testEggTrade(client, db);
-		await testFriendships(client, db);
+		await testFriendships(client, db, async () => {
+			child.kill();
+			await once(child, "exit");
+			await start();
+		});
 		await testCommunity(client, db);
 	} finally {
 		await db.query("ROLLBACK");
@@ -737,7 +743,7 @@ async function testEggTrade(client, db) {
 	assert.deepEqual(born.creatures[3].origin.parents, egg.parents);
 }
 
-async function testFriendships(client, db) {
+async function testFriendships(client, db, restart) {
 	const a = await client(),
 		b = await client();
 	const signup = (username) => ({
@@ -794,7 +800,11 @@ async function testFriendships(client, db) {
 	assert.equal(sync.social.links[0].status, "friend");
 	const visit = { type: "visit", target: owner };
 	assert.equal((await b(visit)).code, "FORBIDDEN");
-	await a({ type: "permission", target, allow: true }, "permission");
+	const access = { type: "social", command: { kind: "friendVisit", target, link, allow: true } };
+	assert.equal((await a(access, "state")).player.social.links[0].allowed, true);
+	const authorized = (await b(null, "state")).player;
+	assert.equal(authorized.social.links[0].canVisit, true);
+	assert.equal((await a({ type: "visit", target })).code, "FORBIDDEN");
 	const map = (await b(visit, "visit")).map;
 	assert.ok(!("social" in map));
 	assert.deepEqual(map.terrain, sync.terrain);
@@ -802,20 +812,39 @@ async function testFriendships(client, db) {
 	assert.ok(!("mine" in map));
 	const read = {
 		type: "social",
-		command: { kind: "read", through: both.social.notifications[0].id },
+		command: { kind: "read", through: authorized.social.notifications[0].id },
 	};
 	assert.ok(
 		(await b(read, "state")).player.social.notifications.every((n) => n.read),
 	);
+	await restart();
+	const visitor = await client();
+	await visitor({ type: "resume", token: bob.token }, "welcome");
+	const saved = async () => (await db.query(
+		"SELECT revision,produced_at,state FROM colonies WHERE id=$1", [owner],
+	)).rows[0];
+	const beforeVisit = await saved();
+	const offline = (await visitor(visit, "visit")).map;
+	assert.deepEqual(offline, map);
+	assert.deepEqual(await saved(), beforeVisit);
+	assert.deepEqual(Object.keys(offline).sort(), ["buildings", "id", "name", "sources", "terrain"]);
+	const host = await client();
+	await host({ type: "resume", token: alice.token }, "welcome");
+	await host({ ...access, command: { ...access.command, allow: false } }, "state");
+	assert.equal((await visitor(null, "state")).player.social.links[0].canVisit, false);
+	assert.equal((await visitor(visit)).code, "FORBIDDEN");
+	await host(access, "state");
+	const renewed = (await visitor(null, "state")).player;
+	await visitor({ ...read, command: { ...read.command, through: renewed.social.notifications[0].id } }, "state");
 	const again = await client();
 	const recovered = (
 		await again({ type: "resume", token: bob.token }, "welcome")
 	).player;
-	assert.deepEqual(recovered.social.links, both.social.links);
+	assert.deepEqual(recovered.social.links, authorized.social.links);
 	assert.ok(recovered.social.notifications.every((n) => n.read));
 	const remove = { type: "social", command: { kind: "remove", target, link } };
-	assert.deepEqual((await a(remove, "state")).player.social.links, []);
-	for (const socket of [b, again]) {
+	assert.deepEqual((await host(remove, "state")).player.social.links, []);
+	for (const socket of [visitor, again]) {
 		assert.deepEqual((await socket(null, "state")).player.social.links, []);
 		assert.equal((await socket(visit)).code, "FORBIDDEN");
 	}

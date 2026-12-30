@@ -11,12 +11,14 @@ import {
 export function fighter(c: Creature) {
 	const base = fighters[c.species];
 	const growth = c.level - 1;
+	const hp = base.hp + growth * 6 + (c.ivs?.hp ?? 0);
 	return {
 		...base,
 		id: c.id,
-		maxHp: base.hp + growth * 6,
-		hp: base.hp + growth * 6,
-		attack: base.attack + growth * 2 + (c.role === "guerreiro" ? 2 : 0),
+		maxHp: hp,
+		hp,
+		armor: base.armor + (c.ivs?.armor ?? 0),
+		attack: base.attack + (c.ivs?.attack ?? 0) + growth * 2 + (c.role === "guerreiro" ? 2 : 0),
 		ability: skills[base.skill],
 	};
 }

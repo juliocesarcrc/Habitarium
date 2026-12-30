@@ -3,6 +3,7 @@ import type { Player } from "./game.js";
 
 import { capacity, pay } from "./economy.js";
 import {
+	colonyLevelCost,
 	refining,
 	missions,
 	weeklyMission,
@@ -62,11 +63,23 @@ function patrolView(p: Player, now: number) {
 export function initialProgress() {
 	return { patrol: null as Patrol | null, discoveries: [] as Species[], completedMissions: [] as string[], lastFair: -1, research: [] as string[], claimed: [] as string[] };
 }
-export function levelUp(p: Player) {
-	while (p.xp >= p.level * xp.level) {
-		p.xp -= p.level * xp.level;
-		p.level++;
-	}
+function colonyUpgrade(level: number) {
+	return {
+		target: level + 1,
+		requiredXp: level * xp.level,
+		cost: Object.fromEntries(Object.entries(colonyLevelCost).map(
+			([key, amount]) => [key, amount * level],
+		)),
+	};
+}
+
+export function levelUp(p: Player, target: number) {
+	const offer = colonyUpgrade(p.level);
+	if (target !== offer.target || p.xp < offer.requiredXp || !pay(p, offer.cost))
+		return false;
+	p.xp -= offer.requiredXp;
+	p.level = target;
+	return true;
 }
 export function objectives(p: Player) {
 	const buildings = goals.map((goal) => ({
@@ -188,14 +201,16 @@ export function trade(p: Player, day: number, now: number) {
 	return true;
 }
 export function progressionView(p: Player, now = Date.now()) {
+	const offer = colonyUpgrade(p.level);
 	return {
 		weekly: patrolView(p, now),
+		colonyUpgrade: offer,
 		fair: fair(p, now),
 		refining: refinery(p),
 		projects: projects(p),
 		evolutionRoles,
 		stages: stages(p),
-		requiredXp: p.level * xp.level,
+		requiredXp: offer.requiredXp,
 		objectives: objectives(p),
 		unlocks: unlocks.map((u) => ({ ...u, active: p.level >= u.level })),
 	};

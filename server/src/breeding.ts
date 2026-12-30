@@ -1,3 +1,4 @@
+import { drawIVs, type IVs } from "./individualValues.js";
 import { drawAffinities, legacyAffinities } from "./affinities.js";
 import { randomInt, randomUUID } from "node:crypto";
 import { rarities, type Rarity } from "../../shared/src/protocol.js";
@@ -25,6 +26,7 @@ export type Egg = {
 	species: Species;
 	rarity?: Rarity;
 	genes: Genome;
+	ivs?: IVs;
 	mutations: number[];
 	affinities?: Creature["affinities"];
 	affinityMutation?: Creature["affinities"][number];
@@ -73,7 +75,7 @@ export function eggSpecies(a: Species, b: Species, roll: Roll): Species {
 		if (ticket >= 0) continue;
 		if (rarity !== "Comum") {
 			const pool = pools[rarities.indexOf(rarity)];
-			return pool[Math.floor((roll(rules.scale) * pool.length) / rules.scale)];
+			return pool[roll(pool.length)];
 		}
 		if (first === "Comum" && second === "Comum")
 			return roll(rules.scale) < rules.firstSpecies ? a : b;
@@ -104,6 +106,7 @@ export function egg(
 		rarity,
 		...inherit(a, b, roll),
 		...drawAffinities(rarity, roll, [a, b]),
+		ivs: drawIVs(roll, [a, b]),
 		commandId,
 	};
 }
@@ -155,7 +158,7 @@ export function hatch(p: Player, now: number) {
 		if (e.readyAt === null || e.readyAt > now) return true;
 		p.creatures.push({
 			...individual(e.species, p.creatures.length, e.id, e.genes,
-				e.affinities ?? legacyAffinities(e.genes[0])),
+				e.affinities ?? legacyAffinities(e.genes[0]), e.ivs),
 			origin: {
 				method: e.parents.length ? "breed" : "admin",
 				version: e.version,

@@ -1,3 +1,4 @@
+import { drawIVs } from "./individualValues.js";
 import { drawAffinities } from "./affinities.js";
 import {
 	refine,
@@ -43,7 +44,7 @@ import {
 	simulate,
 	stepsPerCycle,
 } from "./work.js";
-import { upgradeCost } from "./economy.js";
+import { missingUpgradeResearch, upgradeCost } from "./economy.js";
 import { costs, grant, pay } from "./economy.js";
 import {
 	generateSites,
@@ -63,10 +64,11 @@ export type Building = {
 	level: number;
 	stock?: Partial<Record<Resource, number>>;
 };
+
 export function newPlayer(id: string, name: string, roll: Roll = randomInt) {
 	function founder(species: Parameters<typeof individual>[0], index: number) {
 		const { affinities } = drawAffinities(SPECIES[species].rarity, roll);
-		return individual(species, index, undefined, undefined, affinities);
+		return individual(species, index, undefined, undefined, affinities, drawIVs(roll));
 	}
 	const player = {
 		id,
@@ -103,7 +105,11 @@ export function act(
 	roll: Roll = randomInt,
 ): { ok: boolean; message: string | undefined } {
 	let message: string | undefined;
-	if (action.type === "expand") {
+	if (action.type === "levelUp") {
+		if (!levelUp(p, action.target))
+			return reject("Confira o nível, o XP e os materiais da colônia.");
+		message = `A colônia alcançou o nível ${p.level}!`;
+	} else if (action.type === "expand") {
 		const result = expand(p, action, roll);
 		if (!result.ok) return reject(result.message);
 		message = result.message;
@@ -293,6 +299,10 @@ export function act(
 		} else if (action.type === "upgrade") {
 			const cost = upgradeCost(b);
 			if (!cost) return reject("Nível máximo atingido.");
+			if (p.level < b.level + 1)
+				return reject(`Evolua a colônia para o nível ${b.level + 1} primeiro.`);
+			const missing = missingUpgradeResearch(p, b);
+			if (missing) return reject(`Pesquise ${missing} antes de melhorar o laboratório.`);
 			if (!pay(p, cost)) return reject("Recursos insuficientes.");
 			b.level++;
 			p.xp += xp.upgrade;
@@ -372,7 +382,7 @@ export function act(
 			rememberMilestones(p);
 			p.creatures = p.creatures.filter((c) => c !== a && c !== b);
 			p.creatures.push({
-				...individual(species, p.creatures.length, undefined, genes, affinities),
+				...individual(species, p.creatures.length, undefined, genes, affinities, drawIVs(roll, [a, b])),
 				origin: {
 					method: "fuse",
 					parents: [a.id, b.id],
@@ -392,7 +402,6 @@ export function act(
 		}
 	} else return reject("Ação desconhecida.");
 	redirectFullWorkers(p);
-	levelUp(p);
 	p.nextCommand++;
 	p.lastAction = now;
 	return { ok: true, message };

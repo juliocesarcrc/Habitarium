@@ -144,6 +144,12 @@ export const SPECIES = {
 		rarity: "Lendária",
 		genes: founderGenes.aureol,
 	},
+	folhacero: {
+		name: "Folhácero",
+		color: "#b6ed37",
+		rarity: "Rara",
+		genes: founderGenes.folhacero,
+	},
 } as const;
 
 export type Species = keyof typeof SPECIES;

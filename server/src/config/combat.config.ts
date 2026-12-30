@@ -20,6 +20,7 @@ export const fighters: Record<Species, Fighter> = {
 	trevol: { hp: 30, attack: 8, armor: 1, skill: "shell" },
 	azurim: { hp: 32, attack: 9, armor: 2, skill: "shell" },
 	zafiro: { hp: 32, attack: 9, armor: 2, skill: "strike" },
+	folhacero: { hp: 32, attack: 9, armor: 2, skill: "strike" },
 	marol: { hp: 32, attack: 9, armor: 2, skill: "shell" },
 	bjorn: { hp: 32, attack: 9, armor: 2, skill: "shell" },
 	violeta: { hp: 34, attack: 10, armor: 2, skill: "mend" },

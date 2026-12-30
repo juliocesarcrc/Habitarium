@@ -29,7 +29,7 @@ const files = new Map(
 		"/assets/walking.png": "client/assets/walking.png",
 		"/assets/creatures.png": "client/assets/creatures.png",
 		"/assets/colony.png": "client/assets/colony.png",
-		"/assets/astounding-habitarium.mp3": "client/assets/astounding-habitarium.mp3",
+		"/assets/bosque-dos-pequenos.mp3": "client/assets/bosque-dos-pequenos.mp3",
 		"/assets/icons.png": "client/assets/icons.png",
 		"/assets/eggs.png": "client/assets/eggs.png",
 		"/assets/terrain.svg": "client/assets/terrain.svg",

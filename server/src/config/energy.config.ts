@@ -1,3 +1,4 @@
+import { individualBonuses } from "./individual.config.js";
 import { rarities, type Rarity } from "../../../shared/src/protocol.js";
 
 // Recuperação a cada ciclo de 10 segundos.
@@ -19,7 +20,7 @@ export const baseEnergy: Record<Rarity, [number, number, number]> = {
 // Cada gene diferente do padrão da espécie concede o bônus correspondente.
 export const energyBonus = { affinity: 1, form: 1 };
 
-const bonus = energyBonus.affinity + energyBonus.form;
+const bonus = energyBonus.affinity + energyBonus.form + individualBonuses.energy.max;
 if (Object.values(energyBonus).some((n) => !Number.isSafeInteger(n) || n < 0))
 	throw Error("Bônus genético de energia inválido");
 for (const [i, rarity] of rarities.entries()) {
@@ -29,7 +30,7 @@ for (const [i, rarity] of rarities.entries()) {
 			!Number.isSafeInteger(amount) ||
 			amount <= 0 ||
 			(level > 0 && amount <= levels[level - 1]) ||
-			(i > 0 && amount <= baseEnergy[rarities[i - 1]][level] + bonus)
+			(i > 0 && amount < baseEnergy[rarities[i - 1]][level] + bonus)
 		)
 			throw Error(`Energia inválida para ${rarity} N${level + 1}`);
 	}

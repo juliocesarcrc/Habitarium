@@ -5,6 +5,7 @@ import {
 	pickCreature,
 	sampleTrail,
 	setupCamera,
+	spriteView,
 } from "../dist/client/src/camera.js";
 test("toque longo mantém a criatura inicial e não dispara seleção ou arraste", (t) => {
 	let timer,
@@ -81,6 +82,20 @@ test("coordenadas do mapa independem do zoom, da rolagem e da resolução", () =
 			{ x: 448, y: 284 },
 		);
 	}
+});
+test("sprites usam a densidade da tela e acompanham o mapa ampliado após rolagem", () => {
+	const view = { left: 10, top: 20, width: 960, height: 650 };
+	const map = { left: -690, top: -480, width: 3840, height: 2600 };
+	const layer = spriteView(view, map, 2);
+	assert.equal(layer.width, 1920);
+	assert.equal(layer.height, 1300);
+	assert.equal(layer.scaleX, 8);
+	assert.equal(layer.scaleY, 8);
+	const click = mapPoint(240, 210, map, 960, 650);
+	assert.equal(layer.x + click.x * layer.scaleX, (240 - view.left) * 2);
+	assert.equal(layer.y + click.y * layer.scaleY, (210 - view.top) * 2);
+	const large = spriteView(view, map, 5);
+	assert.ok(large.width * large.height < 8_010_000);
 });
 test("seleção usa o sprite mais próximo, o contador e a ordem da pilha", () => {
 	const groups = [

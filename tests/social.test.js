@@ -7,6 +7,26 @@ import {
 	notify,
 } from "../dist/server/src/social.js";
 const user = () => ({ id: randomUUID(), name: "Ana", social: emptySocial() });
+test("visitas persistentes exigem o vínculo atual e bloqueio apaga ambas as direções", () => {
+	const a = user(), b = user();
+	const invite = { kind: "invite", target: b.id };
+	assert.ok(changeSocial(a, b, invite, 0));
+	const link = a.social.links[0].id;
+	const grant = { kind: "friendVisit", link, target: b.id, allow: true };
+	assert.equal(changeSocial(a, b, grant, 1), null);
+	assert.ok(changeSocial(b, a, {kind:"accept", link, target:a.id}, 2));
+	assert.ok(changeSocial(a, b, grant, 3));
+	assert.ok(changeSocial(b, a, {...grant, target:a.id}, 4));
+	assert.ok(changeSocial(a, b, {kind:"block", target:b.id}, 5));
+	assert.deepEqual(a.social.links, []);
+	assert.deepEqual(b.social.links, []);
+	assert.ok(changeSocial(a, b, {kind:"unblock", target:b.id}, 6));
+	assert.ok(changeSocial(a, b, invite, 61000));
+	assert.ok(changeSocial(b, a, {kind:"accept", link:b.social.links[0].id, target:a.id}, 61001));
+	assert.equal(changeSocial(a, b, grant, 61002), null);
+	assert.ok(!b.social.links[0].canVisit && !a.social.links[0].canVisit);
+});
+
 test("convites cruzados, recusados, cancelados e substituídos não criam amizades indevidas", () => {
 	const a = user(),
 		b = user();

@@ -56,7 +56,7 @@
                 <label>Volume dos efeitos <input id="sound-volume" type="range" min="0" max="100" value="35"></label>
               </div>
               <div class="sound-row">
-                <strong id="music-title">Astounding Habitarium</strong>
+                <strong id="music-title">Bosque dos Pequenos</strong>
                 <label>Volume da música <input id="music-volume" type="range" min="0" max="100" value="20"></label>
                 <button type="button" class="primary" id="music-toggle">Desativar música</button>
               </div>
@@ -65,6 +65,7 @@
             </div>
           </details>
         </div>
+        <div class="map-play">
         <div class="map-stage">
           <div class="canvas-wrap" tabindex="0" role="group" aria-label="Mapa da colônia" aria-describedby="map-keys tile"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas></div>
           <button type="button" id="open-guide" class="map-shortcut" aria-label="Primeiros passos" title="Primeiros passos" aria-haspopup="dialog" aria-controls="guide" hidden>
@@ -86,6 +87,27 @@
               <path d="M13 23L29 10" stroke="#ffc297" stroke-width="3"/>
               <path d="M40 32H52V41H61V53H52V62H40V53H31V41H40Z" fill="#64dd7f" stroke-width="3.5"/>
               <path d="M44 36H48" stroke="white" stroke-width="2"/>
+            </svg>
+          </button>
+          <button type="button" id="open-friends" class="map-shortcut" aria-label="Amigos" title="Amigos" aria-haspopup="dialog" aria-controls="social-panel" hidden>
+            <svg aria-hidden="true" width="30" height="30" viewBox="0 0 64 64" stroke="#39283b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+              <path fill="#ffca28" d="M25 48Q23 33 34 28A13 13 0 1 1 50 28Q60 32 61 46Q61 51 42 51Z"/>
+              <path fill="#19d9c4" d="M3 54Q4 39 14 35A13 13 0 1 1 30 35Q40 39 41 54Q41 59 22 59T3 54Z"/>
+              <path fill="none" stroke="#fff8dc" stroke-width="3.5" d="M37 13Q39 10 43 10M16 21Q18 18 22 18"/>
+            </svg>
+            <span id="friend-badge" hidden></span>
+          </button>
+          <button type="button" id="open-ranking" class="map-shortcut" aria-label="Ranking de colônias" title="Ranking de colônias" aria-haspopup="dialog" aria-controls="ranking" hidden>
+            <svg aria-hidden="true" width="29" height="29" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+              <path fill="none" stroke-width="9" d="M18 14H6Q5 32 23 32M46 14H58Q59 32 41 32"/>
+              <path fill="none" stroke="#ffa927" stroke-width="3" d="M18 14H6Q5 32 23 32M46 14H58Q59 32 41 32"/>
+              <path fill="#ffb526" d="M28 36H36V43L44 49H20L28 43Z"/>
+              <path fill="#ffd64b" d="M15 9H49Q49 39 32 39T15 9Z"/>
+              <path fill="#f39724" stroke="none" d="M42 12H47Q46 36 32 37Q42 32 42 12"/>
+              <path fill="#fff6af" stroke="#c67a1c" stroke-width="2" d="M32 14 35 20 42 21 37 26 38 32 32 29 26 32 27 26 22 21 29 20Z"/>
+              <rect x="12" y="5" width="40" height="7" rx="3" fill="#ffed85"/>
+              <path fill="#95543d" d="M17 49H47L50 59H14Z"/>
+              <path stroke="#ffde66" d="M27 54H37"/>
             </svg>
           </button>
           <button type="button" id="open-expedition" class="map-shortcut" aria-label="Exploração e defesa" title="Exploração e defesa" aria-haspopup="dialog" aria-controls="expedition" hidden>
@@ -199,8 +221,26 @@
             </svg>
           </button>
         </div>
+        <section id="chat-room" aria-labelledby="chat-heading" hidden>
+          <div class="chat-bar">
+            <strong id="chat-heading">
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h18a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H10l-6 5v-5H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M6 9h12M6 13h7" stroke="#264344" stroke-width="2" stroke-linecap="round"/></svg>
+              Chat geral
+            </strong>
+            <label for="chat-opacity">Opacidade</label>
+            <input type="range" id="chat-opacity" min="20" max="100" step="5" value="75">
+          </div>
+          <div id="chat-lines" role="log" aria-label="Mensagens públicas" tabindex="0"></div>
+          <form id="chat-form">
+            <input id="chat-text" aria-label="Mensagem pública de até 200 caracteres" placeholder="Digite uma mensagem…" maxlength="200" required autocomplete="off">
+            <button type="submit" aria-label="Enviar mensagem" title="Enviar mensagem">
+              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M2 2 23 12 2 22 5 13 16 12 5 11Z"/></svg>
+            </button>
+          </form>
+        </section>
+        </div>
         <div class="map-xp">
-          <strong id="level">Nível 1</strong>
+          <button type="button" id="level" title="Evoluir colônia" aria-haspopup="dialog">Nível 1</button>
           <progress id="level-progress" aria-label="Experiência da colônia" hidden></progress>
           <span id="level-xp"></span>
         </div>
@@ -213,18 +253,7 @@
 </div>
 <div class="action-row"><button id="collect" class="primary">＋ Coleta manual bônus</button><span id="notice" role="status">Sua colônia está começando a crescer.</span></div>
     </section>
-    <aside class="side-panel">
-      <section class="side-card" id="social-panel" hidden>
-<details id="ranking"><summary>Ranking · 20 melhores colônias</summary>
-<p class="muted">Por nível e XP no nível atual</p>
-<ol id="leaders"></ol><button type="button" class="primary" id="reload-ranking">Atualizar ranking</button></details>
-<details id="chat-room"><summary>Chat geral</summary>
-<p class="muted">Mensagens públicas ao vivo · até 10 por minuto. Evite compartilhar dados pessoais.</p>
-<div id="chat-lines" role="log" class="players"></div>
-<form id="chat-form"><label for="chat-text">Mensagem · até 200 caracteres</label>
-<input id="chat-text" maxlength="200" required autocomplete="off"><button class="primary">Enviar</button></form></details>
-<details><summary id="blocked-count">Bloqueados</summary><div class="players" id="blocked"></div></details>
-<p role="status" id="community-status"></p>
+  </main>
 <dialog id="report-dialog"><form method="dialog">
 <h2 id="report-name">Denunciar jogador</h2>
 <label for="report-reason">Motivo</label>
@@ -232,19 +261,32 @@
 <p id="evidence"></p>
 <button value="cancel">Cancelar</button> <button value="send" class="primary">Enviar denúncia</button>
 </form></dialog>
-<h2>Amigos <span id="friend-count"></span></h2>
-<p class="muted">Adicione jogadores na lista online. Para receber uma visita, permita o acesso separadamente.</p>
-<div id="invites" class="players" aria-live="polite"></div>
-<div id="friends" class="players"></div>
+  <dialog id="social-panel" aria-labelledby="friends-title">
+<header><h2 id="friends-title">Amigos <span id="friend-count"></span></h2>
+  <form method="dialog"><button aria-label="Fechar amigos">×</button></form>
+</header>
+<p class="muted">Clique em ••• na mensagem de outro jogador no chat geral para enviar um pedido de amizade. Ao permitir visitas, seu amigo poderá ver seu mapa mesmo quando você estiver offline, até você revogar o acesso.</p>
+<p role="status" id="community-status"></p>
+<details><summary id="blocked-count">Bloqueados</summary><div class="players" id="blocked"></div></details>
 <details id="notifications">
 <summary id="notification-count" aria-live="polite">Notificações</summary>
 <button id="read-alerts" class="primary">Marcar como lidas</button>
 <ol id="alerts"></ol>
 </details>
-</section>
-<section class="side-card"><h2>Jogadores online</h2><div id="players" class="players"><span class="muted">Aguardando jogadores...</span></div></section>
-    </aside>
-  </main>
+<h3 id="invites-title" hidden>Pedidos de amizade</h3>
+<div id="invites" class="players" aria-live="polite"></div>
+<h3>Meus amigos</h3>
+<p id="friends-empty" class="muted">Você ainda não tem amigos adicionados.</p>
+<div id="friends" class="players"></div>
+<div id="visit-links" class="players" aria-label="Visitas autorizadas"></div>
+  </dialog>
+  <dialog id="chat-menu" class="map-menu" aria-labelledby="chat-name">
+    <header><div><strong id="chat-name"></strong><small id="chat-peer-status"></small></div>
+      <button type="button" class="map-close" aria-label="Fechar opções do jogador">×</button>
+    </header>
+    <div id="chat-actions"></div>
+    <small id="chat-feedback" role="status"></small>
+  </dialog>
   <dialog id="expedition" aria-labelledby="expedition-title">
     <header><h2 id="expedition-title">Exploração e defesa</h2><form method="dialog"><button aria-label="Fechar exploração e defesa">×</button></form></header>
     <p>Escolha até três criaturas. A primeira da lista recebe os ataques. Derrotas não causam perdas.</p>
@@ -252,6 +294,18 @@
     <p id="treasures"></p>
     <div class="goals" id="paths"></div>
     <details id="battle-log" hidden><summary></summary><ol></ol></details>
+  </dialog>
+  <dialog id="evolution-dialog" aria-labelledby="evolution-title">
+    <header><h2 id="evolution-title">Evoluir criaturas</h2><form method="dialog"><button aria-label="Fechar evolução">×</button></form></header>
+    <p id="evolution-hint" class="muted" role="status"></p>
+    <div id="evolution-grid" class="build-grid"></div>
+  </dialog>
+  <dialog id="ranking" aria-labelledby="ranking-title">
+    <header><h2 id="ranking-title">Ranking de colônias</h2><form method="dialog"><button aria-label="Fechar ranking">×</button></form></header>
+    <p class="muted">As 20 melhores colônias por nível e XP no nível atual.</p>
+    <p id="ranking-status" role="status"></p>
+    <ol id="leaders"></ol>
+    <button type="button" class="primary" id="reload-ranking">Atualizar ranking</button>
   </dialog>
   <dialog id="research-dialog" aria-labelledby="research-title">
     <header><h2 id="research-title">Pesquisa e evolução</h2><form method="dialog"><button aria-label="Fechar pesquisa e evolução">×</button></form></header>
@@ -414,6 +468,14 @@
     <div id="building-options">
       <div id="building-stock" hidden></div>
       <details id="building-info"><summary>Ver informações</summary><p></p></details>
+      <section id="colony-upgrade" hidden>
+        <strong id="colony-target"></strong>
+        <p id="colony-unlock"></p>
+        <small id="colony-xp"></small>
+        <small>Custo / disponível</small>
+        <ul id="colony-cost"></ul>
+        <button id="colony-confirm" type="button">Evoluir colônia</button>
+      </section>
       <div id="building-links"></div>
       <button id="building-upgrade">Melhorar<small></small></button>
       <button id="building-move">Mover</button>

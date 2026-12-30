@@ -148,7 +148,7 @@ Dependências: F05.
 ### F07 — Progressão e economia avançada (P2)
 Dependências: F06.
 - [x] F07.01 Implementar XP, níveis, objetivos e desbloqueios.
-- [x] F07.02 Implementar pesquisa, evolução de trabalhadores, carregadores e reprodutores e melhorias de edifícios.
+- [x] F07.02 Implementar pesquisa, evolução de trabalhadores, carregadores, reprodutores e guerreiros e melhorias de edifícios.
 - [x] F07.03 Definir fontes, sumidouros e limites dos recursos.
   - [x] Distinguir cristais renováveis da mina e Selos de Expedição sem regeneração. A primeira vitória em cada encontro concede selos uma única vez por colônia, inclusive para vitórias anteriores. Bosque concede 2, Pântano 3, Serra 5 e Defesa 4. Vitórias em treino contam para a Patrulha da semana sem repetir o prêmio direto.
 - [x] F07.04 Implementar missões e eventos configuráveis.
@@ -171,7 +171,7 @@ Dependências: F07.
 Dependências: F04, F07, F08.
 - [x] F09.01 Implementar amigos, convites, visitas e notificações.
   - [x] Persistir convites, amizades, notificações e leitura. Validar destinatário, versão do vínculo e limites de envio no servidor.
-  - [x] Exibir amigos online e offline. Manter visitas temporárias com autorização explícita e encerrar o acesso nos dois sentidos ao remover a amizade.
+  - [x] Exibir amigos online e offline. Permitir visitas offline com autorização persistente por amizade e encerrar o acesso nos dois sentidos ao remover a amizade.
 - [x] F09.02 Implementar o mercado de ovos guardados por Selos de Expedição, em substituição à troca direta entre jogadores.
   - [x] Permitir que o vendedor defina o preço inteiro, publique até 10 anúncios e os retire sem custo. Os anúncios continuam ativos com o vendedor offline. Para incubar um ovo anunciado, o dono precisa retirar o anúncio.
   - [x] Restringir a venda a ovos guardados. Todas as classes de criaturas ficam fora do mercado. O comprador precisa de saldo e vaga livre e recebe o ovo guardado, com identidade e genética preservadas.
@@ -192,6 +192,10 @@ Dependências: F04, F07, F08.
   - [ ] Avaliar se a retirada de selos pelas taxas reduz demais o volume de compras, especialmente nos anúncios de baixo valor e após as quatro primeiras vitórias.
 - [ ] F09.06 Consolidar contratos de assets, dimensões, pontos de ancoragem e estados de animação.
   - [ ] Revisar as licenças dos demais assets, medir carregamento, memória e desempenho e avaliar a transição da música por escuta.
+- [ ] F09.07 Leilão e mercado com anúncios temporários (melhoria futura).
+  - [ ] Permitir que o vendedor escolha a duração do anúncio e veja a taxa antes de publicar. Quanto maior o prazo, maior a taxa.
+  - [ ] Encerrar o anúncio automaticamente no vencimento, inclusive com o vendedor offline. Usar o relógio do servidor e impedir negociações após o prazo.
+  - [ ] Definir as durações disponíveis, as taxas correspondentes e as regras de lances.
 
 **Aceite do mercado** — Se duas contas tentarem comprar o mesmo ovo, apenas uma compra pode ser concluída. Uma falha de gravação deve preservar o anúncio, o ovo e os saldos originais. Após reconectar, cada participante deve ver o resultado correto e o comprador deve poder iniciar a incubação manualmente.
 
@@ -212,15 +216,15 @@ Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verifi
   - [x] Arrastar criaturas no mapa, escolher destino ou fonte e validar as ordens no servidor.
   - [x] Gerar relevo por colônia, desenhar lago e serra contínuos e permitir coleta na grama junto às bordas.
   - [x] Sortear árvore, flor, pedras e mina na criação de cada colônia e conservar as coordenadas.
-  - [x] Separar o movimento de um segundo da produção de dez segundos e animar os percursos das 22 espécies.
+  - [x] Separar o movimento de um segundo da produção de dez segundos e animar os percursos das 23 espécies.
   - [x] Usar os novos guerreiros bípedes e manter a arte anterior dos trabalhadores e reprodutores nos retratos e nas animações.
   - [x] Mostrar carga transportada, ganhos de estoque e efeitos locais para edifícios, evolução, reprodução e fusão.
   - [x] Sinalizar eventos confirmados com sons de interface e oferecer volumes independentes para efeitos e música.
-  - [x] Manter apenas Astounding Habitarium no painel de som, com volume, reprodução e pausa.
-  - [x] Integrar Astounding Habitarium, fornecida pelo usuário, e verificar a reprodução e a repetição.
-  - [x] Registrar a distribuição livre de Astounding Habitarium conforme informação do usuário.
-  - [x] Substituir definitivamente a gravação de 48 s do Sound por Astounding Habitarium.
+  - [x] Manter Bosque dos Pequenos como trilha única, com volume, reprodução e pausa.
+  - [x] Verificar a entrega do MP3 e a repetição da faixa no navegador.
 - [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
+  - [x] Desenhar criaturas na resolução da área visível durante o zoom e sincronizar a camada com a rolagem em mapas expandidos.
+  - [x] Aplicar a mesma resolução às construções, aos níveis e às fontes de coleta em mapas expandidos.
   - [x] Mostrar retratos, nome, número, raridade, classe e afinidades nos seletores de pais do ninho e da fusão.
   - [x] Oferecer exclusão individual somente na mochila para ovos guardados, com prévia, caixa de confirmação e cancelamento.
   - [x] Adotar Minimun como nome do jogo na interface, no pacote e na documentação.
@@ -253,7 +257,7 @@ Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verifi
   - [x] Revisar foco e navegação nos painéis que se atualizam durante a partida. Preservar a identidade do controle e o retorno do menu da criatura.
   - [x] Medir o custo de atualização da interface em 390 × 844 px com uma colônia simulada.
   - [x] Antecipar zoom com roda e pinça, arraste e seleção direta das criaturas da colônia, inclusive em células compartilhadas.
-- [x] F10.06 Registrar a autorização informada para a trilha e transferir as verificações restantes dos assets para a F09.06.
+- [x] F10.06 Registrar a autorização informada para a trilha anterior e transferir as verificações restantes dos assets, incluindo a trilha atual, para a F09.06.
 
 **Aceite (v0.9):** apresentação final integrada sem regressões funcionais.
 
@@ -291,7 +295,7 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 | --- | --- |
 | Colônia | Materiais no topo, XP na base e atalhos no mapa. O ninho e a incubadora concentram os seletores. |
 | Automação | A fila da mina permite coleta temporária. Transportadores consideram o espaço reservado por cargas em trânsito. A espera recupera energia. |
-| Criaturas | 22 espécies em quatro classes. O menu mostra atributos, bônus por gene e afinidades de material. Bjorn é o segundo carregador raro. |
+| Criaturas | 23 espécies em quatro classes. O menu mostra atributos, bônus por gene e afinidades de material. Folhácero é o segundo guerreiro raro. |
 | Reprodução | Cinco resultados raros equiprováveis. Com dois pais comuns, cada espécie rara representa 1% de todos os ovos. |
 | Mochila | Ovos guardados podem ser excluídos mediante confirmação. Anúncios, incubação e geração bloqueiam a exclusão. |
 | Fusão | Consome dois pais e gera um indivíduo N1. A chance de rara ou superior varia de 35% a 92%. Cada afinidade parental tem 75% de chance de transmissão. |
@@ -949,6 +953,99 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 
 - [x] Registrar no README, GDD e manual técnico a ordem custo/saldo e as chances por material. Com `sourcePercent = 30`, `guaranteeEvery = 3` e uma mina existente, a chance de outra mina é de 6% nas etapas comuns e 20% nas garantidas.
 - [x] Registrar a concessão pontual de 10.000 cristais em ambiente local para testes de expansão. O crédito preservou o saldo anterior e a capacidade normal de armazenamento.
+
+#### 29/12/2026 — Planejamento da F09.07
+
+- Registrada a proposta de anúncios temporários com taxa crescente por duração. A implementação ficou para uma etapa futura, a pedido do usuário.
+
+#### 29/12/2026 — F10.02 e F10.03, revisão visual do Bjorn
+
+- [x] Aplicar a arte aprovada ao retrato individual, ao atlas e aos três quadros de caminhada. Conferidos o tamanho de jogo e a preservação dos pixels das outras espécies. Build, tipos, lint e sete testes de sprites e câmera passaram. O servidor local entregou as duas folhas atualizadas.
+
+#### 29/12/2026 — F10.02 e F10.03, mochilas dos carregadores
+
+- [x] Aplicar a arte aprovada sem ferramentas aos retratos e aos 15 quadros de caminhada de Cargol, Trévol, Marol, Nébul e Auréol. Conferidos os sprites em fundos claro e escuro e a integridade dos demais quadros por comparação de pixels. Build, tipos, lint e sete testes de sprites e câmera passaram. As duas folhas servidas localmente correspondem aos arquivos atualizados.
+
+#### 29/12/2026 — F10.04, Bosque dos Pequenos
+
+- [x] Substituir Astounding Habitarium pelo MP3 de 48 s fornecido em `docs`. Arquivo original preservado sem conversão em `client/assets/bosque-dos-pequenos.mp3`. Removidas a faixa anterior e a alternativa OGG.
+- [x] Build, tipos, lint e três testes de jogo passaram. Conferidos o título do painel, o conteúdo servido por SHA-256 e a repetição no Edge com reprodução acelerada e silenciada.
+
+#### 29/12/2026 — F10.05, nitidez das criaturas em mapas expandidos
+
+- [x] Separar o desenho das criaturas do terreno para evitar ampliar uma imagem de resolução insuficiente. No Edge, comparar a versão anterior com a atual em mapa simulado de 20 × 20 a 400% e confirmar a seleção após rolagem em densidades 1 e 2. Build, tipos, lint e 12 testes de câmera, efeitos e sprites passaram. A validação em aparelho físico segue pendente.
+
+#### 29/12/2026 — F10.05, nitidez das construções em mapas expandidos
+
+- [x] Separar estruturas e fontes do terreno. Comparar no Edge as versões anterior e atual a 400% em cópia de um mapa de 35 × 35 com 20 construções. Confirmar por clique direito o depósito N3 em (21, 21) após rolagem em densidades 1 e 2. Build, tipos, lint e 12 testes de câmera, efeitos e sprites passaram.
+
+#### 29/12/2026 — F06, bônus individuais herdáveis na v15
+
+- [x] Sortear e persistir vida, ataque, defesa, velocidade e energia adicionais. Cada atributo tem 75% de chance de herança no ovo e na fusão. Manter os valores anteriores em criaturas e ovos antigos e detalhar os bônus no menu. O limite de +1 de energia evita ultrapassar a base da raridade seguinte. A coleta conserva os tempos por nível e raridade.
+- [x] Validar combate, caminhada, herança, sigilo do ovo, venda, eclosão, restauração e concessões administrativas. Build, tipos, lint, 104 testes de jogo e um teste de administração com PostgreSQL isolado passaram. Conferência visual no navegador pendente.
+
+#### 29/12/2026 — F10.05, exibição dos bônus
+
+- [x] Separar base e bônus na lista de criaturas, no menu e nos atributos de combate da exploração. Mostrar a energia disponível à parte. Build, tipos, lint e teste de renderização com DOM simulado passaram para bônus individuais, combinados e ausentes. Conferência visual no navegador pendente.
+
+#### 29/12/2026 — F07.02, evolução dos guerreiros
+
+- [x] Incluir guerreiros em `evolutionRoles`, lista compartilhada pelo servidor e pelos menus. Confirmar N2 e N3 nas cinco espécies, atributos, requisitos, limite de nível e bloqueio de coleta. Build, tipos, lint e 14 testes de progressão e combate passaram. Servidor local reiniciado com HTTP 200 e WebSocket em modo de contas.
+
+#### 29/12/2026 — F07.01, nível da colônia no centro
+
+- [x] Exibir o nível da colônia no menu do centro e na seleção da célula. Explicar o avanço automático por XP. Em cópia em memória, confirmar o avanço de N5 com 272/500 XP para N6 com 12 XP. Nenhuma alteração no banco. Build, tipos, lint, 9 testes de progressão e verificação do menu com DOM simulado passaram. Cliente atualizado servido localmente.
+
+#### 29/12/2026 — F07.01, F07.02 e F10.05, evolução manual da colônia
+
+- [x] Substituir o avanço automático por confirmação no centro, com atalho na barra de XP. Consumir por nível atual 100 XP, 10 madeiras, 10 pedras, 5 águas, 5 pólens e 1 cristal. Preservar XP excedente. Exigir o nível da colônia para novas melhorias de estruturas sem rebaixar as existentes.
+- [x] Ensinar em Primeiros passos como avançar ao N2 para liberar melhorias e pesquisar Logística. No Edge, confirmar o atalho do guia, os custos, o cancelamento, o envio do nível alvo e o bloqueio por falta de cristal em colônia simulada.
+- [x] Build, tipos, lint e 101 testes passaram, incluindo progressão até Engenharia sem injeção de recursos. Teste adicional no PostgreSQL isolado confirmou persistência e concorrência. Servidor local reiniciado e verificado por HTTP e WebSocket.
+
+#### 29/12/2026 — F10.05, evolução no laboratório
+
+- [x] Abrir um painel exclusivo em **Evoluir criatura**, com cards no estilo de Construir. Preservar Pesquisa e evolução e as regras do servidor. Build, tipos e lint passaram. No Edge, em colônia simulada e larguras de 492 e 1256 px, confirmar retratos, seleção individual, atualização da grade, exclusão de criaturas no ninho e N3, saldo insuficiente e acesso separado a Pesquisar.
+
+#### 29/12/2026 — F07.02, pesquisas para melhorar o laboratório
+
+- [x] Exigir Logística para laboratório N2 e Engenharia para N3 nas próximas melhorias. Preservar níveis adquiridos e exibir a pesquisa pendente nos controles de melhoria. Build, tipos, lint e 16 testes passaram. Conferidos os textos do cliente com dados simulados e a recusa sem cobrança. Servidor local reiniciado e verificado por HTTP e WebSocket.
+
+#### 30/12/2026 — F10.05, ranking no mapa
+
+- [x] Mover o ranking do painel social para o troféu à direita do mapa, disponível para contas. Destacar pódio e própria colônia, mantendo a classificação do servidor e a atualização manual. Build, tipos, lint e integração de contas com PostgreSQL isolado passaram. No Edge com dados simulados, confirmar abertura, atualização, modo convidado e ausência de sobreposição do troféu em dez larguras de mapa.
+
+#### 30/12/2026 — F10.05, chat geral integrado ao jogo
+
+- [x] Manter o chat das contas no canto inferior esquerdo do mapa, acima do XP em telas estreitas. Ajustar opacidade do fundo entre 20% e 100%, salvar no navegador e preservar as ações de moderação. Build, tipos, lint e integração de contas em PostgreSQL isolado passaram. No Edge com dados simulados, conferir o envio, limite de 30 mensagens, menu de moderação, opacidade e posicionamento em nove larguras.
+
+#### 30/12/2026 — F10.05, amizades pelo chat geral
+
+- [x] Remover a lista geral de jogadores online. Abrir as ações do autor pelo nome ou pelas opções da mensagem. Reutilizar convites, remoção com confirmação, visitas e moderação. Preservar autorizações visíveis após a mensagem sair do chat. Build, tipos, lint, quatro testes sociais e integração de contas com PostgreSQL isolado passaram. No Edge, validar o fluxo com jogadores simulados em duas larguras de tela.
+
+#### 30/12/2026 — F10.05, opções de amizade
+
+- [x] Abrir o menu do chat apenas pelo botão ••• e reservar Remover amizade ao painel Amigos. Build, tipos e lint passaram. No Edge com contas simuladas, validar nome sem ação, convites, ausência de remoção no chat e confirmação no painel de amigos.
+
+#### 30/12/2026 — F10.05, visitas no painel de amigos
+
+- [x] Manter Visitar visível e informar quando falta permissão ou o amigo está offline. No Edge com dados simulados, verificar os dois sentidos da autorização, a abertura do mapa e o fechamento ao revogar. Build, tipos, lint e integração de contas com PostgreSQL isolado passaram.
+
+#### 30/12/2026 — Visitas offline entre amigos
+
+- [x] Salvar autorizações individuais no vínculo de amizade, preservar visitas temporárias para não amigos e revogar acesso ao bloquear ou remover. Consultar somente o mapa público salvo, sem avançar a produção. Build, tipos, lint e cinco testes sociais passaram. PostgreSQL isolado confirmou acesso após reinício com dono offline, estado inalterado e revogação. No Edge, validar permissões e fechamento da visita com dados simulados. Servidor local reiniciado, HTTP 200 e WebSocket em modo de contas.
+
+#### 30/12/2026 — F10.05, amigos e bloqueados no mapa
+
+- [x] Aplicar o ícone 01 de duas pessoas, com contador de pedidos recebidos. Reunir bloqueados, notificações, pedidos, visitas e amigos no diálogo e remover a coluna lateral. Build, tipos, lint e cinco testes sociais passaram. No Edge com dados simulados, verificar abertura, fechamento, aceite, desbloqueio, visita offline e posicionamento do ícone em 15 larguras de mapa.
+
+#### 30/12/2026 — F06 e F10.02, Folhácero
+
+- [x] Integrar o guerreiro raro com o retrato aprovado e três quadros de caminhada na posição 23. Conferir visualmente as passadas.
+- [x] Atualizar a reprodução para v16 com sorteio uniforme entre seis espécies raras. Manter os pesos das raridades e os resultados de ovos existentes. Build, lint, tipos e 52 testes de genética, combate, progressão e sprites passaram.
+
+#### 30/12/2026 — F09.03, cobertura do catálogo administrativo
+
+- [x] Usar os mesmos IDs de `SPECIES` para listar e conceder ovos e criaturas. O teste administrativo em PostgreSQL isolado conferiu IDs, nomes, raridades, classes e a concessão do Folhácero. Build, lint e tipos passaram. Servidor reiniciado com 23 espécies e página administrativa acessível.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

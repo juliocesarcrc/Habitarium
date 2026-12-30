@@ -7,6 +7,7 @@ import { Client } from "pg";
 import { WebSocket } from "ws";
 import { newPlayer } from "../dist/server/src/game.js";
 import { hatch } from "../dist/server/src/breeding.js";
+import { SPECIES, rules } from "../dist/server/src/catalog.js";
 
 test("administração local, créditos únicos, presentes, moderação e revogação", {
 	skip: !process.env.TEST_DATABASE_URL,
@@ -109,9 +110,15 @@ test("administração local, créditos únicos, presentes, moderação e revoga�
 	await post("action", credit, 409);
 	const gift = { quantity: 1, species: "bjorn" };
 	await post("action", cmd("egg", gift));
-	await post("action", cmd("creature", gift));
+	await post("action", cmd("creature", { ...gift, species: "folhacero" }));
 	await post("action", cmd("egg", { ...gift, quantity: 2 }), 409);
 	const view = await post("data", search);
+	assert.deepEqual(view.catalog.map((s) => s.id).sort(), Object.keys(SPECIES).sort());
+	for (const { id, name, rarity, role } of view.catalog) {
+		assert.equal(name, SPECIES[id].name);
+		assert.equal(rarity, SPECIES[id].rarity);
+		assert.equal(role, rules.fixedRoles[id]);
+	}
 	const ranks = ["Comum", "Incomum", "Rara", "Épica", "Lendária"];
 	assert.deepEqual([...new Set(view.catalog.map((s) => s.rarity))], ranks);
 	for (const [i, item] of view.catalog.entries()) {
@@ -130,11 +137,15 @@ test("administração local, créditos únicos, presentes, moderação e revoga�
 	const { state } = (
 		await db.query("SELECT state FROM colonies WHERE id=$1", [colony])
 	).rows[0];
-	assert.equal(state.creatures.at(-1).species, "bjorn");
+	assert.equal(state.creatures.at(-1).species, "folhacero");
 	assert.equal(state.eggs[0].rarity, "Rara");
+	assert.ok(state.creatures.at(-1).ivs);
+	const eggIVs = structuredClone(state.eggs[0].ivs);
+	assert.ok(eggIVs);
 	state.eggs[0].readyAt = 1;
 	hatch({ ...state, id: colony }, 1);
 	assert.equal(state.creatures.at(-1).origin.method, "admin");
+	assert.deepEqual(state.creatures.at(-1).ivs, eggIVs);
 	// Exercise the real account transaction in the same isolated schema.
 	await db.query("UPDATE inventory SET quantity=100 WHERE colony_id=$1 AND resource='cristal'", [colony]);
 	await assert.rejects(db.query(

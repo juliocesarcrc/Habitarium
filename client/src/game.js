@@ -1,6 +1,6 @@
 import { drawLandscape } from "./landscape.js";
 import { creatureSkin, appearances } from "./sprites.js";
-import { pickCreature, setupCamera, sampleTrail } from "./camera.js";
+import { pickCreature, setupCamera, sampleTrail, spriteView } from "./camera.js";
 import {
 	badge,
 	loadArt,
@@ -15,7 +15,17 @@ const element = (id) => document.getElementById(id);
 const sound = setupSound();
 let synced = false;
 const canvas = document.getElementById("world");
-const ctx = canvas.getContext("2d");
+const mapViewport = canvas.parentElement;
+function mapLayer() {
+	const layer = document.createElement("canvas");
+	layer.setAttribute("aria-hidden", "true");
+	layer.style.cssText = "position:absolute;top:0;left:0;pointer-events:none";
+	return layer;
+}
+const structures = mapLayer();
+const sprites = mapLayer();
+mapViewport.after(structures, sprites);
+const ctx = sprites.getContext("2d");
 const TILE_W = 64,
 	TILE_H = 32;
 function mapScale(map) {
@@ -136,33 +146,37 @@ const {
 		drawMap(document.getElementById("visit-map").getContext("2d"), msg.map);
 		dialog.showModal();
 	}
-	if (msg.type === "ranking") {
-		element("leaders").replaceChildren(
-			...msg.items.map((p) => {
-				const li = document.createElement("li");
-				li.textContent = `${p.name} · Nível ${p.level} · ${p.xp} XP`;
-				return li;
-			}),
-		);
-	}
+	if (msg.type === "ranking") renderRanking(msg.items);
+	if (msg.type === "error" && rankingDialog.open)
+		element("ranking-status").textContent = msg.message;
 	if (msg.type === "chat") {
 		const box = element("chat-lines"),
 			row = document.createElement("div"),
 			body = document.createElement("span");
-		row.className = "player";
+		const own = msg.line.author === state.id;
+		const follow = own || box.scrollHeight - box.clientHeight - box.scrollTop < 8;
+		row.className = own ? "chat-line own" : "chat-line";
 		row.dataset.author = msg.line.author;
-		body.textContent = `${msg.line.name} · ${msg.line.text}`;
-		row.append(body);
-		if (msg.line.author !== state.id)
-			moderation(row, msg.line.author, msg.line.name, msg.line);
-		else if (element("chat-text").value.trim() === msg.line.text)
+		const author = document.createElement("strong");
+		author.textContent = msg.line.name;
+		body.textContent = msg.line.text;
+		row.append(author, ": ", body);
+		if (!own) {
+			const more = socialButton("•••", (event) => openChatMenu(msg.line, event.currentTarget));
+			more.className = "chat-more";
+			more.setAttribute("aria-label", `Opções da mensagem de ${msg.line.name}`);
+			more.setAttribute("aria-haspopup", "dialog");
+			row.append(more);
+		} else if (element("chat-text").value.trim() === msg.line.text)
 			element("chat-text").value = "";
 		box.append(row);
 		if (box.childElementCount > 30) box.firstElementChild.remove();
-		box.scrollTop = box.scrollHeight;
+		if (follow) box.scrollTop = box.scrollHeight;
 	}
 	if (msg.type === "reported" || msg.type === "error" || msg.type === "notice")
 		element("community-status").textContent = msg.message;
+	if (chatMenu.open && ["notice", "error", "reported"].includes(msg.type))
+		element("chat-feedback").textContent = msg.message;
 	if (
 		(msg.type === "notice" || msg.type === "error") &&
 		element("egg-trades").open
@@ -185,14 +199,21 @@ const {
 		draw();
 		document.getElementById("visit").close();
 		marketData = null;
+		chatMenu.close();
 		element("chat-lines").replaceChildren();
+		element("chat-text").value = "";
+		element("chat-room").hidden = true;
 		element("report-dialog").close();
 		element("fusion-dialog").close();
 		element("delete-egg-dialog").close();
 		element("egg-inventory").close();
 		bestiaryDialog.close();
 		expeditionDialog.close();
+		friendsDialog.close();
+		element("community-status").textContent = "";
+		rankingDialog.close();
 		researchDialog.close();
+		evolutionDialog.close();
 		missionsDialog.close();
 		buildDialog.close();
 		guide.close();
@@ -343,6 +364,11 @@ function drawMap(ctx, map) {
 			if (y >= 0 && y < side) drawTile(ctx, map, x, y);
 		}
 	drawLandscape(ctx, map.terrain, iso);
+	// Visits have a single canvas. The playable map has a separate zoom layer.
+	if (map !== state) drawStructures(ctx, map);
+	ctx.restore();
+}
+function drawStructures(ctx, map) {
 	for (const source of map.sources ?? []) {
 		const p = iso(source.x, source.y);
 		ctx.save();
@@ -405,7 +431,6 @@ function drawMap(ctx, map) {
 		);
 		ctx.restore();
 	}
-	ctx.restore();
 }
 const creatureTargets = [];
 const travel = new Map();
@@ -524,21 +549,11 @@ function trackMovement(previous, next) {
 		} else travel.delete(c.id);
 	}
 }
-const background = document.createElement("canvas");
 let animation = 0;
 function draw() {
 	if (!state) return;
-	if (
-		background.width !== canvas.width ||
-		background.height !== canvas.height
-	) {
-		background.width = canvas.width;
-		background.height = canvas.height;
-	}
-	const layer = background.getContext("2d");
-	layer.setTransform(ctx.getTransform());
-	drawMap(layer, state);
-	drawCreatures();
+	drawMap(canvas.getContext("2d"), state);
+	drawViewport();
 }
 function drawSleep(p, now) {
 	ctx.save();
@@ -559,16 +574,51 @@ function drawSleep(p, now) {
 	ctx.restore();
 }
 let sleepTimer;
+mapViewport.addEventListener("scroll", drawViewport, { passive: true });
+window.addEventListener("resize", drawViewport);
+const spriteResize = new ResizeObserver(drawViewport);
+spriteResize.observe(canvas);
+spriteResize.observe(mapViewport);
+function drawViewport() {
+	if (!state) return;
+	const width = mapViewport.clientWidth;
+	const height = mapViewport.clientHeight;
+	if (!width || !height) return;
+	const { left, top } = mapViewport.getBoundingClientRect();
+	const view = spriteView(
+		{ left, top, width, height },
+		canvas.getBoundingClientRect(),
+		window.devicePixelRatio,
+	);
+	for (const layer of [structures, sprites]) {
+		if (layer.width !== view.width) layer.width = view.width;
+		if (layer.height !== view.height) layer.height = view.height;
+		if (layer.style.width !== `${width}px`) layer.style.width = `${width}px`;
+		if (layer.style.height !== `${height}px`) layer.style.height = `${height}px`;
+		const context = layer.getContext("2d");
+		context.setTransform(view.scaleX, 0, 0, view.scaleY, view.x, view.y);
+		context.imageSmoothingQuality = "high";
+		fitMap(context, state);
+	}
+	const buildings = structures.getContext("2d");
+	clearLayer(buildings);
+	drawStructures(buildings, state);
+	drawCreatures();
+}
+function clearLayer(context) {
+	context.save();
+	context.resetTransform();
+	context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+	context.restore();
+}
 function drawCreatures() {
 	if (!state) return;
 	clearTimeout(sleepTimer);
 	const now = performance.now();
 	let sleeping = false;
 	creatureTargets.length = 0;
-	ctx.clearRect(0, 0, canvas.width, canvas.height);
-	ctx.drawImage(background, 0, 0, 960, 650);
+	clearLayer(ctx);
 	ctx.save();
-	fitMap(ctx, state);
 	const groups = new Map();
 	for (const c of state.creatures) {
 		if (!c.position) continue;
@@ -816,33 +866,10 @@ function renderPlayers() {
 	const dialog = document.getElementById("visit");
 	if (
 		dialog.open &&
+		!state?.social?.links.some((l) => l.peer === dialog.dataset.owner && l.status === "friend" && l.canVisit) &&
 		!world.players.some((p) => p.id === dialog.dataset.owner && p.canVisit)
 	)
 		dialog.close();
-	updateRows(
-		element("players"),
-		...world.players.map((p) => {
-			const row = document.createElement("div"),
-				label = document.createElement("span"),
-				status = document.createElement("em");
-			row.className = "player";
-			row.dataset.row = p.id;
-			label.textContent = p.name + (p.id === state?.id ? " (voc\u00ea)" : "");
-			status.textContent = `online - Nv. ${p.level}`;
-			row.append(label, status);
-			if (state && p.id !== state.id && typeof p.allowed === "boolean") {
-				visitControls(row, p);
-				moderation(row, p.id, p.name);
-				if (state.social && !state.social.links.some((l) => l.peer === p.id))
-					row.append(
-						socialButton("Adicionar amigo", () =>
-							social({ kind: "invite", target: p.id }),
-						),
-					);
-			}
-			return row;
-		}),
-	);
 }
 function selectCreature(id) {
 	const creature = state.creatures.find((c) => c.id === id);
@@ -1036,6 +1063,61 @@ function price(cost) {
 		.map(([resource, amount]) => `${amount} ${resource}`)
 		.join(" · ");
 }
+function openColonyUpgrade() {
+	const center = state?.buildings.find((b) => b.type === "centro");
+	if (center) openBuildingMenu(center, buildingScreen(center));
+}
+element("level").onclick = openColonyUpgrade;
+
+function colonyUnlock(target) {
+	if (target === 2) return "Libera estruturas N2. Pesquise Logística para melhorar o laboratório e evoluir criaturas até N2.";
+	if (target === 3) return "Libera estruturas N3 e refino eficiente. Laboratório N3 exige Engenharia. Criaturas N3 exigem Logística e laboratório N2.";
+	return "O XP excedente fica para o próximo nível.";
+}
+
+function renderColonyUpgrade(center) {
+	const offer = state.progression?.colonyUpgrade;
+	element("colony-upgrade").hidden = !center || !offer;
+	if (!center || !offer) return;
+	const { cost, target, requiredXp } = offer;
+	element("colony-target").textContent = `Colônia N${state.level} → N${target}`;
+	element("colony-unlock").textContent = colonyUnlock(target);
+	element("colony-xp").textContent = `XP acumulado · ${state.xp} / ${requiredXp}`;
+	const items = Object.entries(cost).map(([key, amount]) => {
+		const [fallback, label] = resourceLabels[key];
+		const item = document.createElement("li");
+		const balance = state.resources[key];
+		item.classList.toggle("short", balance < amount);
+		item.title = label;
+		item.setAttribute("aria-label", `${label}, custo ${amount}, disponível ${balance}`);
+		item.append(badge("icons", key, 21) ?? fallback, `${amount}/${balance}`);
+		return item;
+	});
+	element("colony-cost").replaceChildren(...items);
+	const button = element("colony-confirm");
+	const short = Object.entries(cost).some(([key, amount]) => state.resources[key] < amount);
+	button.disabled = state.xp < requiredXp || short;
+	button.textContent = state.xp < requiredXp ? "XP insuficiente" : short ? "Materiais insuficientes" : "Evoluir colônia";
+	button.onclick = () => {
+		if (!synced || button.disabled || !buildingMenu.open) return;
+		const materials = Object.entries(cost).map(([key, amount]) => `${resourceLabels[key][1]} · ${amount}`).join("\n");
+		if (!confirm(`Evoluir a colônia para N${target}?\n\nXP · ${requiredXp}\n${materials}\n\nO XP excedente será mantido.`)) return;
+		buildingMenu.close();
+		sendAction({ type: "levelUp", target });
+	};
+}
+
+function upgradeRequirements(b) {
+	if (!b.upgrade) return "";
+	return [
+		b.level >= state.level && `Exige colônia N${b.level + 1}`,
+		b.missingResearch && `Pesquise ${b.missingResearch}`,
+	].filter(Boolean).join(" · ");
+}
+
+function buildingLevelLabel(b) {
+	return b.type === "centro" ? `Colônia N${state.level}` : `Nível ${b.level}`;
+}
 function renderSelection() {
 	buildButton.classList.toggle("building-active", tool !== "select");
 	buildButton.title = tool === "select" ? "Construir" : `Construir · ${buildingNames[tool]}`;
@@ -1064,7 +1146,7 @@ function renderSelection() {
 			? "Margem do lago · Coleta de água"
 			: "Sopé da montanha · Coleta de pedra"
 		: building
-			? `${building.type} · nível ${building.level}`
+			? `${buildingNames[building.type]} · ${buildingLevelLabel(building)}`
 			: source
 				? source.resource === "cristal"
 					? `Mina de cristais · ${state.mine.stock}/${state.mining.capacity}`
@@ -1085,10 +1167,11 @@ function renderSelection() {
 		element("move").disabled = busy;
 		element("remove").disabled = busy || !!building.removalReason;
 		element("remove").title = building.removalReason ?? "";
-		element("upgrade").disabled = busy || !building.upgrade;
+		const locked = upgradeRequirements(building);
+		element("upgrade").disabled = busy || !building.upgrade || !!locked;
 		element("upgrade").hidden = ["incubadora", "cabana"].includes(building.type);
 		element("upgrade").textContent = building.upgrade
-			? `Melhorar · ${price(building.upgrade)}`
+			? locked || `Melhorar · ${price(building.upgrade)}`
 			: "Nível máximo";
 	}
 }
@@ -1176,6 +1259,14 @@ function openExpedition() {
 	expeditionDialog.scrollTop = 0;
 }
 element("open-expedition").onclick = openExpedition;
+const friendsDialog = element("social-panel");
+const friendsButton = element("open-friends");
+friendsButton.onclick = () => {
+	if (!synced || friendsButton.hidden) return;
+	friendsDialog.showModal();
+	friendsDialog.scrollTop = 0;
+};
+const rankingDialog = element("ranking");
 const researchDialog = element("research-dialog");
 function openResearch() {
 	if (!state?.progression) return;
@@ -1207,11 +1298,72 @@ function openCreatures() {
 	row?.scrollIntoView({ block: "nearest" });
 }
 element("open-creatures").onclick = openCreatures;
-function focusPanel(panel) {
-	if (!panel) return;
-	panel.tabIndex = -1;
-	panel.scrollIntoView({ block: "center" });
-	panel.focus({ preventScroll: true });
+const evolutionDialog = element("evolution-dialog");
+function openEvolution() {
+	if (!synced || !state?.progression) return;
+	renderEvolution(state.progression);
+	evolutionDialog.showModal();
+	evolutionDialog.scrollTop = 0;
+}
+function evolutionCard(c, index, stage) {
+	const species = speciesData[c.species];
+	const name = `${species.name} #${index + 1}`;
+	const card = document.createElement("article");
+	card.className = "evolution-card";
+	card.dataset.row = c.id;
+	const title = document.createElement("strong");
+	title.textContent = name;
+	const info = document.createElement("small");
+	const role = document.createElement("span");
+	role.textContent = c.role;
+	info.append(species.rarity, role);
+	const levels = document.createElement("span");
+	levels.textContent = `N${c.level} → N${stage.target}`;
+	const cost = document.createElement("div");
+	cost.className = "evolution-cost";
+	for (const [key, amount] of Object.entries(stage.cost)) {
+		const [fallback, label] = resourceLabels[key];
+		const item = document.createElement("span");
+		item.title = label;
+		item.setAttribute("aria-label", `${amount} ${label}`);
+		item.append(badge("icons", key, 17) ?? fallback, String(amount));
+		cost.append(item);
+	}
+	const button = document.createElement("button");
+	button.className = "primary";
+	button.textContent = "Evoluir";
+	button.setAttribute("aria-label", `Evoluir ${name} para o nível ${stage.target}. Custo de ${price(stage.cost)}`);
+	button.onclick = () => sendAction({ type: "evolve", creature: c.id, target: stage.target });
+	card.append(badge("creatures", c.species, 56) ?? "🐞", title, info, levels, cost, button);
+	return card;
+}
+function renderEvolution(view) {
+	const cards = [];
+	let reason = "Todas as criaturas já estão no nível máximo.";
+	let nextStage;
+	for (const [index, c] of state.creatures.entries()) {
+		if (!view.evolutionRoles.includes(c.role)) continue;
+		const stage = view.stages.find((s) => s.target === c.level + 1);
+		if (!stage) continue;
+		if (c.activity === "nesting") {
+			reason = "Aguarde as criaturas saírem do ninho.";
+			continue;
+		}
+		if (!nextStage || stage.target < nextStage.target) nextStage = stage;
+		if (stage.available && Object.entries(stage.cost).every(([key, amount]) => state.resources[key] >= amount))
+			cards.push(evolutionCard(c, index, stage));
+	}
+	if (nextStage && !cards.length) {
+		if (state.level < nextStage.level) reason = `Evolua a colônia para N${nextStage.level} no centro.`;
+		else if (!view.projects.find((project) => project.id === "logistics")?.done)
+			reason = "Pesquise Logística no laboratório para liberar a evolução.";
+		else if (!nextStage.available) reason = `Melhore o laboratório para N${nextStage.lab}.`;
+		else reason = `Materiais insuficientes. Custo para N${nextStage.target} · ${price(nextStage.cost)}.`;
+	}
+	const hint = element("evolution-hint");
+	const message = cards.length ? "Escolha uma criatura para evoluir. O custo aparece em cada card." : reason;
+	if (hint.textContent !== message) hint.textContent = message;
+	updateRows(element("evolution-grid"), ...cards);
 }
 function openBuildingMenu(b, screen, confirming = false) {
 	if (!synced || buildingMenu.open) return;
@@ -1230,7 +1382,6 @@ function openBuildingMenu(b, screen, confirming = false) {
 	const icon = badge("colony", b.type, 44);
 	element("building-icon").replaceChildren(...(icon ? [icon] : []));
 	element("building-name").textContent = buildingNames[b.type];
-	element("building-level").textContent = `Nível ${b.level} · (${b.x}, ${b.y})`;
 	element("building-info").open = false;
 	element("nest-parents").hidden = true;
 	element("incubation").hidden = true;
@@ -1257,12 +1408,7 @@ function openBuildingMenu(b, screen, confirming = false) {
 			break;
 		case "laboratorio":
 			link("Pesquisar", openResearch);
-			link("Evoluir criatura", () => {
-				const card = element("evolution-card");
-				if (!card) return openCreatures();
-				openResearch();
-				focusPanel(card);
-			});
+			link("Evoluir criatura", openEvolution);
 			break;
 		case "ninho":
 			link("Escolher pais e reproduzir", () => openParents(), true);
@@ -1298,12 +1444,14 @@ function refreshBuildingMenu(b) {
 	const job = facilityJob(b),
 		busy = !!job || occupiedCabin(b),
 		fixed = b.type === "centro";
+	element("building-level").textContent = `${buildingLevelLabel(b)} · (${b.x}, ${b.y})`;
+	renderColonyUpgrade(fixed);
 	const stock = element("building-stock");
 	stock.hidden = b.type !== "deposito";
 	if (!stock.hidden) stock.replaceChildren(depotStock(b));
 	const info = {
 		centro:
-			"O centro recebe as entregas dos trabalhadores e permanece neste local.",
+			"Reúna XP e materiais para evoluir a colônia. Ganhe XP evoluindo criaturas, melhorando construções ou resgatando missões. O centro é fixo e recebe as entregas.",
 		casa: `Vagas usadas na colônia · ${populationUsed()}/${state.housing}. Inclui ovos e ninhos em uso.`,
 		deposito: `Limite de ${b.localCapacity} por recurso. Disponível somente após a entrega no centro.`,
 		laboratorio:
@@ -1340,9 +1488,10 @@ function refreshBuildingMenu(b) {
 	const short = Object.entries(b.upgrade ?? {})
 		.filter(([k, v]) => v > state.resources[k])
 		.map(([k, v]) => `${v - state.resources[k]} ${k}`);
-	upgrade.disabled = busy || !b.upgrade || short.length > 0;
+	const locked = upgradeRequirements(b);
+	upgrade.disabled = busy || !b.upgrade || !!locked || short.length > 0;
 	upgrade.querySelector("small").textContent = b.upgrade
-		? price(b.upgrade) + (short.length ? ` · Faltam ${short.join(", ")}` : "")
+		? (locked ? `${locked} · ` : "") + price(b.upgrade) + (short.length ? ` · Faltam ${short.join(", ")}` : "")
 		: "Nível máximo";
 	const move = element("building-move"),
 		remove = element("building-remove");
@@ -1376,9 +1525,16 @@ element("building-close").onclick = () => buildingMenu.close();
 element("building-info").ontoggle = positionBuildingMenu;
 window.addEventListener("resize", positionBuildingMenu);
 const creatureMenu = element("creature-menu");
+const chatMenu = element("chat-menu");
+let chatTarget;
+chatMenu.querySelector(".map-close").onclick = () => chatMenu.close();
 for (const dialog of [
+	chatMenu,
+	friendsDialog,
 	expeditionDialog,
+	rankingDialog,
 	researchDialog,
+	evolutionDialog,
 	missionsDialog,
 	buildDialog,
 	guide,
@@ -1437,7 +1593,7 @@ function openCreatureMenu(id, screen) {
 	creatureMenu.scrollTop = 0;
 	return true;
 }
-function statItem(icon, label, value, description) {
+function statItem(icon, label, value, description, bonus = 0) {
 	const item = document.createElement("span");
 	item.className = "stat-item";
 	const ns = "http://www.w3.org/2000/svg";
@@ -1447,7 +1603,13 @@ function statItem(icon, label, value, description) {
 	use.setAttribute("href", `#stat-${icon}`);
 	svg.append(use);
 	const text = document.createElement("span");
-	text.textContent = `${label} ${value}`;
+	text.textContent = `${label} ${bonus ? value - bonus : value}`;
+	if (bonus) {
+		const extra = document.createElement("span");
+		extra.className = "stat-bonus";
+		extra.textContent = ` + ${bonus}`;
+		text.append(extra);
+	}
 	item.append(svg, text);
 	if (description) {
 		const note = document.createElement("small");
@@ -1482,28 +1644,31 @@ function affinityBadges(c, detailed) {
 	}
 	return line;
 }
-function attributes(c, stats, detailed = false) {
+function attributes(c, stats, detailed = false, combatOnly = false) {
 	const group = document.createElement("span");
 	group.className = detailed ? "stat-grid" : "stat-line";
 	const add = (icon, label, value, description) =>
-		group.append(statItem(icon, label, value, detailed && description));
+		group.append(statItem(icon, label, value, detailed && description, c?.ivs?.[icon]));
 	if (stats) {
 		add("hp", "Vida", stats.hp, "Pontos de vida em combate");
 		add("attack", "Ataque", stats.attack, "Dano base por golpe");
 		add("armor", "Defesa", stats.armor, "Reduz o dano recebido");
 	}
-	if (!c) return group;
+	if (!c || combatOnly) return group;
 	if (c.speed) add("speed", "Velocidade", c.speed, c.speed === 1 ? "Casa por segundo" : "Casas por segundo");
-	add("energy", "Energia", c.maxEnergy ? `${c.energy}/${c.maxEnergy}` : c.energy, "Atual / máxima");
+	const energyBonus = (c.ivs?.energy ?? 0) + (c.geneticEnergy ?? 0);
+	const balance = c.maxEnergy ? `Disponível ${c.energy}/${c.maxEnergy}` : "";
+	group.append(statItem("energy", "Energia", c.maxEnergy ?? c.energy,
+		detailed || c.energy !== c.maxEnergy ? balance : "", c.maxEnergy ? energyBonus : 0));
 	if (detailed) {
 		add("time", "Tempo", c.taskReduction ? `−${c.taskReduction}%` : "0%", "Redução por raridade");
 		const bonus = c.energyByGene;
 		const genes = c.genes;
 		const source = bonus && genes
-			? `Elemento (${genes[0]}) +${bonus.affinity} · Forma (${genes[1]}) +${bonus.form}`
+			? `Elemento (${genes[0]}) +${bonus.affinity} · Forma (${genes[1]}) +${bonus.form} · Individual +${c.ivs?.energy ?? 0}`
 			: "";
-		group.append(statItem("genes", "Genética", c.geneticEnergy ? `+${c.geneticEnergy} de energia máxima` : "sem bônus", source));
-	} else if (c.geneticEnergy) add("genes", "Energia genética", `+${c.geneticEnergy}`);
+		group.append(statItem("genes", "Genética", energyBonus ? `+${energyBonus} de energia máxima` : "sem bônus", source));
+	}
 	if (detailed || c.affinities?.length) group.append(affinityBadges(c, detailed));
 	return group;
 }
@@ -2313,13 +2478,17 @@ function renderProgression() {
 	element("open-missions").hidden = !view;
 	if (!view) {
 		researchDialog.close();
+		evolutionDialog.close();
 		missionsDialog.close();
 	}
 	const bar = element("level-progress");
-	element("level").textContent = `Nível ${state.level}`;
+	const ready = view?.colonyUpgrade && state.xp >= view.requiredXp;
+	element("level").classList.toggle("ready", !!ready);
+	element("level").textContent = ready ? `Nível ${state.level} · Evoluir` : `Nível ${state.level}`;
 	element("level-xp").textContent = view ? `${state.xp} / ${view.requiredXp} XP` : `${state.xp} XP`;
 	bar.hidden = !view;
 	if (!view) return;
+	if (evolutionDialog.open) renderEvolution(view);
 	bar.max = view.requiredXp;
 	bar.value = state.xp;
 	bar.setAttribute("aria-valuetext", `${state.xp} de ${view.requiredXp} XP no nível ${state.level}`);
@@ -2353,7 +2522,6 @@ function renderProgression() {
 			r?.available && c.activity !== "nesting",
 			() => sendAction({ type: "evolve", creature: c.id, target: r.target }),
 		);
-		evolution.id = "evolution-card";
 		(r ? cards : completed).push(evolution);
 	}
 	const recipe = view.refining;
@@ -2444,7 +2612,7 @@ function renderExpedition() {
 			const info = document.createElement("span");
 			const name = document.createElement("strong");
 			name.textContent = `${speciesData[species].name} #${i + 1}`;
-			const detail = attributes(null, c);
+			const detail = attributes(state.creatures[i], c, false, true);
 			const ability = document.createElement("small");
 			ability.textContent = c.ability;
 			info.append(name, detail, ability);
@@ -2762,21 +2930,99 @@ function socialButton(text, action) {
 	button.onclick = action;
 	return button;
 }
-function visitControls(row, player) {
-	row.append(
-		socialButton(player.allowed ? "Revogar" : "Permitir visita", () =>
-			permission(player.id, !player.allowed),
-		),
-	);
-	if (player.canVisit)
-		row.append(socialButton("Visitar", () => visit(player.id)));
+function visitControls(row, player, friend) {
+	const access = friend ?? player;
+	const target = friend?.peer ?? player.id;
+	if (access.canVisit || friend) {
+		const button = socialButton("Visitar", () => visit(target));
+		button.disabled = !access.canVisit;
+		button.className = "visit-friend";
+		row.append(button);
+	}
+	const allow = socialButton(access.allowed ? "Revogar visita" : "Permitir visita", () => {
+		if (friend) social({ kind: "friendVisit", target, link: friend.id, allow: !access.allowed });
+		else permission(target, !access.allowed);
+	});
+	allow.title = access.allowed ? "Encerrar o acesso à sua colônia" : friend
+		? "Permitir visitas à sua colônia mesmo offline, até você revogar"
+		: "Permitir visita temporária enquanto ambos estiverem online";
+	row.append(allow);
+	if (friend) {
+		const hint = document.createElement("small");
+		hint.className = "visit-hint";
+		hint.textContent = !access.canVisit
+			? `Para visitar, peça a ${friend.name} que escolha “Permitir visita” em Amigos.`
+			: player ? "Visita autorizada." : "Visita autorizada · último mapa salvo.";
+		row.append(hint);
+	}
+}
+function friendshipStatus(link, peer) {
+	if (link?.status === "incoming") return "Pedido recebido";
+	if (link?.status === "outgoing") return "Pedido enviado";
+	const presence = peer ? `Online · Nível ${peer.level}` : "Offline";
+	return link ? `Amigos · ${presence}` : presence;
+}
+function friendshipControls(row, link) {
+	function respond(kind, label) {
+		const button = socialButton(label, () => {
+			if (kind === "remove" && !window.confirm(
+				`Remover ${link.name} dos amigos e encerrar as visitas entre vocês?`,
+			)) return;
+			social({ kind, link: link.id, target: link.peer });
+		});
+		if (kind === "remove") button.className = "remove-friend";
+		row.append(button);
+	}
+	if (link.status === "incoming") {
+		respond("accept", "Aceitar");
+		respond("decline", "Recusar");
+	} else if (link.status === "outgoing") respond("cancel", "Cancelar pedido");
+	else respond("remove", "Remover amizade");
+}
+function openChatMenu(line, trigger) {
+	if (!synced || line.author === state.id) return;
+	const rect = trigger.getBoundingClientRect();
+	chatTarget = { line, x: rect.left, y: rect.top };
+	element("chat-name").textContent = line.name;
+	element("chat-feedback").textContent = "";
+	chatMenu.showModal();
+	renderSocial();
+}
+function refreshChatMenu(links, online, blocked) {
+	const { line } = chatTarget;
+	const peer = online.get(line.author);
+	const link = links.find((l) => l.peer === line.author);
+	if (blocked.some((b) => b.peer === line.author)) return chatMenu.close();
+	element("chat-peer-status").textContent = friendshipStatus(link, peer);
+	const row = document.createElement("div");
+	row.dataset.row = line.id;
+	if (link) {
+		if (link.status !== "friend") friendshipControls(row, link);
+	} else if (peer) {
+		const invite = socialButton("Enviar pedido de amizade", () =>
+			social({ kind: "invite", target: line.author }),
+		);
+		invite.className = "friend-request";
+		row.append(invite);
+	}
+	if (link?.status === "friend") visitControls(row, peer, link);
+	else if (peer) visitControls(row, peer);
+	moderation(row, line.author, line.name, line);
+	updateRows(element("chat-actions"), row);
+	positionMenu(chatMenu, chatTarget);
 }
 function renderSocial() {
-	const panel = element("social-panel");
-	panel.hidden =
+	friendsButton.hidden =
 		!state?.social ||
 		!world.players.some((p) => typeof p.allowed === "boolean");
-	if (panel.hidden) return;
+	element("open-ranking").hidden = friendsButton.hidden;
+	element("chat-room").hidden = friendsButton.hidden;
+	if (friendsButton.hidden) {
+		friendsDialog.close();
+		chatMenu.close();
+		rankingDialog.close();
+		return;
+	}
 	const { links, notifications, blocked = [] } = state.social;
 	element("blocked-count").textContent = `Bloqueados · ${blocked.length}`;
 	updateRows(
@@ -2798,7 +3044,25 @@ function renderSocial() {
 		if (blocked.some((b) => b.peer === row.dataset.author)) row.remove();
 	const friends = links.filter((l) => l.status === "friend");
 	const invitations = links.filter((l) => l.status !== "friend");
+	element("invites-title").hidden = !invitations.length;
+	element("friends-empty").hidden = !!friends.length;
+	const incoming = invitations.filter((l) => l.status === "incoming").length;
+	element("friend-badge").hidden = !incoming;
+	element("friend-badge").textContent = String(incoming);
+	friendsButton.setAttribute("aria-label", incoming ? `Amigos · Pedidos recebidos: ${incoming}` : "Amigos");
 	const online = new Map(world.players.map((p) => [p.id, p]));
+	if (chatMenu.open) refreshChatMenu(links, online, blocked);
+	// Keep revocation accessible after the original chat line leaves the log.
+	updateRows(element("visit-links"), ...world.players
+		.filter((p) => (p.allowed || p.canVisit) && !friends.some((f) => f.peer === p.id))
+		.map((p) => {
+			const row = document.createElement("div");
+			row.className = "player";
+			row.dataset.row = p.id;
+			row.append(p.name);
+			visitControls(row, p);
+			return row;
+		}));
 	element("friend-count").textContent =
 		`· ${friends.filter((f) => online.has(f.peer)).length}/${friends.length} online`;
 	function entry(link) {
@@ -2810,32 +3074,9 @@ function renderSocial() {
 		name.textContent = link.name;
 		const peer = online.get(link.peer);
 		row.append(name, status);
-		function respond(kind, label) {
-			row.append(
-				socialButton(label, () => {
-					if (
-						kind === "remove" &&
-						!window.confirm(
-							`Remover ${link.name} dos amigos e encerrar as visitas entre vocês?`,
-						)
-					)
-						return;
-					social({ kind, link: link.id, target: link.peer });
-				}),
-			);
-		}
-		if (link.status === "incoming") {
-			status.textContent = "Convite recebido";
-			respond("accept", "Aceitar");
-			respond("decline", "Recusar");
-		} else if (link.status === "outgoing") {
-			status.textContent = "Convite enviado";
-			respond("cancel", "Cancelar");
-		} else {
-			status.textContent = peer ? `Online · Nível ${peer.level}` : "Offline";
-			if (peer) visitControls(row, peer);
-			respond("remove", "Remover");
-		}
+		status.textContent = friendshipStatus(link, peer);
+		if (link.status === "friend") visitControls(row, peer, link);
+		friendshipControls(row, link);
 		moderation(row, link.peer, link.name);
 		return row;
 	}
@@ -2887,15 +3128,68 @@ function moderation(row, target, name, line) {
 		}),
 	);
 }
+function setupChatOpacity() {
+	const slider = element("chat-opacity");
+	const key = "minimun.chat.opacity";
+	const apply = () => {
+		const value = `${slider.value}%`;
+		element("chat-room").style.setProperty("--chat-opacity", value);
+		slider.setAttribute("aria-valuetext", value);
+		slider.title = value;
+	};
+	try {
+		slider.value = localStorage.getItem(key) ?? slider.defaultValue;
+	} catch {
+		// The slider still works when storage is disabled.
+	}
+	apply();
+	slider.oninput = apply;
+	slider.onchange = () => {
+		try {
+			localStorage.setItem(key, slider.value);
+		} catch {
+			// Keep the current setting for this page.
+		}
+	};
+}
+setupChatOpacity();
 element("chat-form").onsubmit = (e) => {
 	e.preventDefault();
 	const text = element("chat-text").value.trim();
 	if (text) chat(text);
 };
-element("ranking").ontoggle = () => {
-	if (element("ranking").open) ranking();
+function renderRanking(items) {
+	if (!rankingDialog.open) return;
+	element("ranking-status").textContent = items.length ? "" : "Nenhuma colônia classificada.";
+	element("leaders").replaceChildren(...items.map((p, i) => {
+		const row = document.createElement("li");
+		const rank = document.createElement("span");
+		rank.className = "rank";
+		rank.textContent = String(i + 1);
+		const name = document.createElement("strong");
+		const current = p.name === state.name;
+		row.classList.toggle("current", current);
+		name.textContent = current ? `${p.name} (você)` : p.name;
+		const level = document.createElement("span");
+		level.textContent = `Nível ${p.level}`;
+		const xp = document.createElement("span");
+		xp.className = "rank-xp";
+		xp.textContent = `${p.xp} XP`;
+		row.append(rank, name, level, xp);
+		return row;
+	}));
+}
+function refreshRanking() {
+	element("ranking-status").textContent = "Atualizando ranking…";
+	ranking();
+}
+element("open-ranking").onclick = () => {
+	element("leaders").replaceChildren();
+	rankingDialog.showModal();
+	rankingDialog.scrollTop = 0;
+	refreshRanking();
 };
-element("reload-ranking").onclick = ranking;
+element("reload-ranking").onclick = refreshRanking;
 
 function setupSound() {
 	const panel = element("sound-panel");
@@ -3042,7 +3336,7 @@ function setupSound() {
 			return;
 		}
 		if (!music.paused) return;
-		if (!music.src) music.src = "/assets/astounding-habitarium.mp3";
+		if (!music.src) music.src = "/assets/bosque-dos-pequenos.mp3";
 		// Call play synchronously within the gesture if autoplay was denied.
 		music.play().catch((error) => {
 			if (!musicEnabled || document.hidden || !music.paused) return;
@@ -3066,7 +3360,6 @@ function setupSound() {
 }
 
 let guidedTool = null;
-const mapViewport = canvas.parentElement;
 function buildAt(tile) {
 	sendAction({ type: "build", x: tile.x, y: tile.y, building: tool });
 }
@@ -3137,13 +3430,13 @@ function renderGuide(view) {
 		return;
 	}
 	const count =
-		Number(house.claimed) + Number(lab.claimed) + Number(research.done);
-	guideButton.hidden = count === 3;
+		Number(house.claimed) + Number(lab.claimed) + Number(state.level >= 2) + Number(research.done);
+	guideButton.hidden = count === 4;
 	const write = (id, value) => {
 		const node = element(id);
 		if (node.textContent !== value) node.textContent = value;
 	};
-	write("guide-count", `${count} de 3`);
+	write("guide-count", `${count} de 4`);
 	const action = element("guide-action");
 	function show(title, tip, label, run) {
 		write("guide-title", title);
@@ -3204,10 +3497,20 @@ function renderGuide(view) {
 			},
 		);
 	}
+	if (state.level < 2 && view.colonyUpgrade)
+		return show(
+			"Evolua a colônia para N2",
+			`Junte ${view.requiredXp} XP e os cinco materiais. Clique no nível da barra de XP ou abra o centro e confirme a evolução. ${colonyUnlock(2)} A colônia N3 libera as próximas melhorias.`,
+			"Abrir centro da colônia",
+			() => {
+				guide.close();
+				openColonyUpgrade();
+			},
+		);
 	if (research.done)
 		return show(
 			"Primeiros passos concluídos",
-			"Selecione um trabalhador, carregador ou reprodutor e consulte Pesquisa e evolução para ver a próxima melhoria.",
+			"Selecione uma criatura e consulte Pesquisa e evolução para ver a próxima melhoria.",
 		);
 	if (!lab.completed) return offerBuilding(lab);
 	if (!research.available)

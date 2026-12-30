@@ -54,6 +54,7 @@ test("chaves dos biomas e torre controlam rotas e defesa", () => {
 	assert.ok(act(p, { type: "build", building: "torre", x: 0, y: 0 }).ok);
 	assert.ok(fight("siege").ok);
 	const damage = p.combat.last.rounds[0].received;
+	p.level = 2;
 	assert.ok(act(p, { type: "upgrade", x: 0, y: 0 }).ok);
 	assert.ok(fight("siege").ok);
 	assert.equal(p.combat.last.rounds[0].received, damage - 2);
@@ -82,7 +83,8 @@ test("contrato recusa PvP, alvo, resultado, dano ou recompensa no pedido", () =>
 
 test("evoluir os dois trabalhadores permite vencer todos os encontros sem espécies raras", () => {
 	for (const level of [1, 2, 3]) {
-		const p = newPlayer("1", "Ana");
+		// Isola a evolução usando uma equipe sem bônus individuais.
+		const p = newPlayer("1", "Ana", (n) => n - 1);
 		const ids = p.creatures.map((c) => c.id);
 		for (const c of p.creatures.slice(0, 2)) c.level = level;
 		p.buildings.push({ type: "torre", level, x: 0, y: 0 });

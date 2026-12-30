@@ -326,13 +326,29 @@ WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp(
 	if (!result.rowCount) throw new Refusal("EXPIRED");
 	return result.rows[0].id as string;
 }
-export async function readMap(ownerToken: string) {
+export async function readMap(visitorToken: string, target: string, temporaryHost?: string) {
 	if (!pool) throw Error();
 	const result = await pool.query(
 		`SELECT c.id,c.name,c.state->'buildings' AS buildings,c.state->'mine' AS mine,c.state->'sites' AS sites,c.state->'expansions' AS expansions
-FROM sessions s JOIN colonies c ON c.account_id=s.account_id
-WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()`,
-		[digest(ownerToken)],
+FROM sessions s JOIN colonies v ON v.account_id=s.account_id
+JOIN colonies c ON c.id=$2 AND c.id<>v.id
+WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
+AND NOT coalesce(c.state->'social'->'blocked','[]'::jsonb) @> jsonb_build_array(jsonb_build_object('peer',v.id))
+AND NOT coalesce(v.state->'social'->'blocked','[]'::jsonb) @> jsonb_build_array(jsonb_build_object('peer',c.id))
+AND (
+  EXISTS (
+    SELECT 1 FROM jsonb_array_elements(c.state->'social'->'links') AS host
+    WHERE host @> jsonb_build_object('peer',v.id,'status','friend','allowed',true)
+    AND v.state->'social'->'links' @> jsonb_build_array(jsonb_build_object(
+      'id',host->>'id','peer',c.id,'status','friend','canVisit',true))
+  ) OR (
+    $3::bytea IS NOT NULL
+    AND NOT coalesce(c.state->'social'->'links','[]'::jsonb) @> jsonb_build_array(jsonb_build_object('peer',v.id,'status','friend'))
+    AND EXISTS (SELECT 1 FROM sessions h WHERE h.account_id=c.account_id AND h.token_hash=$3
+      AND h.revoked_at IS NULL AND h.expires_at>clock_timestamp())
+  )
+)`,
+		[digest(visitorToken), target, temporaryHost ? digest(temporaryHost) : null],
 	);
 	if (!result.rowCount) throw new Refusal("FORBIDDEN");
 	const { id, name, buildings, mine, sites, expansions } = result.rows[0];

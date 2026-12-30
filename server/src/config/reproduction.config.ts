@@ -27,6 +27,7 @@ export const fixedRoles = {
 	trevol: "carregador",
 	azurim: "trabalhador",
 	zafiro: "guerreiro",
+	folhacero: "guerreiro",
 	marol: "carregador",
 	bjorn: "carregador",
 	violeta: "reprodutor",
@@ -44,7 +45,7 @@ export const fixedRoles = {
 } as const satisfies Record<keyof typeof founderGenes, Role>;
 
 export const reproduction: Reproduction = {
-	version: 14,
+	version: 16,
 	mutationPercent: 1, // por gene, após escolher o progenitor
 	firstParentGenePercent: 50,
 
@@ -89,6 +90,7 @@ export const founderGenes = {
 	trevol: ["natureza", "nadador"],
 	azurim: ["natureza", "musgo"],
 	zafiro: ["fogo", "felino"],
+	folhacero: ["natureza", "louva-a-deus"],
 	marol: ["natureza", "nadador"],
 	bjorn: ["cristal", "besouro"],
 	violeta: ["agua", "ave"],

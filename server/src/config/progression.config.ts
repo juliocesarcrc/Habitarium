@@ -6,8 +6,16 @@ export const refining = {
 	level: 3,
 };
 export const xp = { level: 100, build: 10, collect: 2, upgrade: 5 };
+// Custo por nível atual. N1 → N2 paga uma vez, N2 → N3 paga o dobro.
+export const colonyLevelCost = {
+	madeira: 10, pedra: 10, agua: 5, polen: 5, cristal: 1,
+} satisfies Record<import("../creatures.js").Resource, number>;
+if (Object.values(colonyLevelCost).some((v) => !Number.isSafeInteger(v) || v <= 0))
+	throw Error("Custo inválido de evolução da colônia.");
+
 export const unlocks = [
-	{ level: 2, title: "Pesquisa e evolução" },
+	{ level: 2, title: "Estruturas N2 e evolução de criaturas com Logística" },
+	{ level: 3, title: "Estruturas e criaturas N3" },
 	{ level: refining.level, title: "Refino eficiente" },
 ];
 export const goals = [
@@ -47,7 +55,7 @@ export const fairs = [
 export const research = {
 	logistics: {
 		title: "Logística",
-		description: "+1 unidade por viagem e acesso à evolução",
+		description: "+1 unidade por viagem. Libera evolução de criaturas e laboratório N2",
 		level: 2,
 		lab: 1,
 		cost: { madeira: 10, polen: 10, agua: 10 },
@@ -55,17 +63,24 @@ export const research = {
 	},
 	engineering: {
 		title: "Engenharia",
-		description: "+50 de capacidade por nível de depósito",
+		description: "+50 de capacidade por nível de depósito. Libera laboratório N3",
 		level: 3,
 		lab: 2,
 		cost: { madeira: 50, pedra: 40, agua: 25 },
 		xp: 30,
 	},
 };
+// Pesquisa exigida para alcançar cada nível do laboratório.
+export const laboratoryResearch: Partial<Record<number, keyof typeof research>> = {
+	2: "logistics",
+	3: "engineering",
+};
+
 export const evolutionRoles: import("../creatures.js").Role[] = [
 	"carregador",
 	"trabalhador",
 	"reprodutor",
+	"guerreiro",
 ];
 export const evolution = [
 	{ level: 2, lab: 1, cost: { agua: 15, polen: 12, cristal: 1 }, xp: 20 },

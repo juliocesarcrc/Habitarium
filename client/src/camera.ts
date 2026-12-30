@@ -38,6 +38,26 @@ export function mapPoint(
 	};
 }
 
+// Keep the sprite buffer proportional to the viewport, not the zoomed map.
+export function spriteView(
+	view: Pick<DOMRect, "left" | "top" | "width" | "height">,
+	map: Pick<DOMRect, "left" | "top" | "width" | "height">,
+	density: number,
+) {
+	const ratio = Math.min(density, Math.sqrt(8_000_000 / (view.width * view.height)));
+	const width = Math.max(1, Math.round(view.width * ratio));
+	const height = Math.max(1, Math.round(view.height * ratio));
+	const dx = width / view.width;
+	const dy = height / view.height;
+	return {
+		width, height,
+		scaleX: map.width * dx / 960,
+		scaleY: map.height * dy / 650,
+		x: (map.left - view.left) * dx,
+		y: (map.top - view.top) * dy,
+	};
+}
+
 export function setupCamera(
 	canvas: HTMLCanvasElement,
 	redraw: () => void,

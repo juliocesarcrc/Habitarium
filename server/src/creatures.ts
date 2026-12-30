@@ -1,3 +1,4 @@
+import type { IVs } from "./individualValues.js";
 import { legacyAffinities } from "./affinities.js";
 import { fixedRoles, population } from "./config/reproduction.config.js";
 import { baseEnergy, energyBonus } from "./config/energy.config.js";
@@ -12,6 +13,7 @@ export const traits = {
 	trevol: { speed: 2, load: 6 },
 	azurim: { speed: 2, load: 6 },
 	zafiro: { speed: 2, load: 6 },
+	folhacero: { speed: 2, load: 6 },
 	marol: { speed: 2, load: 6 },
 	bjorn: { speed: 2, load: 6 },
 	violeta: { speed: 2, load: 6 },
@@ -49,6 +51,7 @@ export type Creature = {
 	id: string;
 	species: Species;
 	genes: Genome;
+	ivs?: IVs;
 	affinities: Resource[];
 	origin?: {
 		method: "breed" | "fuse" | "admin";
@@ -98,9 +101,13 @@ export function geneticEnergy(c: Pick<Creature, "species" | "genes">) {
 	return bonus.affinity + bonus.form;
 }
 
-export function maxEnergy(c: Pick<Creature, "species" | "level" | "genes">) {
+export function movementSpeed(c: Creature) {
+	return traits[c.species].speed + (c.ivs?.speed ?? 0);
+}
+
+export function maxEnergy(c: Pick<Creature, "species" | "level" | "genes" | "ivs">) {
 	const levels = baseEnergy[SPECIES[c.species].rarity];
-	return levels[c.level - 1] + geneticEnergy(c);
+	return levels[c.level - 1] + geneticEnergy(c) + (c.ivs?.energy ?? 0);
 }
 
 export function individual(
@@ -109,6 +116,7 @@ export function individual(
 	id: string = randomUUID(),
 	genes: Genome = [...SPECIES[species].genes],
 	affinities: Resource[] = [],
+	ivs?: IVs,
 ): Creature {
 	const role = fixedRoles[species];
 	const worker = role === "trabalhador";
@@ -116,6 +124,7 @@ export function individual(
 		id,
 		species,
 		genes,
+		...(ivs && { ivs }),
 		affinities,
 		role,
 		...(role === "carregador" ? { transport: true } : {}),
@@ -127,7 +136,7 @@ export function individual(
 			{ x: 6, y: 5 },
 		][index % 4],
 		task: worker ? (index % 2 ? "pedra" : "madeira") : null,
-		energy: maxEnergy({ species, genes, level: 1 }),
+		energy: maxEnergy({ species, genes, ivs, level: 1 }),
 		activity: worker ? "walking" : "idle",
 		cargo: null,
 	};

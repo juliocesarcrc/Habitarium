@@ -9,8 +9,8 @@ import { expedition } from "./combat.js";
 import { progressionView } from "./progression.js";
 import { rules, SPECIES } from "./catalog.js";
 
-import { energyByGene, geneticEnergy, housing, maxEnergy, traits } from "./creatures.js";
-import { upgradeCost, capacity, costs, depositBonus } from "./economy.js";
+import { energyByGene, geneticEnergy, housing, maxEnergy, movementSpeed } from "./creatures.js";
+import { missingUpgradeResearch, upgradeCost, capacity, costs, depositBonus } from "./economy.js";
 import { size } from "../../shared/src/protocol.js";
 import type { Player } from "./game.js";
 import { taskReduction } from "./config/task-speed.config.js";
@@ -248,7 +248,7 @@ export function snapshotPlayer(p: Player) {
 		expansion: expansionOffer(p.expansions.length),
 		creatures: p.creatures.map((c) => ({
 			...c,
-			speed: traits[c.species].speed,
+			speed: movementSpeed(c),
 			miningLoad: affinityLoad(c, "cristal", mining.load),
 			transportLoad: c.affinities.length && (c.role === "carregador" || c.role === "trabalhador")
 				? boostedLoad(transportRules[c.role].amount)
@@ -298,6 +298,7 @@ export function snapshotPlayer(p: Player) {
 			localCapacity:
 				b.type === "deposito" ? depositBonus(p) * b.level : undefined,
 			upgrade: upgradeCost(b),
+			missingResearch: missingUpgradeResearch(p, b),
 			removalReason: removalReason(p, b),
 		})),
 		rest,

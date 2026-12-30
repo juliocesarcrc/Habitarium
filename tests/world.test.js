@@ -84,11 +84,15 @@ test("mover, melhorar e remover respeita estoque, terreno e centro", () => {
 		[14, 0],
 	])
 		assert.equal(act(p, { type: "move", ...pos, toX, toY }).ok, false);
+	assert.ok(!act(p, { type: "upgrade", ...pos }).ok);
+	p.level = 2;
 	assert.ok(act(p, { type: "upgrade", ...pos }).ok);
 	assert.equal(snapshotPlayer(p).capacity, 400);
 	assert.equal(p.resources.pedra, 40);
 	assert.equal(act(p, { type: "upgrade", ...pos }).ok, false);
 	p.resources.pedra = 50;
+	assert.ok(!act(p, { type: "upgrade", ...pos }).ok);
+	p.level = 3;
 	assert.ok(act(p, { type: "upgrade", ...pos }).ok);
 	assert.equal(p.resources.pedra, 0);
 	assert.equal(act(p, { type: "upgrade", ...pos }).ok, false);

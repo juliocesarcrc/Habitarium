@@ -4,7 +4,7 @@ import type { Player } from "./game.js";
 import { logistics } from "./hauling.js";
 import { capacity, grant } from "./economy.js";
 import { bonuses } from "./config/progression.config.js";
-import { maxEnergy, traits, type Creature } from "./creatures.js";
+import { maxEnergy, movementSpeed, traits, type Creature } from "./creatures.js";
 import { navigation, neighbors } from "./navigation.js";
 import { mining } from "./config/mining.config.js";
 import { sourcesFor, banksFor } from "./world.js";
@@ -250,7 +250,7 @@ export function advance(p: Player, steps: number) {
 					manual = route([target]);
 					goals.set(key, manual);
 				}
-				const move = manual(c.position, stats.speed);
+				const move = manual(c.position, movementSpeed(c));
 				if (!move) {
 					delete c.destination;
 					c.activity = "blocked";
@@ -322,7 +322,7 @@ export function advance(p: Player, steps: number) {
 					path = goals.get(key);
 				} else if (c.mineOrder === undefined) delete c.gatherAt;
 			}
-			const move = path?.(c.position, phase && !c.cargo ? 0 : stats.speed);
+			const move = path?.(c.position, phase && !c.cargo ? 0 : movementSpeed(c));
 			if (!move) {
 				c.activity = "blocked";
 				continue;

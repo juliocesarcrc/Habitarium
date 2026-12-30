@@ -45,6 +45,10 @@ const action = z.discriminatedUnion("type", [
 		project: z.enum(["logistics", "engineering"]),
 	}),
 	z.strictObject({
+		type: z.literal("levelUp"),
+		target: z.int().min(2),
+	}),
+	z.strictObject({
 		type: z.literal("evolve"),
 		creature: z.uuid(),
 		target: z.int().min(2),
@@ -140,6 +144,12 @@ const socialCommand = z.discriminatedUnion("kind", [
 		target: z.uuid().toLowerCase(),
 	}),
 	z.strictObject({ kind: z.literal("invite"), target: z.uuid() }),
+	z.strictObject({
+		kind: z.literal("friendVisit"),
+		target: z.uuid(),
+		link: z.uuid(),
+		allow: z.boolean(),
+	}),
 	z.strictObject({
 		kind: z.enum(["accept", "decline", "cancel", "remove"]),
 		target: z.uuid(),

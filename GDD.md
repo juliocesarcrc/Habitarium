@@ -1,5 +1,5 @@
 # Minimun — Game Design Document (GDD)
-**Revisão de 29/12/2026** · Protótipo 0.7 · Regras de reprodução v14
+**Revisão de 30/12/2026** · Protótipo 0.7 · Regras de reprodução v16
 
 O [README](README.md) explica como jogar, o [manual técnico](docs/SISTEMA.md) localiza as configurações e o [roadmap](ROADMAP.md) registra entregas e pendências.
 
@@ -34,7 +34,7 @@ A inspiração vem do gênero de simulação de colônia e de jogos de gerenciam
 ## 5. Criaturas
 ### Classes e atributos
 
-As 22 espécies têm classe fixa. A colônia começa com Lumifox e Musguito na coleta e Aquafin na reprodução.
+As 23 espécies têm classe fixa. A colônia começa com Lumifox e Musguito na coleta e Aquafin na reprodução.
 
 | Classe | Função |
 | --- | --- |
@@ -84,9 +84,9 @@ As cinco raridades são comum, incomum, rara, épica e lendária. A seção 19 d
 Obrigatório desde a arquitetura inicial:
 - Identidade de jogador e sessão.
 - Colônia individual persistida no servidor.
-- Presença online e lista de jogadores.
+- Presença dos amigos e contato pelo chat geral.
 - Sincronização de ações e estado.
-- Amizades persistentes, convites e notificações entre contas. Visitas em modo de leitura exigem permissão temporária. Ranking e chat geral disponíveis para contas. Duelos dependem de aprovação.
+- Amizades persistentes, convites e notificações entre contas. Visitas em modo de leitura exigem autorização individual. Ranking e chat geral disponíveis para contas. Duelos dependem de aprovação.
 
 O servidor é autoritativo para recursos, inventário, construção, reprodução, fusão e combate. Isso reduz trapaças e inconsistências.
 
@@ -120,7 +120,7 @@ O cliente usa Canvas 2D, HTML e CSS com módulos JavaScript e TypeScript. O serv
 
 ## 13. Critérios de aceite do MVP
 - Dois navegadores conseguem conectar ao mesmo servidor.
-- Jogadores aparecem na lista online.
+- O ícone de duas pessoas à direita do mapa abre Amigos e indica quantos pedidos foram recebidos. O painel reúne amizades, pedidos, permissões de visita, bloqueados e notificações. Amigos conectados aparecem com seu nível.
 - Cada jogador possui estado de colônia separado.
 - Entregas no centro aumentam o saldo disponível. Depósitos mantêm estoque separado.
 - Construções são validadas pelo servidor.
@@ -158,7 +158,7 @@ Com a mina inicial, os cinco materiais têm pesos iguais. A chance de uma mina a
 ## 17. Sincronização e visitas do protótipo 0.4
 Cada conta possui uma colônia e pode abrir várias sessões. Se duas sessões usarem o mesmo número de comando, somente uma ação será aplicada. A outra recebe o estado atual. As revisões da colônia são independentes do número de comando porque a produção também altera o estado.
 
-O dono concede permissão individual para consultar o mapa enquanto estiver conectado. A visita abre uma cópia estática sem controles de edição. A permissão é temporária, não recíproca e revogável por qualquer sessão do dono. Visitas interativas permanecem fora desta fase.
+O dono pode autorizar amigos a consultar o último mapa salvo, inclusive offline. A visita abre uma cópia estática sem controles de edição. A permissão é individual, não recíproca e revogável pelo dono. Para não amigos, permanece temporária. Visitas interativas permanecem fora desta fase.
 
 ## 18. Criaturas e automação do protótipo 0.5
 
@@ -186,11 +186,11 @@ Sobre os tempos de coleta, mineração, carregamento e geração de ovos aplicam
 
 ## 19. Reprodução e genética do protótipo 0.6
 
-As [regras de reprodução](server/src/config/reproduction.config.ts) estão na v14. O servidor valida o catálogo e registra a versão na linhagem. A eclosão e a fusão geram indivíduos de nível 1.
+As [regras de reprodução](server/src/config/reproduction.config.ts) estão na v16. O servidor valida o catálogo e registra a versão na linhagem. A eclosão e a fusão geram indivíduos de nível 1.
 
 ### Reprodução
 
-Ao menos um dos pais precisa ser reprodutor. A criação do ovo custa 10 de água e 10 de pólen. O ovo ocupa uma vaga enquanto pertencer à colônia. A incubação exige um comando explícito do dono. A remoção de casas respeita essa reserva. Dois progenitores comuns geram 83,98% de ovos comuns, 10% de incomuns, 5% de raros, 1% de épicos e 0,02% de lendários. Acima de comum, o sorteio é uniforme por espécie. Incomum, épica e lendária têm quatro espécies cada. Rara tem cinco, incluindo os carregadores Marol e Bjorn. O arquivo server/src/config/egg-probabilities.config.ts define as chances e o bônus relativo de 10% por nível acima de comum, somado para os dois pais. A parcela comum é o restante. Um ovo comum herda a espécie de um dos pais comuns. Se nenhum pai for comum, cada espécie comum é igualmente provável. O servidor sorteia a espécie uma única vez ao iniciar a geração e divulga a raridade quando o ovo fica pronto. A espécie e os genes não são enviados diretamente antes da eclosão. A simulação offline processa os ciclos anteriores ao nascimento antes de incluir o filhote.
+Ao menos um dos pais precisa ser reprodutor. A criação do ovo custa 10 de água e 10 de pólen. O ovo ocupa uma vaga enquanto pertencer à colônia. A incubação exige um comando explícito do dono. A remoção de casas respeita essa reserva. Dois progenitores comuns geram 83,98% de ovos comuns, 10% de incomuns, 5% de raros, 1% de épicos e 0,02% de lendários. Acima de comum, o sorteio é uniforme por espécie. Incomum, épica e lendária têm quatro espécies cada. Rara tem seis, incluindo os guerreiros Zafiro e Folhácero. O arquivo server/src/config/egg-probabilities.config.ts define as chances e o bônus relativo de 10% por nível acima de comum, somado para os dois pais. A parcela comum é o restante. Um ovo comum herda a espécie de um dos pais comuns. Se nenhum pai for comum, cada espécie comum é igualmente provável. O servidor sorteia a espécie uma única vez ao iniciar a geração e divulga a raridade quando o ovo fica pronto. A espécie e os genes não são enviados diretamente antes da eclosão. A simulação offline processa os ciclos anteriores ao nascimento antes de incluir o filhote.
 
 ### Geração no ninho e profissão
 
@@ -227,7 +227,9 @@ O arquivo [fusion.config.ts](server/src/config/fusion.config.ts) define as chanc
 
 ### Herança e histórico
 
-O elemento e a forma são sorteadas separadamente. Cada gene tem 50% de chance de vir de cada pai. Em seguida, cada gene tem 1% de chance de mudar para outro valor possível daquele gene, com distribuição uniforme entre as alternativas. Isso dá 1,99% de chance de pelo menos uma mutação por descendente. A mutação não troca a espécie ou a raridade. A energia máxima depende da raridade e do nível. Cada gene diferente do padrão da espécie acrescenta 1 ponto.
+O elemento e a forma são sorteadas separadamente. Cada gene tem 50% de chance de vir de cada pai. Em seguida, cada gene tem 1% de chance de mudar para outro valor possível daquele gene, com distribuição uniforme entre as alternativas. Isso dá 1,99% de chance de pelo menos uma mutação por descendente. A mutação não troca a espécie ou a raridade. A energia máxima depende da raridade e do nível. Cada gene diferente do padrão da espécie acrescenta 1 ponto. O bônus individual de energia pode acrescentar mais 1.
+
+**Bônus individuais (IVs).** Cada atributo é sorteado separadamente na criação. Em reprodução e fusão, 37,5% correspondem a cada pai e 25% a um novo sorteio. O sorteio novo concede de 1 a 4 de vida (70%), de 1 a 2 de ataque (45%), 1 de defesa (25%), 1 casa por segundo (10%) ou 1 de energia máxima (50%), de forma independente. Os demais resultados valem zero. A velocidade tem chance menor porque uma casa adicional pode dobrar o deslocamento de um Musguito. O tempo de coleta segue o nível e a raridade. A evolução preserva os bônus.
 
 Afinidades de material são individuais. É possível nascer sem nenhuma ou com várias. Cada afinidade de cada pai tem uma tentativa independente de herança. Nos ovos, as chances são 20%, 35%, 50%, 65% e 80% de comum a lendária. Na fusão, cada tentativa tem 75% de chance. Uma mutação pode adicionar um material ausente dos dois pais com chance de 5%, 12%, 25%, 40% ou 60% conforme a raridade do resultado. A afinidade aumenta em 50% a carga daquele material, com arredondamento para cima e sem acumular duplicatas.
 
@@ -235,7 +237,7 @@ O servidor usa randomInt de node:crypto e persiste o resultado junto com o custo
 
 ## 20. Progressão da colônia no protótipo 0.7
 
-Cada nível exige 100 XP vezes o nível atual e preserva o excedente. Casa e laboratório concedem juntos 20 XP de construção e 80 XP pelo resgate das metas. Metas permanentes podem ser resgatadas uma vez por colônia. O ovo conta apenas após a eclosão.
+O jogador confirma o avanço no menu do centro, também acessível pelo nível na barra de XP. Cada avanço custa 100 XP, 10 madeiras, 10 pedras, 5 águas, 5 pólens e 1 cristal multiplicados pelo nível atual. A colônia avança um nível por vez e preserva o XP excedente. O tutorial ensina a chegar ao N2 entre o resgate da meta do laboratório e a pesquisa de Logística. A colônia precisa alcançar o nível pretendido antes de melhorar uma estrutura ou uma criatura. Melhorias já adquiridas são preservadas. Casa e laboratório concedem juntos 20 XP de construção e 80 XP pelo resgate das metas. Metas permanentes podem ser resgatadas uma vez por colônia. O ovo conta apenas após a eclosão.
 
 | Recurso | Entrada | Principais usos |
 | --- | --- | --- |
@@ -245,9 +247,9 @@ Cada nível exige 100 XP vezes o nível atual e preserva o excedente. Casa e lab
 | Pólen | Trabalho e coleta manual | Ovos, fusão, Logística, evolução e refino |
 | Cristal | Estoque inicial, mineração, feira e refino | Laboratório, fusão e evolução |
 
-O limite por recurso começa em 200. Cada nível de depósito acrescenta 100, ou 150 com Engenharia. O laboratório N1 dá acesso à Logística no nível 2 da colônia. O bônus de uma unidade por viagem se soma a duas por nível adicional do trabalhador. A carga em trânsito permanece igual. Laboratório N2 e colônia N3 liberam Engenharia e a segunda evolução após Logística.
+O limite por recurso começa em 200. Cada nível de depósito acrescenta 100, ou 150 com Engenharia. O laboratório N1 dá acesso à Logística no nível 2 da colônia. O bônus de uma unidade por viagem se soma a duas por nível adicional do trabalhador. A carga em trânsito permanece igual. Logística também libera a melhoria do laboratório para N2. Laboratório N2 e colônia N3 liberam Engenharia e a segunda evolução de criaturas após Logística. Engenharia é obrigatória para melhorar o laboratório para N3. Laboratórios existentes mantêm o nível adquirido.
 
-Trabalhadores, carregadores e reprodutores evoluem até N3 com os mesmos custos e pré-requisitos. A evolução preserva a profissão. O reprodutor ganha os atributos de combate do novo nível e mantém as regras de reprodução. A coleta e a missão de evoluir um trabalhador continuam exclusivas dos trabalhadores.
+Trabalhadores, carregadores, reprodutores e guerreiros evoluem até N3 com os mesmos custos e pré-requisitos. A evolução preserva a profissão. No laboratório, **Evoluir criatura** abre uma grade de cards com as criaturas livres que atendem aos requisitos de evolução e para as quais há materiais suficientes. O jogador vê o retrato, o nome, a classe, a raridade, os níveis e o custo antes de evoluir. O reprodutor ganha os atributos de combate do novo nível e mantém as regras de reprodução. A coleta e a missão de evoluir um trabalhador continuam exclusivas dos trabalhadores.
 
 O refino consome 15 pedras, 10 águas e 8 pólens por lote. Produz um cristal, ou dois a partir do nível 3. A feira alterna madeira e pedra por dia UTC e paga um cristal e 10 XP. O servidor recusa a operação inteira se faltar espaço. O último dia resgatado, as pesquisas e as metas ficam no estado persistente da colônia.
 
@@ -290,16 +292,16 @@ PvP desativado. Visitar uma colônia não dá permissão para combater. A única
 
 ## 22. Amizades e notificações
 
-- O jogador convida uma conta pela lista online. O convite persiste após desconexão e só o destinatário pode aceitá-lo ou recusá-lo. O remetente pode cancelar. Há apenas um convite por dupla para evitar pedidos cruzados.
+- O jogador usa o botão **•••** de uma mensagem no chat geral para convidar o autor enquanto estiver online. A remoção de amizade exige confirmação e fica disponível apenas no painel de amigos, inclusive offline. O convite persiste após desconexão e só o destinatário pode aceitá-lo ou recusá-lo. O remetente pode cancelar. Há apenas um convite por dupla para evitar pedidos cruzados.
 - Cada conta comporta 100 amigos, 20 convites recebidos e 20 enviados pendentes. Para limitar insistência, o servidor aceita até 10 envios por 10 minutos e exige intervalo de um minuto para o mesmo destinatário.
 - Amizade e visita são independentes para preservar a privacidade. A remoção encerra as visitas nos dois sentidos. Novas visitas exigem nova autorização.
 - A conta conserva as 30 notificações mais recentes, incluindo vendas de ovos. A leitura alcança apenas a notificação indicada e as anteriores, preservando avisos recebidos durante a ação. O limite do histórico não cancela convites pendentes.
 
 ## 23. Ranking, chat geral e moderação
 
-- O ranking considera as 20 colônias com maior nível e, dentro do nível, maior XP. Empates seguem a ordem de criação e o identificador. A consulta inclui contas offline para que a posição não dependa de manter uma aba aberta. Não há prêmios.
+- O troféu dourado à direita do mapa abre o ranking. O painel destaca os três primeiros lugares e a própria colônia quando classificada. O ranking considera as 20 colônias com maior nível e, dentro do nível, maior XP. Empates seguem a ordem de criação e o identificador. A consulta inclui contas offline para que a posição não dependa de manter uma aba aberta. Não há prêmios.
 - Para reduzir a retenção de conversas, cada conexão mantém em memória até 30 mensagens ao vivo. A única cópia persistente de texto é a evidência de uma denúncia de mensagem. O servidor verifica autoria e entrega. A lista de motivos é fechada e o limite de cinco denúncias por hora é compartilhado entre sessões.
-- O chat admite 200 caracteres e 10 envios por minuto por conta. A lista privada de bloqueados comporta até 200 jogadores. Bloquear interrompe contato nos dois sentidos e remove o vínculo. Desbloquear não restaura convites, amizades ou visitas.
+- O chat geral fica visível no canto inferior esquerdo do jogo para contas conectadas. Em mapas de até 590 px de largura, aparece entre o terreno e a barra de XP. O fundo tem opacidade ajustável de 20% a 100%, inicialmente 75%. O chat admite 200 caracteres e 10 envios por minuto por conta. A lista privada de bloqueados comporta até 200 jogadores. Bloquear interrompe contato nos dois sentidos e remove o vínculo. Desbloquear não restaura convites, amizades ou visitas.
 - Ranking e mercado permanecem públicos para evitar distorções de posição e de preços. A equipe precisa definir retenção de denúncias e procedimentos de análise antes do beta. Uma denúncia isolada não gera sanção automática.
 
 ### Administração e auditoria
@@ -308,7 +310,7 @@ No computador do servidor, administradores autorizados podem consultar denúncia
 
 ## 24. Direção de arte da F10
 
-[Insetos da colônia](docs/guia-visual.html) é a direção atual. A prancha cartunesca usa contornos marcados, olhos expressivos e volumes arredondados. As sombras em poucos tons substituem as texturas finas do estudo realista. A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo identifica guerreiros. A proposta é oferecer várias aparências por classe e raridade, sem alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. Bjorn, carregador raro, usa chifre de cristal, carapaça azul-gelo, detalhes dourados e bolsas de carga. O [plano de arte](docs/artes-classes.md) identifica as variantes provisórias.
+[Insetos da colônia](docs/guia-visual.html) é a direção atual. A prancha cartunesca usa contornos marcados, olhos expressivos e volumes arredondados. As sombras em poucos tons substituem as texturas finas do estudo realista. A carga identifica trabalhadores, o ovo identifica reprodutores e o escudo ou as garras identificam guerreiros. Folhácero usa garras serrilhadas e asas verde-escuras em forma de folha. A proposta é oferecer várias aparências por classe e raridade, sem alterar atributos por variação cosmética. Cada aparência será exclusiva de uma classe. Bjorn, carregador raro, usa chifre de cristal, carapaça azul-gelo, detalhes dourados e uma bolsa de carga com dois cristais. O [plano de arte](docs/artes-classes.md) identifica as variantes provisórias.
 
 O estudo anterior Jardim de orvalho apresenta a colônia como um jardim em miniatura. Os estudos vetoriais usam massas de cor e poucos detalhes para preservar a leitura no mapa. A silhueta distingue a espécie, um ícone separado identifica a profissão e uma marca na casca indica a raridade junto do rótulo. O histórico do Git preserva a prancha estática.
 

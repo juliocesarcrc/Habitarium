@@ -1,3 +1,4 @@
+import { drawIVs } from "./individualValues.js";
 import { randomInt, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { PoolClient } from "pg";
@@ -29,6 +30,7 @@ const fields = {
 	colony: z.uuid(),
 	reason: z.string().trim().min(3).max(250),
 };
+const speciesIds = Object.keys(SPECIES) as Species[];
 const action = z.discriminatedUnion("kind", [
 	z.strictObject({
 		...fields,
@@ -39,7 +41,7 @@ const action = z.discriminatedUnion("kind", [
 		...fields,
 		kind: z.enum(["egg", "creature"]),
 		quantity: z.int().min(1).max(20),
-		species: z.enum(Object.keys(SPECIES) as Species[]),
+		species: z.enum(speciesIds),
 	}),
 	z.strictObject({
 		...fields,
@@ -53,7 +55,7 @@ const search = z.strictObject({
 	page: z.int().min(0).max(1000000),
 	colony: z.uuid().optional(),
 });
-const catalog = (Object.keys(SPECIES) as Species[])
+const catalog = speciesIds
 	.map((id) => ({
 		id,
 		name: SPECIES[id].name,
@@ -236,6 +238,7 @@ async function administer(
 				rarity,
 				randomInt,
 			);
+			const ivs = drawIVs(randomInt);
 			const origin = {
 				version: rules.version,
 				parents: [] as [],
@@ -252,6 +255,7 @@ async function administer(
 					species,
 					rarity,
 					genes: [...SPECIES[species].genes],
+					ivs,
 					affinities,
 					readyAt: null,
 				});
@@ -263,6 +267,7 @@ async function administer(
 						id,
 						undefined,
 						affinities,
+						ivs,
 					),
 					position,
 					origin: { ...origin, method: "admin", bornAt: now },

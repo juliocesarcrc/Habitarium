@@ -1,6 +1,6 @@
 # Minimun — Protótipo 0.7
 
-**Regras de reprodução v14 · 22 espécies · 4 classes**
+**Regras de reprodução v16 · 23 espécies · 4 classes**
 
 Consulte o [roadmap](ROADMAP.md) para acompanhar as entregas e a [documentação do sistema](docs/SISTEMA.md) para localizar configurações, entender as regras e planejar alterações no servidor, no cliente ou no banco de dados.
 
@@ -40,6 +40,8 @@ A colônia tem mapa isométrico procedural, sete construções disponíveis e ci
 | Mochila | Confira os ovos e seus estados. Só é possível excluir ovos **Guardados**. |
 | Loja | Anuncie e compre ovos com selos no **Mercado de ovos**. |
 | Pergaminho | Resgate missões em **Progresso da colônia**, incluindo 1 selo e 75 XP da Patrulha da semana. |
+| Duas pessoas, turquesa e dourada | Abra **Amigos** para gerenciar pedidos, amizades, visitas, bloqueados e notificações. O contador indica os pedidos recebidos. |
+| Troféu dourado | Consulte o **Ranking de colônias** ao entrar com uma conta. |
 | Elixir roxo | Abra **Pesquisa e evolução** para pesquisar, evoluir, refinar e trocar materiais na feira. |
 | Mapa com X vermelho | Monte uma equipe para **Exploração e defesa** e consulte o último combate. |
 
@@ -82,19 +84,21 @@ Arraste um trabalhador para ver os ícones de água e pedra na grama junto às b
 ## Som da colônia
 Clique no ícone de alto-falante no canto superior direito do mapa, abaixo dos materiais, para abrir **Som da colônia** e ative **Efeitos sonoros**. Use a coleta manual para ouvir o aviso de ganho. O navegador guarda a opção e os dois volumes. Após recarregar, clique na página para liberar os sons.
 
-**Astounding Habitarium** (2min07s) começa ao abrir a página e toca em repetição. Ao trocar de aba, a música pausa. Ao voltar, ela continua do mesmo ponto se estiver ativada. Se o navegador bloquear a reprodução automática, clique, toque ou pressione uma tecla em qualquer parte da página. Não é preciso abrir o alto-falante. Use **Desativar música** na tela de entrada ou no alto-falante do mapa. A opção fica salva neste navegador até você escolher **Ativar música**.
+**Bosque dos Pequenos** (48 s) começa ao abrir a página e toca em repetição. Ao trocar de aba, a música pausa. Ao voltar, ela continua do mesmo ponto se estiver ativada. Se o navegador bloquear a reprodução automática, clique, toque ou pressione uma tecla em qualquer parte da página. Não é preciso abrir o alto-falante. Use **Desativar música** na tela de entrada ou no alto-falante do mapa. A opção fica salva neste navegador até você escolher **Ativar música**.
 
 ## Primeiros passos
-A faixa inferior do mapa mostra o nível da colônia e o XP atual em relação à meta para o próximo nível.
+A faixa inferior do mapa mostra o nível da colônia e o XP atual em relação à meta para o próximo nível. Clique no nível da barra de XP ou abra o menu do centro. Confira o custo e o saldo de cada material e confirme **Evoluir colônia**. O XP excedente fica para o próximo nível.
+
+Para chegar ao N2, reúna 100 XP, 10 madeiras, 10 pedras, 5 águas, 5 pólens e 1 cristal. Multiplique esses valores pelo nível atual para os avanços seguintes. A configuração fica em [progression.config.ts](server/src/config/progression.config.ts). Estruturas e criaturas podem ser melhoradas até o nível da colônia, respeitando os limites próprios e os requisitos de pesquisa.
 
 Abra o pergaminho na lateral direita do mapa para consultar **Progresso da colônia**. Depois das missões em andamento, use **Receber** para resgatar XP nas concluídas. As já resgatadas ficam no fim da lista.
 
-Clique na bússola no canto superior esquerdo do mapa para abrir **Primeiros passos**. Use **Escolher terreno** e toque em uma célula livre de grama. Pelo teclado, use as setas com o mapa em foco e pressione **Enter** para construir ou **Esc** para cancelar. Resgate o XP da casa e do laboratório no guia e pesquise Logística. A janela pode ser fechada a qualquer momento. A bússola desaparece quando as três etapas estão concluídas.
+Clique na bússola no canto superior esquerdo do mapa para abrir **Primeiros passos**. Use **Escolher terreno** e toque em uma célula livre de grama. Pelo teclado, use as setas com o mapa em foco e pressione **Enter** para construir ou **Esc** para cancelar. Resgate o XP da casa e do laboratório no guia, evolua a colônia para N2 e pesquise Logística. A janela pode ser fechada a qualquer momento. A bússola desaparece quando as quatro etapas estão concluídas.
 
 ## Como testar a progressão
-Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas pelo pergaminho. Abra **Pesquisa e evolução** pelo elixir roxo na lateral direita do mapa ou pelo laboratório. No nível 2, pesquise Logística. Selecione um trabalhador, carregador ou reprodutor em **Suas criaturas** e use **Evoluir** em **Pesquisa e evolução**. As pesquisas concluídas ficam no fim da lista. Ao selecionar um reprodutor, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
+Faça uma coleta manual, construa uma casa e um laboratório e resgate as duas metas pelo pergaminho. Confirme a evolução no centro. Abra **Pesquisa e evolução** pelo elixir roxo na lateral direita do mapa ou pelo laboratório. No nível 2, pesquise Logística. No menu do laboratório, clique em **Evoluir criatura**. A grade mostra as criaturas disponíveis para evoluir agora, com retrato, nível atual, próximo nível e custos. Use **Evoluir** no card desejado. A evolução individual também continua disponível em **Pesquisa e evolução**. As pesquisas concluídas ficam no fim da lista. Ao selecionar um reprodutor ou guerreiro, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
 
-Para renovar cristais, atribua a coleta de água e use **Refinar**. A feira oferece uma troca por dia, renovada à meia-noite UTC. No nível 3, melhore o laboratório para pesquisar Engenharia.
+Para renovar cristais, atribua a coleta de água e use **Refinar**. A feira oferece uma troca por dia, renovada à meia-noite UTC. Com a colônia N2, pesquise Logística antes de melhorar o laboratório para N2. Com a colônia N3 e o laboratório N2, pesquise Engenharia antes de melhorar o laboratório para N3.
 
 Edite `server/src/config/progression.config.ts` para ajustar custos, bônus, missões e XP. Preserve os IDs já usados em contas. Reinicie com `npm start` após editar. As regras de reprodução continuam separadas em `server/src/config/reproduction.config.ts`.
 
@@ -175,22 +179,22 @@ A capacidade inicial é de 200 por recurso. Cada nível de depósito adiciona 10
 
 ## Ranking, chat e denúncias
 
-Para atualizar uma instalação antiga, execute `npm run migrate` antes de iniciar o servidor. A migração 002 cria a tabela de denúncias. Entre com uma conta e abra o painel social.
+Para atualizar uma instalação antiga, execute `npm run migrate` antes de iniciar o servidor. A migração 002 cria a tabela de denúncias. Entre com uma conta e clique no ícone de duas pessoas à direita do mapa para abrir **Amigos**.
 
-- **Ranking** mostra as 20 primeiras colônias por nível e XP atual, inclusive offline. Reabra ou use **Atualizar ranking** para consultar novamente.
-- **Chat geral** recebe mensagens públicas enquanto a conta estiver conectada. Até 200 caracteres por mensagem e 10 envios por minuto entre todas as abas. A conexão mantém as últimas 30 mensagens. Recarregar limpa essa lista.
-- **Denunciar** ao lado de uma mensagem inclui o texto original. No perfil da lista de jogadores, a denúncia registra somente o alvo e o motivo. São aceitas até cinco denúncias por hora por conta. A revisão é manual na tabela `player_reports`. Não há punição automática.
-- **Bloquear** encerra amizade, convites e visitas entre as contas. As duas deixam de ver uma à outra na lista online e de receber novas mensagens entre si. O ranking e o mercado continuam públicos. Para voltar a interagir, abra **Bloqueados** e escolha **Desbloquear**. Cada jogador controla sua própria lista.
+- O **troféu dourado** à direita do mapa abre o ranking das 20 primeiras colônias por nível e XP atual, inclusive offline. Reabra ou use **Atualizar ranking** para consultar novamente.
+- **Chat geral** fica aberto no canto inferior esquerdo do mapa para contas conectadas. Em telas estreitas, ocupa uma faixa logo acima do XP. Ajuste a **Opacidade** do fundo entre 20% e 100%. O navegador guarda a preferência. Pressione Enter ou a seta para enviar e clique em **•••** para ver opções de amizade, visitas, bloqueio e denúncia. Até 200 caracteres por mensagem e 10 envios por minuto entre todas as abas. A conexão mantém as últimas 30 mensagens. Recarregar limpa essa lista.
+- **Denunciar** ao lado de uma mensagem inclui o texto original. No painel de amigos, a denúncia registra somente o alvo e o motivo. São aceitas até cinco denúncias por hora por conta. A revisão é manual na tabela `player_reports`. Não há punição automática.
+- **Bloquear** encerra amizade, convites e visitas entre as contas. As duas deixam de receber novas mensagens entre si. O ranking e o mercado continuam públicos. Para voltar a interagir, abra **Bloqueados** e escolha **Desbloquear**. Cada jogador controla sua própria lista.
 
 ## Multiplayer local e visitas
 
-Em **Jogadores online**, use **Adicionar amigo**. Quem recebe o convite pode aceitar ou recusar, e quem envia pode cancelar. O destinatário precisa estar online no envio. Convites pendentes, amizades e as últimas 30 notificações, inclusive de venda de ovos, ficam salvos na conta. Marcar as notificações como lidas mantém o histórico.
+No **Chat geral**, clique em **•••** na mensagem de outro jogador e escolha **Enviar pedido de amizade**. Quem recebe o convite pode aceitar ou recusar, e quem envia pode cancelar. O destinatário precisa estar online no envio. Convites pendentes, amizades e as últimas 30 notificações, inclusive de venda de ovos, ficam salvos na conta. Marcar as notificações como lidas mantém o histórico.
 
-A amizade não concede acesso à colônia. Ao remover um amigo, as duas contas perdem as permissões de visita entre si.
+A amizade não concede acesso à colônia. Em **Amigos**, escolha **Remover amizade** e confirme. As duas contas perdem as permissões de visita entre si.
 
-Com PostgreSQL ativo, entre em duas contas diferentes no mesmo servidor. Em **Jogadores online**, clique em **Permitir visita** ao lado do nome do visitante. Na outra conta, clique em **Visitar** ao lado do anfitrião. A janela mostra o terreno e as construções no momento da consulta. Para atualizar, feche e abra a visita. A consulta não processa produção nem altera a colônia. Recursos, credenciais e dados das criaturas ficam fora da resposta.
+Em **Amigos**, escolha **Permitir visita** para liberar seu mapa para aquele amigo, inclusive quando você estiver offline. Ele poderá clicar em **Visitar** para consultar o último mapa salvo. A permissão vale em um só sentido e permanece após sair ou reiniciar o servidor. Você pode conceder e revogar o acesso mesmo quando o amigo está offline. A janela mostra apenas o terreno, as fontes e as construções. Para atualizar, feche e abra a visita. A consulta não processa produção nem altera a colônia. Recursos, credenciais e dados das criaturas ficam fora da resposta.
 
-Use **Revogar** para encerrar a permissão. Ela também termina quando a conexão que autorizou a visita é fechada, quando o visitante fica offline em todas as abas ou quando o servidor reinicia. A revogação fecha a janela no cliente e impede novas consultas. Informações já recebidas podem ter sido copiadas pelo visitante.
+Use **Revogar visita** para encerrar a permissão. Remover a amizade ou bloquear também elimina o acesso. Para quem ainda não é amigo, o menu do chat permite visitas temporárias enquanto ambos estão conectados. Ao aceitar uma amizade, autorize novamente se quiser manter o acesso. A revogação fecha a janela no cliente e impede novas consultas. Informações já recebidas podem ter sido copiadas pelo visitante.
 
 Para testar sincronização, abra duas sessões da mesma conta. Ações confirmadas geram uma revisão no banco. O navegador recebe uma cópia inicial e depois os campos alterados. Se faltar uma atualização, o cliente solicita o estado completo. A reconexão usa a sessão da aba e não reenvia automaticamente comandos pendentes. Convidados usam estados completos e não participam de visitas.
 
@@ -212,6 +216,10 @@ O servidor sorteia quatro pontos de coleta uma única vez ao criar a colônia. A
 
 Para minerar, selecione **Cristais** na tarefa de um trabalhador. A mina guarda cinco cristais e recupera uma unidade a cada dois minutos até encher. Para um trabalhador comum, uma extração leva três ciclos no local (30 s no nível 1, 24 s no nível 2 e 18 s no nível 3), além do deslocamento e de eventuais descansos. O saldo aumenta apenas na entrega. Abaixo do seletor aparecem as coordenadas e a reserva da mina.
 
+**Bônus individuais (IVs).** A lista e o menu mostram a base e o bônus em verde, como **Energia 12 + 1**. O saldo disponível aparece separado do máximo. Novas criaturas iniciais e concessões administrativas recebem sorteios independentes. Em ovos e fusões, cada atributo tem 75% de chance de vir de um dos pais, com chances iguais entre eles. Nos outros 25%, há um novo sorteio. Criaturas e ovos anteriores à v15 preservam seus valores. Se o pai escolhido não tiver IVs, o servidor sorteia o atributo.
+
+Os limites em [individual.config.ts](server/src/config/individual.config.ts) são +4 de vida, +2 de ataque, +1 de defesa, +1 casa por segundo e +1 de energia máxima. A velocidade afeta apenas o deslocamento. O ovo mantém os bônus em segredo até nascer, inclusive se for vendido.
+
 **Energia.** O menu mostra a energia atual e a máxima. A capacidade básica de cada nível é definida em [energy.config.ts](server/src/config/energy.config.ts).
 
 | Raridade | N1 | N2 | N3 |
@@ -222,7 +230,7 @@ Para minerar, selecione **Cristais** na tarefa de um trabalhador. A mina guarda 
 | Épica | 22 | 24 | 26 |
 | Lendária | 27 | 29 | 31 |
 
-Cada gene diferente do padrão da espécie acrescenta 1 ponto ao máximo. Um Brotim N3 com elemento luz e forma musgo recebe 1 ponto pelo elemento e chega a 20. Ovos e fusões geram criaturas com energia completa. Evoluir aumenta o limite e preserva o saldo atual.
+Cada gene diferente do padrão da espécie acrescenta 1 ponto ao máximo. Um Brotim N3 com elemento luz e forma musgo recebe 1 ponto pelo elemento e chega a 20 ou a 21 com o bônus individual de energia. Ovos e fusões geram criaturas com energia completa. Evoluir aumenta o limite e preserva o saldo atual.
 
 ### Afinidades de material
 
@@ -335,7 +343,7 @@ Para reprodução ou fusão, escolha duas criaturas diferentes pelos números da
 1. Construa um **Ninho** com 20 madeiras e 10 pedras. Clique no ninho livre e escolha **Escolher pais e reproduzir**. Os dois seletores aparecem dentro do menu flutuante. **Voltar ao ninho** retorna às ações da construção. Abra **Chances e incubação** para ver o ícone, a probabilidade e o tempo de incubação de cada raridade. Em **Se o ovo for comum**, as porcentagens ao lado dos retratos indicam a chance de cada espécie entre os ovos comuns.
 2. Escolha o Aquafin reprodutor e um trabalhador. **Gerar ovo** custa 10 de água e 10 de pólen e reserva uma vaga. Os reprodutores escolhidos ficam no ninho até o fim. Cada geração simultânea exige outro ninho, um reprodutor livre e uma vaga.
 3. O ovo pronto fica guardado. Clique na **mochila** abaixo do ícone de fusão, à direita do mapa. Selecione um ovo para consultar a raridade, a situação e o tempo de incubação. Os ninhos em produção aparecem separadamente. Você pode mantê-lo guardado, anunciá-lo, excluí-lo ou construir uma **Incubadora** com 20 madeiras e 15 pedras. No modo **Selecionar**, clique na incubadora e depois em **Incubar ovo**. Dentro do menu, escolha o ovo pelo número, ícone, raridade e tempo. Clique em **Iniciar incubação** para confirmar ou **Voltar à incubadora** para retornar às ações da construção. Cada incubadora recebe um ovo de cada vez. O ovo fica intransferível.
-4. A espécie determina a classe. Veja as 22 espécies no [atlas de criaturas](docs/sprites.html) e o [plano das artes](docs/artes-classes.md). Geração e incubação continuam offline.
+4. A espécie determina a classe. Veja as 23 espécies no [atlas de criaturas](docs/sprites.html) e o [plano das artes](docs/artes-classes.md). Geração e incubação continuam offline.
 
 Ao combinar Aquafin com um trabalhador comum, a chance de outro Aquafin é 41,99%. Com dois Aquafin distintos, é 83,98%. Em ambos os casos há também 1% de chance de Cristalume, outro reprodutor.
 
@@ -348,9 +356,15 @@ Dois pais comuns geram um ovo em 60 segundos no ninho N1, 51 no N2 e 42 no N3. E
 
 ![Bjorn](client/assets/creatures/bjorn.png)
 
-Bjorn é um besouro-rinoceronte azul-gelo com chifre de cristal e bolsas de carga. Transporta até 12 unidades por viagem ou 18 com afinidade. O carregamento leva 2,4 s no N1, 1,6 s no N2 e 0,8 s no N3. Em combate, **Carapaça** reduz em 3 o dano recebido, respeitando o mínimo de 1.
+Bjorn é um besouro-rinoceronte azul-gelo com chifre de cristal e uma bolsa de carga com dois cristais. Transporta até 12 unidades por viagem ou 18 com afinidade. O carregamento leva 2,4 s no N1, 1,6 s no N2 e 0,8 s no N3. Em combate, **Carapaça** reduz em 3 o dano recebido, respeitando o mínimo de 1.
 
-Bjorn pode nascer de um ovo raro gerado com as regras v14. Cada uma das cinco espécies raras tem 20% de chance dentro dessa faixa. Com dois pais comuns, a chance de Bjorn é de 5% × 20% = **1% por ovo**. Ovos já gerados preservam o resultado. Uma fusão entre dois comuns tem 25% × 20% = **5% de chance de gerar Bjorn**.
+### Folhácero, guerreiro raro
+
+![Folhácero](client/assets/creatures/folhacero.png)
+
+Folhácero é um louva-a-deus com garras serrilhadas e asas em forma de folha. Sua habilidade **Investida** causa 4 de dano adicional nos turnos pares.
+
+Na v16, cada espécie rara tem uma chance em seis dentro da faixa rara. Com dois pais comuns, a chance de obter uma espécie específica, como Bjorn ou Folhácero, é de aproximadamente **0,83% por ovo** ou **4,17% por fusão**. Ovos já gerados preservam o resultado.
 
 ### Raridade e mercado de ovos
 
@@ -362,7 +376,7 @@ Se o resultado for comum, dois pais comuns passam a espécie com chances iguais.
 | --- | ---: | --- | ---: |
 | Comum | 83,98% | Um dos pais | 1 min |
 | Incomum | 10% | Brasecub, Brotim, Folina ou Trévol | 2 min |
-| Rara | 5% | Cristalume, Azurim, Zafiro, Marol ou Bjorn | 5 min |
+| Rara | 5% | Cristalume, Azurim, Zafiro, Marol, Bjorn ou Folhácero | 5 min |
 | Épica | 1% | Ametilo, Violeta, Noctis ou Nébul | 10 min |
 | Lendária | 0,02% | Estelisco, Solário, Aurora ou Auréol | 15 min |
 

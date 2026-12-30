@@ -1,6 +1,6 @@
 # Minimun · Documentação do sistema
 
-**Revisão de 29/12/2026** · Protótipo 0.7 · Protocolo 1 · Regras de reprodução 14
+**Revisão de 29/12/2026** · Protótipo 0.7 · Protocolo 1 · Regras de reprodução 15
 
 Esta é a referência para entender o que o jogo executa, localizar uma regra e estimar o impacto de uma mudança. Os valores numéricos retratam os arquivos salvos na data da revisão. Para diagnosticar uma partida, confira também a versão compilada e quando o servidor foi iniciado.
 
@@ -106,7 +106,7 @@ Os dez arquivos de balanceamento ficam em [server/src/config/](../server/src/con
 | [expansion.config.ts](../server/src/config/expansion.config.ts) | `expansion` e `expansionOffer` | Probabilidades, intervalo de garantia e preço por etapa. O banco também valida o preço em selos. |
 | [fusion.config.ts](../server/src/config/fusion.config.ts) | `rarityPercent`, `affinityInheritancePercent`, `cost`, `requiredBuilding` e `xp` | `fusionSpecies` e a prévia de chances. |
 | [mining.config.ts](../server/src/config/mining.config.ts) | `capacity`, `extractionCycles`, `load`, `regenerationCycles`, `regenerationAmount` e `position` | Criação e recuperação da mina, extração, reposição e contadores. `position` serve à recuperação de mapas antigos. |
-| [progression.config.ts](../server/src/config/progression.config.ts) | `xp`, `goals`, `missions`, `weeklyMission`, `unlocks`, `research`, `evolutionRoles`, `evolution`, `bonuses`, `refining` e `fairs` | Progressão, capacidade, carga, ciclos de coleta, feira e refino. |
+| [progression.config.ts](../server/src/config/progression.config.ts) | `xp`, `colonyLevelCost`, `goals`, `missions`, `weeklyMission`, `unlocks`, `research`, `laboratoryResearch`, `evolutionRoles`, `evolution`, `bonuses`, `refining` e `fairs` | Progressão, capacidade, carga, ciclos de coleta, feira e refino. |
 | [reproduction.config.ts](../server/src/config/reproduction.config.ts) | `population`, `laboratoryCost`, `fixedRoles`, `founderGenes`, `reproduction` e `eggMarket` | Moradia, criação de indivíduos, genética, ninho, incubação, selos e mercado. Aumente `reproduction.version` ao mudar as regras de linhagem. |
 | [task-speed.config.ts](../server/src/config/task-speed.config.ts) | `taskReduction` e `taskSeconds` | Aplica o desconto de raridade à coleta, mineração, carregamento e geração. A redução começa em zero, cresce em múltiplos de 10 e fica abaixo de 100%. |
 
@@ -125,7 +125,7 @@ Os dez arquivos de balanceamento ficam em [server/src/config/](../server/src/con
 <a id="4-colonia"></a>
 ## 4. Colônia, mapa e economia
 
-`newPlayer` cria uma colônia de nível 1, sem XP, com o centro em (6, 6), Lumifox, Musguito e Aquafin. O estoque disponível inicial é de 120 unidades de madeira, 90 de pedra, 80 de água, 60 de pólen e 8 cristais. A grade inicial tem 14 × 14 células, com coordenadas de 0 a 13. O centro é permanente.
+`newPlayer` cria uma colônia de nível 1, sem XP, com o centro em (6, 6), Lumifox, Musguito e Aquafin. O estoque disponível inicial é de 120 unidades de madeira, 90 de pedra, 80 de água, 60 de pólen e 8 cristais. A grade inicial tem 14 × 14 células, com coordenadas de 0 a 13. O centro é permanente. O menu e o texto da célula exibem o nível da colônia, separado do nível interno da construção. O avanço depende de confirmação no menu do centro, também acessível pelo botão de nível na barra de XP.
 
 ### Mapa procedural e caminhos
 
@@ -196,13 +196,21 @@ No cliente, `renderExpansion` exibe `preço/saldo` para selos e cristais. Os cri
 | Trabalhador | Coleta, minera ou transporta lotes dos depósitos. Pode evoluir. |
 | Carregador | Começa no transporte automático. Pode descansar, receber destino e evoluir. Não coleta em fontes. |
 | Reprodutor | Necessário para gerar ovos. Fica ocupado no ninho e pode evoluir quando livre. |
-| Guerreiro | Recebe bônus de ataque. A lista atual de evolução não inclui essa classe. |
+| Guerreiro | Recebe bônus de ataque e pode evoluir até N3 com os mesmos requisitos das demais classes. Não realiza coleta. |
 
 A classe acompanha a espécie. Atribuir transporte a um trabalhador mantém a classe e os limites do trabalhador. Criaturas livres das quatro classes podem integrar equipes de combate.
 
+### Bônus individuais (v15)
+
+[individual.config.ts](../server/src/config/individual.config.ts) define por atributo a chance de bônus e o máximo inclusivo. Em [individualValues.ts](../server/src/individualValues.ts), `drawIVs` sorteia os cinco valores de fundadores e concessões. Para ovos e fusões, cada atributo tem 75% de chance de copiar o valor de um pai escolhido com chances iguais. Um zero pode ser herdado. Sem valor no pai escolhido, ou nos 25% restantes, o servidor sorteia de novo, com distribuição uniforme de 1 ao máximo se a chance de bônus passar.
+
+O campo `ivs` acompanha o JSON da criatura ou do ovo. A ausência desse campo preserva criaturas e ovos antigos sem bônus. Os valores ficam privados até a eclosão e permanecem na venda e na evolução. `fighter` soma vida, ataque e defesa. `movementSpeed` soma a velocidade em rotas manuais, de coleta e de transporte. `collectionSteps` permanece independente.
+
+O cliente subtrai os bônus do total recebido para exibir base + bônus. Em energia, soma os bônus de elemento, forma e IV e mostra o saldo disponível separadamente. O painel de exploração usa a mesma apresentação para os atributos de combate.
+
 ### Energia individual
 
-Em `creatures.ts`, `maxEnergy` soma a base da raridade e do nível ao valor de `geneticEnergy`. O elemento e a forma são comparados separadamente aos genes fundadores da espécie. Cada diferença concede +1, inclusive por mutação. O servidor valida a progressão por nível e garante que o bônus máximo mantenha a ordem entre raridades no mesmo nível.
+Em `creatures.ts`, `maxEnergy` soma a base da raridade e do nível aos valores de `geneticEnergy` e `ivs.energy`. O elemento e a forma são comparados separadamente aos genes fundadores da espécie. Cada diferença concede +1, inclusive por mutação. O servidor valida a progressão por nível e impede que o máximo da raridade anterior ultrapasse a base da seguinte no mesmo nível. Empates são possíveis.
 
 O nascimento e a fusão usam os genes finais antes de calcular o saldo inicial. O servidor persiste apenas o saldo e os atributos da criatura. Ao restaurar, limita o saldo ao máximo e preenche valores ausentes. A evolução mantém o saldo. O snapshot inclui `maxEnergy`, `geneticEnergy`, o detalhamento por elemento e forma em `energyByGene` e a velocidade de movimento `speed`. O menu detalhado e a lista de criaturas combinam esses valores com os atributos de combate de `expedition.roster`. A redução do tempo de tarefas por raridade aparece separada da velocidade de movimento.
 
@@ -255,13 +263,13 @@ A redução por raridade incide sobre a duração base do nível. `taskSeconds` 
 <a id="6-genetica"></a>
 ## 6. Espécies, ovos e fusões
 
-O catálogo contém 22 espécies. Os IDs abaixo são as chaves usadas pelo estado salvo e pela interface. A [galeria](sprites.html) mostra os nomes e retratos.
+O catálogo contém 23 espécies. Os IDs abaixo são as chaves usadas pelo estado salvo e pela interface. A [galeria](sprites.html) mostra os nomes e retratos.
 
 | Raridade | Trabalhador | Carregador | Reprodutor | Guerreiro |
 | --- | --- | --- | --- | --- |
 | Comum | `lumifox`, `mossling` | `cargol` | `aquafin` | `bronzim` |
 | Incomum | `brotim` | `trevol` | `folina` | `embercub` |
-| Rara | `azurim` | `marol`, `bjorn` | `crystowl` | `zafiro` |
+| Rara | `azurim` | `marol`, `bjorn` | `crystowl` | `zafiro`, `folhacero` |
 | Épica | `amethyst` | `nebul` | `violeta` | `noctis` |
 | Lendária | `solario` | `aureol` | `aurora` | `starwhisp` |
 
@@ -285,14 +293,16 @@ O catálogo contém 22 espécies. Os IDs abaixo são as chaves usadas pelo estad
 
 **Cálculo das chances.** `eggTable` soma os índices das raridades dos pais, de 0 a 4 por indivíduo. Cada chance acima de comum é multiplicada por `1 + soma × bonusPerTierPercent / 100`. Com o bônus de 10%, um pai raro e um comum elevam a chance rara de 5% para 6%. O restante é comum. A validação inclui o cenário máximo de dois lendários. Um total acima de 100% impede a inicialização.
 
-`eggSpecies` resolve a espécie após a raridade. Para ovo comum, dois pais comuns transmitem a espécie conforme `firstParentSpeciesPercent`. Com um único pai comum, ele determina a espécie. Sem pais comuns, o sorteio abrange todas as espécies comuns. Acima de comum, o sorteio usa as espécies da raridade obtida. A seleção é uniforme por espécie. As faixas incomum, épica e lendária têm quatro espécies cada. A faixa rara tem cinco. A inclusão de uma espécie altera a distribuição dentro da faixa sem alterar o peso da raridade.
+`eggSpecies` resolve a espécie após a raridade. Para ovo comum, dois pais comuns transmitem a espécie conforme `firstParentSpeciesPercent`. Com um único pai comum, ele determina a espécie. Sem pais comuns, o sorteio abrange todas as espécies comuns. Acima de comum, o sorteio usa as espécies da raridade obtida. A seleção é uniforme por espécie. As faixas incomum, épica e lendária têm quatro espécies cada. A faixa rara tem seis. A inclusão de uma espécie altera a distribuição dentro da faixa sem alterar o peso da raridade.
 
-#### Bjorn e a distribuição rara na v14
+#### Folhácero, Bjorn e a distribuição rara na v16
+
+- `folhacero` é um guerreiro raro com genes fundadores `natureza` e `louva-a-deus`. No N1, antes dos bônus, tem 32 de vida, 9 de ataque, 2 de defesa, velocidade 2 e energia 18. Investida adiciona 4 de dano nos turnos pares.
 
 - O ID `bjorn` identifica um carregador raro. Os genes fundadores são `cristal` e `besouro`. A forma besouro entra nas opções de mutação por meio de `alleles`. O filhote usa os genes herdados no cálculo de energia.
-- Com pais comuns, a probabilidade de um raro é 5%. Cada espécie rara representa 1% de todos os ovos. Marol e Bjorn somam 40% dos resultados raros e 2% de todos os ovos desse par.
-- No N1, Bjorn tem 32 de vida, 9 de ataque, 2 de defesa, habilidade Carapaça, velocidade de 2 casas por segundo e energia base 18. A classe permite 12 unidades por lote ou 18 com afinidade. O desconto de 20% reduz o carregamento para 2,4 s, 1,6 s e 0,8 s nos níveis 1, 2 e 3.
-- O sorteio de fusão é independente do sorteio de ovos. Dois comuns têm 5% de chance de gerar Bjorn por fusão. A versão salva na origem preserva a identificação das regras que geraram o indivíduo.
+- Com pais comuns, a probabilidade de um raro é 5%. O servidor sorteia diretamente um dos seis índices possíveis. Cada espécie rara representa aproximadamente 0,83% de todos os ovos desse par.
+- No N1, antes dos bônus, Bjorn tem 32 de vida, 9 de ataque, 2 de defesa, habilidade Carapaça, velocidade de 2 casas por segundo e energia base 18. A classe permite 12 unidades por lote ou 18 com afinidade. O desconto de 20% reduz o carregamento para 2,4 s, 1,6 s e 0,8 s nos níveis 1, 2 e 3.
+- O sorteio de fusão é independente do sorteio de ovos. Dois comuns têm aproximadamente 4,17% de chance de gerar Folhácero por fusão (25% ÷ 6). A versão salva na origem preserva a identificação das regras que geraram o indivíduo.
 
 #### Exclusão de um ovo guardado
 
@@ -305,7 +315,7 @@ O catálogo contém 22 espécies. Os IDs abaixo são as chaves usadas pelo estad
 
 A ação `fuse` exige `consumeParents: true`, laboratório e dois indivíduos distintos, sem carga e fora de um ninho em produção. Trocar o par desmarca a confirmação. O servidor cobra 2 cristais e 15 de pólen, registra descobertas e missões, remove os pais e cria uma criatura N1 com novo ID. A fusão concede 25 XP e libera uma vaga. A origem registra os IDs e espécies dos pais.
 
-Na v14, `fusionSpecies` soma os índices das raridades dos dois pais (0 para comum até 4 para lendária), sorteia a raridade conforme a linha de `fusion.rarityPercent` e depois uma espécie uniforme nessa faixa, sem filtrar por classe nem espécie dos pais. A linha 0 usa 30% comum, 35% incomum, 25% rara, 8% épica e 2% lendária. A interface usa `rules.fusionWeights` para mostrar as chances por raridade e por espécie.
+Na v16, `fusionSpecies` soma os índices das raridades dos dois pais (0 para comum até 4 para lendária), sorteia a raridade conforme a linha de `fusion.rarityPercent` e depois uma espécie uniforme nessa faixa, sem filtrar por classe nem espécie dos pais. A linha 0 usa 30% comum, 35% incomum, 25% rara, 8% épica e 2% lendária. A interface usa `rules.fusionWeights` para mostrar as chances por raridade e por espécie.
 
 `fusion.affinityInheritancePercent` define 75% por afinidade de cada pai, independentemente da raridade. Duas tentativas para o mesmo material dão 93,75% de chance de herança. O elemento e a forma continuam seguindo `inherit`. A mutação de material segue a raridade do resultado.
 
@@ -318,9 +328,10 @@ Cada uma das nove linhas de `rarityPercent` deve somar 100%. Dois raros e um par
 
 | Função | Regra |
 | --- | --- |
-| `levelUp` | Cada nível exige `nível atual × 100` XP. Desconta a faixa atingida e conserva o excedente. Construir dá 10 XP, melhorar dá 5 e coletar manualmente dá 2. |
+| `levelUp` | A ação `levelUp` aceita apenas o nível alvo `target`. O servidor exige o próximo nível, recalcula `colonyUpgrade` e desconta `nível atual × 100` XP e `colonyLevelCost × nível atual` do estoque central em uma única operação. A base é 10 madeiras, 10 pedras, 5 águas, 5 pólens e 1 cristal. Conserva o XP excedente. Novas melhorias de estruturas exigem nível de colônia igual ou superior ao nível pretendido. Construir dá 10 XP, melhorar dá 5 e coletar manualmente dá 2. |
 | `recordVictory`, `patrolView` e `claim` | A Patrulha da semana registra vitórias em dois encontros distintos por dia em três dias, incluindo treinos. O servidor mantém semana, dia, encontros do dia, dias completos e resgate em `progress.patrol`. O ID inclui a semana. A virada de segunda às 00h de Brasília (UTC−3) invalida o progresso e resgates anteriores. A recompensa é 1 selo e 75 XP por colônia e semana. |
 | `objectives` e `claim` | Verificam prédios, nascimento, fusão e evolução. Resgatar grava o ID em `progress.claimed` para impedir duplicação. |
+| `upgrade` do laboratório | `laboratoryResearch` exige Logística para N2 e Engenharia para N3. `missingUpgradeResearch` informa o título pendente em `missingResearch` e bloqueia a melhoria antes da cobrança. Laboratórios antigos preservam seu nível sem ganhar pesquisas automaticamente. |
 | `study` | Logística exige colônia N2 e laboratório N1. Acrescenta 1 à carga comum de coleta e habilita evolução. Engenharia exige colônia N3 e laboratório N2 e acrescenta 50 de capacidade por nível de depósito. |
 | `evolve` | Exige Logística, classe elegível, nível seguinte e criatura fora do ninho. Para N2, exige colônia N2, laboratório N1, 15 unidades de água, 12 de pólen e 1 cristal. Para N3, exige colônia N3, laboratório N2, 30 unidades de água, 24 de pólen e 2 cristais. |
 | `refine` | Converte 15 unidades de pedra, 10 de água e 8 de pólen em 1 cristal, ou 2 a partir do nível 3. Exige espaço para a produção completa. |
@@ -360,6 +371,8 @@ Cada uma das nove linhas de `rarityPercent` deve somar 100%. Dois raros e um par
 Veja [001_accounts.sql](../server/migrations/001_accounts.sql) e [002_reports.sql](../server/migrations/002_reports.sql). [migrate.ts](../server/src/migrate.ts) lê arquivos no padrão `NNN_nome.sql` em ordem, verifica o histórico e serializa a aplicação em uma transação. Acrescente um arquivo numerado a cada mudança de esquema. Alterar uma migração aplicada invalida a verificação de integridade.
 
 ### Administração local
+
+O seletor de ovos e criaturas e a validação das concessões usam os mesmos IDs de `SPECIES`. A lista inclui todas as espécies do jogo, ordenadas por raridade e nome. Ao publicar uma espécie nova, recompile e reinicie o servidor e atualize o painel aberto. Não há cadastro separado no admin.
 
 A [migração 004](../server/migrations/004_administration.sql) inclui suspensões e banimentos, permissões e auditoria. [adminRole.ts](../server/src/adminRole.ts) recebe `grant` ou `revoke` e o nome de uma conta existente pelo terminal. A remoção da permissão invalida as sessões administrativas. Não há concessão automática por nome nem atribuição de permissões pelo navegador.
 
@@ -402,14 +415,14 @@ Esses fluxos de conta passam por `accountRequest` e `attachAccounts`. A conexão
 
 | Mensagem | Regra e dados |
 | --- | --- |
-| `permission` e `visit` | O anfitrião libera ou revoga a visita. `visitIdentity` e `readMap` consultam o mapa sem avançar a produção. A visita mostra uma visão estática do terreno e dos prédios, sem estoque local, saldo, credenciais ou criaturas privadas. |
+| `permission`, `social.friendVisit` e `visit` | O anfitrião libera ou revoga a visita. `visitIdentity` e `readMap` consultam o mapa sem avançar a produção. A visita mostra uma visão estática do terreno e dos prédios, sem estoque local, saldo, credenciais ou criaturas privadas. |
 | `social` | [social.ts](../server/src/social.ts) usa `emptySocial`, `changeSocial` e `notify`. Trata convite, aceite, recusa, cancelamento, remoção, bloqueio, desbloqueio e leitura de avisos. Conserva as últimas 30 notificações. |
-| `ranking` | `rankings` lista até 20 colônias, inclusive offline, por nível e XP atual. Data de criação e ID desempatam resultados iguais. |
-| `chat` | Mensagens de até 200 caracteres, com limite de 10 envios por minuto por conta. O histórico exibido é temporário. |
+| `ranking` | O troféu `#open-ranking` abre o diálogo `#ranking` para contas conectadas. A abertura e o botão de atualização consultam o servidor. `renderRanking` preserva a ordem e destaca o pódio e a própria colônia. `rankings` lista até 20 colônias, inclusive offline, por nível e XP atual. Data de criação e ID desempatam resultados iguais. |
+| `chat` | Mensagens de até 200 caracteres, com limite de 10 envios por minuto por conta. O histórico exibido é temporário. `#chat-room` permanece aberto para contas conectadas. A lista mantém as últimas 30 mensagens e acompanha as novas quando o jogador está no fim. Apenas o botão de opções abre `#chat-menu`. `refreshChatMenu` consulta presença e vínculo para exibir pedidos, visitas, bloqueio e denúncia. A opção de remover amizade com confirmação aparece somente em **Amigos**. Permissões de visita ativas continuam acessíveis mesmo quando a mensagem sai do histórico. `setupChatOpacity` salva a opacidade do fundo (20% a 100%, padrão 75%) na chave local `minimun.chat.opacity`. |
 | `report` | `reportPlayer` registra alvo e motivo, com mensagem original quando aplicável. Até cinco denúncias por hora por conta. A revisão é manual. |
 | `market` e `eggTrade` | `marketPage` consulta ofertas. `tradeEggs` coordena a transação e `exchangeEggs` valida anúncio, retirada ou compra. |
 
-**Permissões.** Amizade não libera visitas automaticamente. A autorização termina ao revogar, fechar a conexão que autorizou, desconectar todas as abas do visitante ou reiniciar o processo. Remover amizade ou bloquear também encerra permissões entre as contas. O bloqueio afeta convites, amizade, presença e chat. Ranking e mercado continuam públicos.
+**Permissões.** Amizade não libera visitas automaticamente. Em Amigos, `visitControls` mantém Visitar visível e habilita o botão apenas quando `canVisit` é verdadeiro. `allowed` controla a permissão no sentido inverso. O comando social `friendVisit` valida o ID do vínculo e atualiza `allowed` do dono e `canVisit` do visitante na mesma transação. As flags ficam em `state.social.links` no PostgreSQL e sua ausência significa acesso negado. A consulta `readMap` verifica sessão do visitante, bloqueios e os dois lados da amizade junto com a leitura do último mapa salvo, sem exigir sessão do dono. O comando `permission` continua temporário para não amigos e exige a conexão do anfitrião. Aceitar uma amizade descarta permissões temporárias anteriores. Remover amizade ou bloquear também encerra permissões entre as contas. O bloqueio afeta convites, amizade, presença e chat. Ranking e mercado continuam públicos.
 
 **Mercado.** [eggExchange.ts](../server/src/eggExchange.ts) inicializa `emptyExchange` e recupera versões anteriores em `restoreExchange`. A moeda é o selo de expedição. As primeiras vitórias em `grove`, `marsh`, `ridge` e `siege` concedem 2, 3, 5 e 4 selos respectivamente. A Patrulha da semana concede mais 1 selo por resgate.
 
@@ -425,11 +438,17 @@ O cliente atual utiliza Canvas 2D, JavaScript, TypeScript, HTML e CSS. A infraes
 | Arquivo | Pontos de entrada e uso |
 | --- | --- |
 | [game.js](../client/src/game.js) | `renderUI` coordena painéis. `renderSelection` atualiza a seleção. `drawMap` e `drawCreatures` desenham o mundo. `trackMovement` e `trackWork` acompanham as confirmações recebidas. |
-| [camera.ts](../client/src/camera.ts) | `setupCamera` trata gestos, arraste e zoom. `mapPoint` traduz coordenadas, `pickCreature` resolve grupos e `sampleTrail` interpola o trajeto. |
+| [camera.ts](../client/src/camera.ts) | `setupCamera` trata gestos, arraste e zoom. `spriteView` calcula a resolução e o deslocamento das camadas de construções e criaturas. `mapPoint` traduz coordenadas, `pickCreature` resolve grupos e `sampleTrail` interpola o trajeto. |
 | [landscape.ts](../client/src/landscape.ts) | `drawLandscape` desenha os terrenos vizinhos como lagos e montanhas. A colisão é calculada pelo servidor. |
 | [sprites.ts](../client/src/sprites.ts) | `sheets` define a grade de cada imagem. `appearances` relaciona espécie, classe, raridade e aparência. `creatureSkin` e `spriteFrame` selecionam os quadros. |
 | [art.ts](../client/src/art.ts) | `loadArt` verifica as folhas. `paint` desenha no mapa e `badge` produz ícones para os painéis. `colonyCues` e `mapEffects` exibem mudanças confirmadas. `workCountdown` formata o tempo restante. |
 | [network.ts](../client/src/network.ts) | `connect` cuida da conexão, sessão por aba, reconexão, comandos e sincronização. |
+
+### Nitidez das construções e criaturas no zoom
+
+O Canvas `world` desenha o terreno e recebe os gestos. Sobre ele, `drawViewport` sincroniza duas camadas transparentes com a área visível. A primeira mostra fontes, construções, níveis e seleção. A segunda mostra criaturas, indicadores e efeitos. A animação das criaturas pode atualizar a segunda camada sem redesenhar a primeira. Em visitas, `drawMap` desenha o terreno e as estruturas no mesmo Canvas.
+
+`spriteView` acompanha o tamanho exibido do mapa, a rolagem e a densidade física da tela, com limite aproximado de 8 milhões de pixels por camada. `fitMap` aplica a mesma escala de expansão ao terreno e às duas camadas. Mesmo a 400%, os sprites são desenhados diretamente das folhas originais na resolução da área visível.
 
 ### Onde localizar uma tela
 
@@ -440,13 +459,14 @@ O cliente atual utiliza Canvas 2D, JavaScript, TypeScript, HTML e CSS. A infraes
 - **Construção.** O botão `#open-build` abre `#build-dialog` com as seis estruturas. `renderSelection` atualiza os custos com `state.costs` e destaca o atalho durante a construção. Escolher uma estrutura fecha a janela e devolve o foco ao mapa. A escolha do terreno continua enviando a ação `build` ao servidor. O tutorial usa os mesmos botões `data-tool` diretamente. Esc no mapa ou **Selecionar** no menu cancela o modo.
 - **Progresso da colônia.** O pergaminho, o menu do centro e o atalho **Ver metas** do tutorial abrem `#missions-dialog`. A janela exibe desbloqueios e uma lista ordenada de `progression.weekly` e `progression.objectives` com missões em andamento, concluídas com XP disponível e resgatadas, nessa ordem. O resgate envia `claim` ao servidor.
 - **Exploração e defesa.** O mapa com X vermelho, a torre e a ação de equipe no menu da criatura abrem `#expedition`. A função `renderExpedition` combina os retratos das espécies com os atributos de `expedition.roster` na ordem da colônia. A equipe de até três criaturas, os achados, os encontros e o último relatório ficam na mesma janela. O servidor valida a ação `battle`.
-- **Pesquisa e evolução.** O elixir roxo e o laboratório abrem `#research-dialog`. A lista `#projects` reúne pesquisas, evolução da criatura selecionada quando elegível, refino e feira. `renderProgression` coloca pesquisas concluídas, evolução no nível máximo e troca diária realizada depois das opções pendentes. O servidor continua validando as ações.
+- **Pesquisa e evolução.** O elixir roxo e **Pesquisar** no laboratório abrem `#research-dialog`. **Evoluir criatura** no laboratório abre `#evolution-dialog` sem exigir seleção prévia. `renderEvolution` filtra por classe, próximo estágio disponível, atividade fora do ninho e saldo. Cada card envia `evolve` com ID e nível alvo. A grade acompanha o estado confirmado e explica os bloqueios quando vazia. A lista `#projects` reúne pesquisas, evolução da criatura selecionada quando elegível, refino e feira. `renderProgression` coloca pesquisas concluídas, evolução no nível máximo e troca diária realizada depois das opções pendentes. O servidor continua validando as ações.
 - **Experiência da colônia.** `renderProgression` atualiza a faixa inferior da moldura do mapa com `state.level`, `state.xp` e `state.progression.requiredXp`. A faixa fica fora da área de rolagem da câmera.
-- **Outros painéis.** `renderProgression`, `renderExpedition`, `renderTrades`, `renderPlayers` e `renderSocial` cobrem progressão, combate, comércio, presença e comunidade. `renderGuide` controla a bússola e a janela Primeiros passos. O ícone desaparece quando o servidor confirma o resgate das metas `shelter` e `lab` e a pesquisa `logistics`. A janela fecha ao direcionar o jogador para o mapa, as criaturas ou as metas. `setupSound` controla os efeitos e a música pelo ícone de alto-falante flutuante abaixo da barra de materiais. O painel fecha ao clicar fora ou pressionar Esc. Ao abrir a página, a música vem ativada por padrão. A opção `musicEnabled` em `minimun.sound.v1` é compartilhada entre a entrada e o mapa. Na ausência dessa chave, o cliente lê `habitarium.sound.v1` para preservar as preferências anteriores. Quando ativa, o cliente busca `/assets/astounding-habitarium.mp3` (audio/mpeg), reproduz a faixa em repetição com o player nativo e reserva Web Audio para os efeitos. Se o navegador bloquear a reprodução automática, o cliente tenta novamente na primeira interação com a página, inclusive no mapa. O evento `visibilitychange` pausa a música ao ocultar a aba e retoma do mesmo ponto ao voltar, apenas se `musicEnabled` estiver ativo. A pausa automática preserva a preferência salva. O servidor fornece a faixa principal de `client/assets/astounding-habitarium.mp3`. Astounding Habitarium substituiu definitivamente a gravação de 48 s do Sound. O usuário informou que a distribuição da faixa é livre, conforme registrado na F10.04 do ROADMAP.md.
+- **Amigos.** O botão `#open-friends` fica à direita do mapa para contas conectadas e abre `#social-panel`. `renderSocial` atualiza o contador de pedidos recebidos, os convites, os amigos, as visitas, os bloqueados e as notificações. O painel fecha ao desconectar.
+- **Outros painéis.** `renderProgression`, `renderExpedition`, `renderTrades`, `renderPlayers` e `renderSocial` cobrem progressão, combate, comércio, presença e comunidade. `renderGuide` controla a bússola e a janela Primeiros passos. O ícone desaparece quando o servidor confirma o resgate das metas `shelter` e `lab`, a evolução da colônia para N2 e a pesquisa `logistics`. A etapa de evolução abre o menu do centro e explica os requisitos de estruturas e criaturas. A janela fecha ao direcionar o jogador para o mapa, as criaturas ou as metas. `setupSound` controla os efeitos e a música pelo ícone de alto-falante flutuante abaixo da barra de materiais. O painel fecha ao clicar fora ou pressionar Esc. Ao abrir a página, a música vem ativada por padrão. A opção `musicEnabled` em `minimun.sound.v1` é compartilhada entre a entrada e o mapa. Na ausência dessa chave, o cliente lê `habitarium.sound.v1` para preservar as preferências anteriores. Quando ativa, o cliente busca `/assets/bosque-dos-pequenos.mp3` (audio/mpeg), reproduz a faixa em repetição com o player nativo e reserva Web Audio para os efeitos. Se o navegador bloquear a reprodução automática, o cliente tenta novamente na primeira interação com a página, inclusive no mapa. O evento `visibilitychange` pausa a música ao ocultar a aba e retoma do mesmo ponto ao voltar, apenas se `musicEnabled` estiver ativo. A pausa automática preserva a preferência salva. O servidor fornece a faixa principal de `client/assets/bosque-dos-pequenos.mp3`. Bosque dos Pequenos é a única música do jogo. O MP3 fornecido pelo usuário tem 48 s, áudio estéreo a 44,1 kHz e 192 kbps.
 - **Foco dos painéis.** Em [game.js](../client/src/game.js), `updateRows` identifica cada linha por `data-row`. Use uma chave única e estável dentro do painel, como o ID da criatura ou do anúncio. A função mantém linhas equivalentes, atualiza ações e recupera o controle correspondente quando a linha precisa mudar. Se o controle sumir ou ficar desabilitado, o painel recebe foco sem deslocar a página. `tradeChoices` conserva as opções inalteradas e a seleção ainda válida. Ao criar um painel, confira o foco após uma atualização, uma reordenação e a remoção do item selecionado.
 - **Acessibilidade.** Verifique seleção e menus com teclado, clique, toque e arraste. A opção de movimento reduzido deve conservar as posições e o andamento confirmados.
 
-O [plano de arte](artes-classes.md) identifica as variantes provisórias e as substituições previstas. O [atlas](sprites.html) permite revisar escala, contraste e retratos. A folha atual tem 22 retratos de 192 × 192 px e 66 quadros de caminhada de 160 × 160 px, três por espécie.
+O [plano de arte](artes-classes.md) identifica as variantes provisórias e as substituições previstas. O [atlas](sprites.html) permite revisar escala, contraste e retratos. A folha atual tem 23 retratos de 192 × 192 px e 69 quadros de caminhada de 160 × 160 px, três por espécie.
 
 <a id="11-manutencao"></a>
 ## 11. Como evoluir o sistema
