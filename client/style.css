@@ -266,6 +266,14 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 #chat-form button{display:grid;place-items:center;align-self:stretch;width:38px;background:#ffda7b;color:#1a4141;border:0;border-radius:8px;cursor:pointer}
 #chat-form button:hover{background:#ffeaad}
 #chat-room :focus-visible{outline:2px solid #ffdc83;outline-offset:-2px}
+#chat-toggle{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:inherit;background:transparent;color:#ffe096;font:inherit;font-weight:900;cursor:pointer}
+#chat-toggle[aria-expanded=true]{position:absolute;right:0;top:0;padding:0}
+#chat-toggle[aria-expanded=true] > :not(:last-child){display:none}
+#chat-toggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#chat-toggle:not([hidden]) + .chat-bar{min-height:44px;padding-right:48px}
+#chat-room.minimized{position:absolute;left:8px;bottom:8px;width:auto;border-radius:24px;background:#173f43ed}
+#chat-room.minimized > :not(#chat-toggle){display:none}
+#chat-toggle.unread::after{content:"";position:absolute;top:3px;left:26px;width:9px;height:9px;border-radius:50%;background:#ff875d;border:2px solid #173f43}
 @container (max-width:590px){
   .map-play{background:#9bc7b6}
   #chat-room{position:relative;flex:none;width:100%;left:auto;bottom:auto;border-radius:0}

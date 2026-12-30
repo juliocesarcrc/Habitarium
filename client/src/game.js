@@ -185,6 +185,10 @@ const {
 		} else if (element("chat-text").value.trim() === msg.line.text)
 			element("chat-text").value = "";
 		box.append(row);
+		if (!own && element("chat-room").classList.contains("minimized")) {
+			element("chat-toggle").classList.add("unread");
+			element("chat-toggle").setAttribute("aria-label", "Abrir chat geral com novas mensagens");
+		}
 		if (box.childElementCount > 30) box.firstElementChild.remove();
 		if (follow) box.scrollTop = box.scrollHeight;
 	}
@@ -217,6 +221,7 @@ const {
 		marketData = null;
 		chatMenu.close();
 		element("chat-lines").replaceChildren();
+		resetChatPanel();
 		element("chat-text").value = "";
 		element("chat-room").hidden = true;
 		element("report-dialog").close();
@@ -3174,6 +3179,36 @@ function setupChatOpacity() {
 		}
 	};
 }
+function setupChatPanel() {
+	const mobile = matchMedia("(max-width: 590px), (pointer: coarse), (max-width: 960px) and (max-height: 540px)");
+	const room = element("chat-room");
+	const toggle = element("chat-toggle");
+	const lines = element("chat-lines");
+	let minimized = true;
+	function update() {
+		const compact = mobile.matches && minimized;
+		toggle.hidden = !mobile.matches;
+		toggle.setAttribute("aria-expanded", String(!compact));
+		toggle.setAttribute("aria-label", compact ? "Abrir chat geral" : "Minimizar chat geral");
+		room.classList.toggle("minimized", compact);
+		if (!compact) {
+			toggle.classList.remove("unread");
+			lines.scrollTop = lines.scrollHeight;
+		}
+	}
+	toggle.onclick = () => {
+		minimized = !minimized;
+		update();
+	};
+	mobile.addEventListener("change", update);
+	update();
+	return () => {
+		minimized = true;
+		toggle.classList.remove("unread");
+		update();
+	};
+}
+const resetChatPanel = setupChatPanel();
 setupChatOpacity();
 element("chat-form").onsubmit = (e) => {
 	e.preventDefault();

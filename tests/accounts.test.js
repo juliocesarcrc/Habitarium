@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Client } from "pg";
 import { WebSocket } from "ws";
+import { advance } from "../dist/server/src/work.js";
+import { snapshotPlayer } from "../dist/server/src/world.js";
 
 function freePlots(...players) {
 	return players[0].terrain[0]
@@ -29,7 +31,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 	});
 	await db.query(`SET search_path TO ${schema}`);
 	const url = new URL(process.env.TEST_DATABASE_URL);
-	url.searchParams.set("options", `-c search_path=${schema}`);
+	url.searchParams.set("options", `-c search_path=${schema},pg_catalog`);
 	const env = { ...process.env, DATABASE_URL: url.href, PORT: "0" };
 	execFileSync(process.execPath, ["dist/server/src/migrate.js"], { env });
 	let child, address;
@@ -41,6 +43,33 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		address = String((await once(child.stdout, "data"))[0])
 			.trim()
 			.replace("http", "ws");
+	}
+	async function restartServer() {
+		child.kill();
+		await once(child, "exit");
+		await start();
+	}
+	// Both connections must settle the same instant, even across a work tick.
+	// Only the child server searches the private schema before pg_catalog.
+	async function simultaneousResume(id, elapsed, request, left, right) {
+		const namespace = (await db.query("SELECT current_schema() AS name")).rows[0].name;
+		assert.ok(namespace === schema || namespace === `${schema}_restored`);
+		await db.query(`
+			CREATE TABLE resume_time (instant timestamptz NOT NULL);
+			CREATE FUNCTION ${namespace}.clock_timestamp() RETURNS timestamptz LANGUAGE sql VOLATILE
+			AS $$ SELECT instant FROM ${namespace}.resume_time $$;
+		`);
+		await db.query(`
+			WITH frozen AS (INSERT INTO resume_time VALUES (now()) RETURNING instant)
+			UPDATE colonies SET produced_at=frozen.instant-$2::interval FROM frozen WHERE id=$1
+		`, [id, elapsed]);
+		try {
+			const replies = await Promise.all([left, right].map((send) => send(request, "welcome")));
+			assert.deepEqual(replies[0].player, replies[1].player);
+			return replies[0];
+		} finally {
+			await db.query(`DROP FUNCTION ${namespace}.clock_timestamp(); DROP TABLE ${namespace}.resume_time`);
+		}
 	}
 	t.after(() => child?.kill());
 	async function client() {
@@ -167,32 +196,32 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			(row) => !row.password_hash.includes(credentials.password),
 		),
 	);
-	child.kill();
-	await once(child, "exit");
-	await start();
-	await db.query(
-		"UPDATE colonies SET produced_at=now()-interval '31 seconds' WHERE id=$1",
-		[bob.player.id],
-	);
+	await restartServer();
 	const returned = await client();
 	const again = await client();
 	const reconnect = { type: "resume", token: bob.token };
-	const [offline, parallel] = await Promise.all([
-		returned(reconnect, "welcome"),
-		again(reconnect, "welcome"),
-	]);
+	// Procedural distances and individual speed change the number of water trips.
+	// Compare concurrent offline recovery with one uninterrupted simulation.
+	const { rows: [savedBob] } = await db.query(
+		"SELECT id, name, state FROM colonies WHERE id=$1", [bob.player.id],
+	);
+	const continuous = {
+		...savedBob.state, id: savedBob.id, name: savedBob.name,
+		resources: { ...assigned.player.resources },
+	};
+	advance(continuous, 31);
+	const offline = await simultaneousResume(bob.player.id, "31 seconds", reconnect, returned, again);
 	const affinities = assigned.player.creatures[0].affinities;
 	assert.deepEqual(offline.player.creatures[0].affinities, affinities);
 	assert.equal(offline.player.resources.madeira, 120 + (affinities.includes("madeira") ? 9 : 6));
 	assert.equal(offline.player.creatures[0].task, "agua");
-	// Target the spring so a closer bank cannot change the number of trips.
+	assert.deepEqual(offline.player.resources, continuous.resources);
+	assert.deepEqual(offline.player.creatures, JSON.parse(JSON.stringify(snapshotPlayer(continuous).creatures)));
 	const load = offline.player.creatures[0].cargo;
 	if (load) assert.equal(load.resource, "agua");
-	assert.equal(
-		offline.player.resources.agua + (load?.amount ?? 0),
-		assigned.player.resources.agua + (affinities.includes("agua") ? 9 : 6),
-	);
-	assert.deepEqual(offline.player, parallel.player);
+	const water = offline.player.resources.agua + (load?.amount ?? 0) - assigned.player.resources.agua;
+	assert.ok(water > 0);
+	assert.equal(water % (affinities.includes("agua") ? 9 : 6), 0);
 	// Simula um salvamento da v0.4 no esquema temporário.
 	const legacy = alice.player.creatures.map(({ id, role, species, level }) => ({
 		id,
@@ -268,7 +297,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 	const restored = `${schema}_restored`;
 	await db.query(`CREATE SCHEMA ${restored}`);
 	try {
-		url.searchParams.set("options", `-c search_path=${restored}`);
+		url.searchParams.set("options", `-c search_path=${restored},pg_catalog`);
 		env.DATABASE_URL = url.href;
 		execFileSync(process.execPath, ["dist/server/src/migrate.js"], { env });
 		await db.query(`SET search_path TO ${restored}`);
@@ -421,19 +450,16 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		child.kill();
 		await once(child, "exit");
 		await db.query(
-			"UPDATE colonies SET produced_at=now()-interval '2 minutes',state=jsonb_set(state,'{eggs,0,readyAt}',to_jsonb((extract(epoch from clock_timestamp())*1000)::bigint-1)) WHERE id=$1",
+			"UPDATE colonies SET state=jsonb_set(state,'{eggs,0,readyAt}',to_jsonb((extract(epoch from clock_timestamp())*1000)::bigint-1)) WHERE id=$1",
 			[target],
 		);
 		await start();
 		const reconnectAlice = await client(),
 			parallelAlice = await client();
 		const restart = { type: "resume", token: another.token };
-		const arrivals = await Promise.all([
-			reconnectAlice(restart, "welcome"),
-			parallelAlice(restart, "welcome"),
-		]);
-		const born = arrivals[0].player;
-		assert.deepEqual(born, arrivals[1].player);
+		const { player: born } = await simultaneousResume(
+			target, "2 minutes", restart, reconnectAlice, parallelAlice,
+		);
 		assert.equal(born.eggs.length, 0);
 		assert.equal(born.creatures.length, 4);
 		assert.equal(born.creatures[3].id, beforeRestart.eggs[0].id);
@@ -546,17 +572,56 @@ test("contas, isolamento, revogação e persistência após reinício", {
 			[target, week.id],
 		)).rowCount, 1);
 		await testEggTrade(client, db);
-		await testFriendships(client, db, async () => {
-			child.kill();
-			await once(child, "exit");
-			await start();
-		});
+		await testFriendships(client, db, restartServer);
 		await testCommunity(client, db);
+		await t.test("carga e recuperação de 16 contas persistentes", async (load) => {
+			await restartServer();
+			await testPersistentLoad(load, client, restartServer);
+		});
 	} finally {
 		await db.query("ROLLBACK");
 		await db.query(`DROP SCHEMA ${restored} CASCADE`);
 	}
 });
+
+async function testPersistentLoad(t, client, restartServer) {
+	const sessions = [];
+	// Registration is limited to two concurrent password hashes per server.
+	for (let i = 0; i < 16; i++) {
+		const send = await client();
+		const username = `load${i}`;
+		const { token, player } = await send({ type: "register", username, password: randomUUID() }, "welcome");
+		assert.equal(player.name, username);
+		sessions.push({ send, player, token });
+	}
+	assert.equal(new Set(sessions.map(({ player }) => player.id)).size, sessions.length);
+	const times = [];
+	const tasks = ["agua", "madeira", "pedra", null];
+	for (let round = 0; round < tasks.length; round++) {
+		await Promise.all(sessions.map(async ({ send, player }, index) => {
+			const task = tasks[(round + index) % tasks.length];
+			const start = performance.now();
+			const { player: next } = await send({
+				type: "action", action: { type: "assign", creature: player.creatures[0].id, task },
+			}, "state");
+			times.push(performance.now() - start);
+			assert.equal(next.id, player.id);
+			assert.equal(next.nextCommand, player.nextCommand + round + 1);
+			assert.equal(next.creatures[0].task, task);
+		}));
+	}
+	times.sort((a, b) => a - b);
+	t.diagnostic(`${times.length} comandos persistentes, p95 local ${Math.ceil(times[Math.ceil(times.length * 0.95) - 1])} ms`);
+	await restartServer();
+	const sockets = await Promise.all(sessions.map(() => client()));
+	await Promise.all(sessions.map(async ({ player, token }, index) => {
+		const { player: saved } = await sockets[index]({ type: "resume", token }, "welcome");
+		assert.equal(saved.id, player.id);
+		assert.equal(saved.nextCommand, player.nextCommand + tasks.length);
+		assert.equal(saved.creatures[0].id, player.creatures[0].id);
+		assert.equal(saved.creatures[0].task, tasks[(tasks.length - 1 + index) % tasks.length]);
+	}));
+}
 
 async function testEggTrade(client, db) {
 	async function prepare(username) {

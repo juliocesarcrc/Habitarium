@@ -182,28 +182,29 @@ Dependências: F04, F07, F08.
   - [x] Consultar as 20 primeiras colônias por nível e XP, incluindo contas offline.
   - [x] Entregar mensagens de chat ao vivo a sessões válidas, com limites por conta e bloqueios persistentes.
   - [x] Registrar denúncias de jogadores e mensagens com validação de autoria e entrega, sem punição automática.
-- [ ] F09.04 Executar testes ponta a ponta, carga, segurança, recuperação e compatibilidade mobile.
+- [x] F09.04 Executar testes ponta a ponta, carga, segurança, recuperação e compatibilidade mobile.
+  - [x] Validar 16 convidados simultâneos com isolamento de comandos e atualização de presença na desconexão.
+  - [x] Diagnosticar a divergência entre reconexões, comparar a produção offline com uma simulação contínua e validar carga e recuperação com 16 contas persistentes.
   - [x] Antecipar configuração opcional de rede local e verificar HTTP e WebSocket pelo IP da interface no servidor.
-  - [ ] Medir desempenho e verificar navegação por toque em dispositivo móvel físico.
-  - [ ] Confirmar acesso a partir de outro dispositivo físico da mesma sub-rede.
+  - [x] Medir desempenho e verificar navegação por toque em dispositivo móvel físico.
+  - [x] Confirmar acesso a partir de outro dispositivo físico da mesma sub-rede.
 - [ ] F09.05 Corrigir falhas críticas e balancear economia, genética e combate.
   - [x] Registrar créditos e débitos em histórico separado e conferir o saldo ao confirmar a transação.
   - [ ] Antes da venda de selos, separar permissões do banco, integrar um provedor com confirmação e crédito único por pagamento, definir estornos e distinguir selos pagos dos ganhos.
-  - [ ] Avaliar se a retirada de selos pelas taxas reduz demais o volume de compras, especialmente nos anúncios de baixo valor e após as quatro primeiras vitórias.
+  - [x] Avaliar a circulação de selos após as quatro primeiras vitórias em [cenários de 26 semanas](tests/market-balance.test.js), incluindo anúncios de baixo valor, Patrulha e expansão.
 - [ ] F09.06 Consolidar contratos de assets, dimensões, pontos de ancoragem e estados de animação.
   - [ ] Revisar as licenças dos demais assets, medir carregamento, memória e desempenho e avaliar a transição da música por escuta.
-- [ ] F09.07 Mercado com anúncios temporários e leilão.
+- [x] F09.07 Mercado com anúncios temporários a preço fixo.
   - [x] Permitir que o vendedor escolha a duração do anúncio e veja a taxa antes de publicar. Quanto maior o prazo, maior a taxa.
   - [x] Encerrar o anúncio automaticamente no vencimento, inclusive com o vendedor offline. Usar o relógio do servidor e impedir negociações após o prazo.
   - [x] Prazos de 24 a 168 horas, em passos de 12 horas, com taxa de 10% a 22% cobrada apenas na venda.
-  - [ ] Definir as regras de lances para o leilão.
 
 **Aceite do mercado** — Se duas contas tentarem comprar o mesmo ovo, apenas uma compra pode ser concluída. Uma falha de gravação deve preservar o anúncio, o ovo e os saldos originais. Após reconectar, cada participante deve ver o resultado correto e o comprador deve poder iniciar a incubação manualmente.
 
-**Aceite (v0.8):** jogo funcional completo com gráficos temporários; nenhuma falha crítica conhecida; fluxos centrais cobertos por testes. A pedido do usuário, a F10 foi antecipada. O aceite da v0.8 continua pendente e será retomado pela F09.04.
+**Aceite (v0.8):** jogo funcional completo com gráficos temporários; nenhuma falha crítica conhecida; fluxos centrais cobertos por testes. A pedido do usuário, a F10 foi antecipada. A F09.04 foi concluída. O aceite da v0.8 depende das revisões F09.05 e F09.06.
 
-### F10 — Arte final, áudio e polimento (reaberta)
-Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verificações restantes seguem na F09.04 e na F09.06. As dimensões e âncoras usadas nos estudos são referências provisórias até a consolidação na F09.06.
+### F10 — Arte final, áudio e polimento (concluída)
+Revisão da interface aprovada na F10.05. As verificações restantes de arte e áudio seguem na F09.06. As dimensões e âncoras usadas nos estudos são referências provisórias até a consolidação na F09.06.
 - [x] F10.01 Definir direção artística e guia visual original.
   - [x] Estudo anterior Jardim de orvalho com prévia em PNG, paleta, luz, cena isométrica, seis espécies e cinco categorias de ovo.
   - [x] Revisar a direção com as duas referências do usuário e criar seis conceitos de insetos por classe.
@@ -223,13 +224,13 @@ Fase reaberta a pedido do usuário para revisar a interface na F10.05. As verifi
   - [x] Sinalizar eventos confirmados com sons de interface e oferecer volumes independentes para efeitos e música.
   - [x] Manter Bosque dos Pequenos como trilha única, com volume, reprodução e pausa.
   - [x] Verificar a entrega do MP3 e a repetição da faixa no navegador.
-- [ ] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
+- [x] F10.05 Refinar interface, acessibilidade, tutorial, câmera e desempenho mobile.
   - [x] Desenhar criaturas na resolução da área visível durante o zoom e sincronizar a camada com a rolagem em mapas expandidos.
   - [x] Aplicar a mesma resolução às construções, aos níveis e às fontes de coleta em mapas expandidos.
   - [x] Mostrar retratos, nome, número, raridade, classe e afinidades nos seletores de pais do ninho e da fusão.
   - [x] Oferecer exclusão individual somente na mochila para ovos guardados, com prévia, caixa de confirmação e cancelamento.
   - [x] Adotar Minimun como nome do jogo na interface, no pacote e na documentação.
-  - [ ] Refazer a interface para reduzir o excesso de informações na tela.
+  - [x] Refazer a interface para reduzir o excesso de informações na tela.
   - [x] Integrar nível, XP e barra de progresso à borda inferior do mapa.
   - [x] Abrir o Bestiário pelo ícone de fichas de espécies na lateral direita do mapa.
   - [x] Abrir Suas criaturas pelo ícone de besouro no mapa e manter os atalhos de gestão da colônia.
@@ -268,6 +269,7 @@ Dependências: F10.
 - [ ] F11.02 Validar backups, restauração, migrações e rollback.
 - [ ] F11.03 Preparar privacidade, termos, suporte e moderação.
 - [ ] F11.04 Realizar beta fechado, coletar métricas e corrigir problemas.
+  - [ ] No beta, confrontar a simulação com o volume de compras, resgates semanais e recusas por saldo insuficiente por preço e prazo.
 - [ ] F11.05 Executar regressão final e aprovar publicação explicitamente com o usuário.
 
 **Aceite (v1.0):** lançamento aprovado, operação monitorada e recuperação testada.
@@ -290,7 +292,7 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 ## 8. Registro de progresso (manter atualizado)
 
-**Em andamento — F10.05.** A revisão de interface, acessibilidade, tutorial, câmera e desempenho móvel continua aberta. O protótipo 0.7 usa o protocolo 1 e as regras de reprodução v14.
+**F10 concluída.** Testes da F09.04 concluídos. A próxima etapa é a revisão de balanceamento da F09.05. A F09.07 foi concluída com o mercado de ovos a preço fixo e prazo definido pelo vendedor.
 
 | Área | Estado atual |
 | --- | --- |
@@ -305,7 +307,7 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 | Território | Expansão pelo menu Construir a partir de 14 × 14. Preço inicial de 5 selos e 100 cristais, com aumento de 1 selo e 10 cristais por etapa. |
 | Manutenção | Dez arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
 
-Antes da F11, permanecem abertas a validação em dispositivo físico e rede local (F09.04), a revisão de balanceamento (F09.05) e a revisão dos recursos visuais e sonoros (F09.06). O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
+Antes da F11, permanecem abertas a revisão de balanceamento (F09.05) e a revisão dos recursos visuais e sonoros (F09.06). O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
 
 ### Histórico de execução
 
@@ -1055,12 +1057,42 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 
 #### 30/12/2026 — F09.07, mercado temporário
 
-- [x] Exibir duração, dedução, líquido e vencimento. Validar no servidor os 13 prazos e impedir compras no vencimento. Liberar o ovo sem custo quando o anúncio vence ou é retirado. O leilão com lances segue pendente.
+- [x] Exibir duração, dedução, líquido e vencimento. Validar no servidor os 13 prazos e impedir compras no vencimento. Liberar o ovo sem custo quando o anúncio vence ou é retirado.
 - Build, lint, tipos e 35 testes passaram, incluindo expiração offline, saldo, concorrência e reversão de transação em PostgreSQL isolado. Edge com dados simulados confirmou 36 h, taxa de 11 selos e líquido de 89 para preço 100 em quatro tamanhos de janela. Servidor local reiniciado.
 
 #### 30/12/2026 — F10.05, confirmações dentro do jogo
 
 - [x] Substituir as cinco confirmações do navegador por um diálogo do jogo para expansão, evolução da colônia, compra de ovos, remoção de amizade e bloqueio. Integrar também o nome da colônia no modo convidado. Build, lint e tipos passaram. No Edge com dados simulados, verificados compra, expansão, foco inicial em Cancelar e fechamento sem envio em quatro tamanhos de janela.
+
+#### 30/12/2026 — Encerramento da F10.05 e da F09.07
+
+- [x] Registrar a aprovação da interface pelo usuário. O leilão com lances saiu do escopo porque o mercado com vendas por prazo já atende à necessidade.
+
+#### 30/12/2026 — F09.04, carga local com convidados
+
+- [x] Em servidor isolado, 16 convidados enviaram 64 comandos de tarefa. O teste leu 1.038 mensagens de presença antes da correção e 15 depois, uma por cliente restante após a saída. A presença também é atualizada quando há eclosão automática.
+- Build, lint, tipos, quatro testes de jogo e carga e o teste administrativo passaram. O teste de contas apresentou duas falhas intermitentes de igualdade de estado e passou nas oito últimas repetições. Causa pendente. Sem validação em celular físico ou segundo aparelho da rede.
+
+#### 30/12/2026 — F09.04, recuperação e carga com PostgreSQL
+
+- [x] Com 1,1 segundo entre reconexões, uma entrega de madeira alterou carga, energia e atividade. A comparação completa passou com o mesmo atraso ao fixar o instante das duas leituras no esquema temporário. O teste também compara 31 segundos offline com uma simulação contínua a partir do estado salvo, pois a quantidade de viagens de água varia.
+- [x] Em quatro rodadas simultâneas, 16 contas enviaram 64 comandos com p95 local de 56 ms. Após reiniciar o servidor de teste, todas recuperaram a colônia, a criatura, a tarefa e a sequência de comandos esperadas.
+- Build, lint, tipos e três testes direcionados passaram. A validação móvel e o acesso por outro aparelho na rede local continuam pendentes.
+
+#### 30/12/2026 — F09.05, circulação de selos
+
+- [x] A consulta agregada ao histórico local encontrou quatro compras de 2 selos, com 8 selos pagos e 4 recebidos. A amostra de desenvolvimento inclui concessões administrativas e é insuficiente para estimar a demanda do beta.
+- [x] Simulados 24 cenários com duas colônias e 14 selos iniciais por conta. Para ovos de 2 selos, cada colônia conseguiu 13 compras sem Patrulha e 26 com resgate semanal. Para 10 selos com Patrulha, o prazo de 168 h reduziu as compras de 26 para 11 em relação a 24 h. Premissas e resultados registrados em [SISTEMA.md](docs/SISTEMA.md). Taxas preservadas.
+- Build, lint, tipos e 35 testes direcionados passaram. A F09.04 ainda requer celular físico e segundo aparelho na rede local.
+
+#### 30/12/2026 — F09.04, ativação da rede local
+
+- [x] Configurado `LAN_IP` no ambiente local e reiniciado o servidor. HTTP 200 nos dois endereços e mensagem WebSocket `mode` pelo IP privado no próprio computador. O firewall já permitia TCP para o Node no perfil privado. A validação pelo celular segue pendente.
+
+#### 30/12/2026 — F09.04 concluída e ajuste do chat móvel
+
+- [x] O usuário confirmou a conclusão dos testes em dispositivo físico e rede local e pediu a opção de minimizar o chat.
+- [x] Chat móvel inicialmente recolhido, com aviso de mensagens novas e preservação de rascunho e histórico. Desktop permanece aberto. Verificado no Edge com mensagens simuladas em 320 × 844, 390 × 844, 844 × 390 e 1256 × 752. Build, lint, tipos e cinco testes sociais passaram.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

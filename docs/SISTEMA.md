@@ -179,7 +179,7 @@ No cliente, `renderExpansion` exibe `preço/saldo` para selos e cristais. Os cri
 | Em deslocamento, inclusive durante a descarga | `creature.cargo` | Não |
 | Guardado em um depósito | `building.stock` | Não |
 | Entregue ao centro ou creditado por outra ação | `player.resources` | Sim |
-| Selos de expedição | `exchange.seals` | Apenas no mercado de ovos |
+| Selos de expedição | `exchange.seals` | Mercado de ovos e expansão do mapa |
 
 `capacity` começa em 200 por recurso. Cada nível de depósito soma 100, ou 150 com Engenharia. Esse mesmo bônus multiplicado pelo nível determina o limite local por material daquele depósito. Por exemplo, com um depósito N1 sem Engenharia, o centro comporta 300 madeiras. Se houver 40 no centro e 12 no depósito, só 40 podem ser gastas. Após uma entrega integral de 12 ao centro, passam a ser 52.
 
@@ -410,6 +410,10 @@ Para auditoria, consulte `SELECT * FROM seal_discrepancies;`. Se houver divergê
 <a id="9-multiplayer"></a>
 ## 9. Multiplayer, mercado e comunidade
 
+No modo convidado, o servidor envia a presença aos demais clientes quando alguém entra ou sai, muda de nível ou altera a população, inclusive por eclosão automática. Atribuir tarefas atualiza apenas a sessão da colônia. Para medir esse fluxo após a compilação, execute `node --test tests/guest-load.test.js`. O teste abre um servidor temporário em loopback, sem banco e sem acesso pela LAN.
+
+Com `TEST_DATABASE_URL` definido e o projeto compilado, `node --test tests/accounts.test.js` compara reconexões no mesmo instante de simulação usando um relógio SQL restrito aos esquemas temporários. O teste de carga cadastra 16 contas em sequência, envia quatro rodadas de comandos simultâneos e mede o percentil 95 do tempo de resposta. Após reiniciar o servidor de teste, reconecta as 16 sessões e confere a colônia, a criatura, a tarefa e o próximo número de comando de cada conta.
+
 Esses fluxos de conta passam por `accountRequest` e `attachAccounts`. A conexão usa mensagens específicas para operações entre jogadores. O servidor associa a identidade à sessão.
 
 | Mensagem | Regra e dados |
@@ -417,7 +421,7 @@ Esses fluxos de conta passam por `accountRequest` e `attachAccounts`. A conexão
 | `permission`, `social.friendVisit` e `visit` | O anfitrião libera ou revoga a visita. `visitIdentity` e `readMap` consultam o mapa sem avançar a produção. A visita mostra uma visão estática do terreno e dos prédios, sem estoque local, saldo, credenciais ou criaturas privadas. |
 | `social` | [social.ts](../server/src/social.ts) usa `emptySocial`, `changeSocial` e `notify`. Trata convite, aceite, recusa, cancelamento, remoção, bloqueio, desbloqueio e leitura de avisos. Conserva as últimas 30 notificações. |
 | `ranking` | O troféu `#open-ranking` abre o diálogo `#ranking` para contas conectadas. A abertura e o botão de atualização consultam o servidor. `renderRanking` preserva a ordem e destaca o pódio e a própria colônia. `rankings` lista até 20 colônias, inclusive offline, por nível e XP atual. Data de criação e ID desempatam resultados iguais. |
-| `chat` | Mensagens de até 200 caracteres, com limite de 10 envios por minuto por conta. O histórico exibido é temporário. `#chat-room` permanece aberto para contas conectadas. A lista mantém as últimas 30 mensagens e acompanha as novas quando o jogador está no fim. Apenas o botão de opções abre `#chat-menu`. `refreshChatMenu` consulta presença e vínculo para exibir pedidos, visitas, bloqueio e denúncia. A opção de remover amizade com confirmação aparece somente em **Amigos**. Permissões de visita ativas continuam acessíveis mesmo quando a mensagem sai do histórico. `setupChatOpacity` salva a opacidade do fundo (20% a 100%, padrão 75%) na chave local `minimun.chat.opacity`. |
+| `chat` | Mensagens de até 200 caracteres, com limite de 10 envios por minuto por conta. O histórico exibido é temporário. `setupChatPanel` mantém o chat aberto no desktop e inicia recolhido em telas de até 590 px de largura, dispositivos com ponteiro principal de baixa precisão ou janelas de até 960 × 540 px. O botão `#chat-toggle` abre e minimiza o painel sem limpar o rascunho. Mensagens de terceiros marcam o botão até a reabertura. A lista mantém as últimas 30 mensagens e acompanha as novas quando o jogador está no fim. Apenas o botão de opções abre `#chat-menu`. `refreshChatMenu` consulta presença e vínculo para exibir pedidos, visitas, bloqueio e denúncia. A opção de remover amizade com confirmação aparece somente em **Amigos**. Permissões de visita ativas continuam acessíveis mesmo quando a mensagem sai do histórico. `setupChatOpacity` salva a opacidade do fundo (20% a 100%, padrão 75%) na chave local `minimun.chat.opacity`. |
 | `report` | `reportPlayer` registra alvo e motivo, com mensagem original quando aplicável. Até cinco denúncias por hora por conta. A revisão é manual. |
 | `market` e `eggTrade` | `marketPage` consulta ofertas. `tradeEggs` coordena a transação e `exchangeEggs` valida anúncio, retirada ou compra. |
 
@@ -429,6 +433,24 @@ Esses fluxos de conta passam por `accountRequest` e `attachAccounts`. A conexão
 - O servidor fixa o vencimento em milissegundos no campo expiresAt. A consulta pública filtra anúncios vencidos antes da paginação. A compra verifica o prazo após bloquear as colônias. O próximo acesso à colônia remove os vencidos do estado salvo sem debitar selos. Anúncios sem prazo usam 24 horas a partir da publicação.
 - `cancel` retira a oferta sem cobrar taxa. O ovo volta a poder ser incubado.
 - `buy` confere vendedor, anúncio, preço, raridade, saldo e vaga do comprador. Transfere o ovo, debita o preço, credita o líquido ao vendedor e registra os recibos. O histórico conserva as últimas 20 operações por lado. O anúncio termina na mesma transação.
+
+**Circulação de selos após as quatro primeiras vitórias (F09.05)**
+
+Após compilar, execute `node --test tests/market-balance.test.js`. A simulação usa as operações de anúncio e compra do servidor. Duas colônias começam com 14 selos cada e tentam comprar e vender pelo mesmo preço durante 26 semanas. Ambas precisam ter saldo antes da rodada. Há sempre ovos e vagas disponíveis. Os anúncios vendem imediatamente quando há saldo. O prazo afeta apenas a taxa neste modelo.
+
+Cada célula das quatro últimas colunas indica compras concluídas por colônia. A primeira simula uma tentativa semanal sem resgates. As demais incluem 1 selo da Patrulha antes das compras de cada semana. A expansão custa 5 selos uma única vez no início. A última coluna considera duas tentativas semanais sem expansão.
+
+| Preço | Prazo | Taxa em selos | Sem Patrulha / 26 | Com Patrulha / 26 | Com Patrulha e expansão / 26 | Demanda dupla com Patrulha / 52 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 24 ou 168 h | 1 | 13 | 26 | 26 | 39 |
+| 5 | 24 h | 1 | 10 | 26 | 26 | 36 |
+| 5 | 168 h | 2 | 5 | 18 | 16 | 18 |
+| 10 | 24 h | 1 | 5 | 26 | 26 | 31 |
+| 10 | 168 h | 3 | 2 | 11 | 9 | 11 |
+
+O arredondamento retira 50% de uma venda de 2 selos em todos os prazos atuais. Para preços entre 2 e 10 selos, o prazo de 24 h permite uma negociação semanal por colônia com resgate regular e oferta equilibrada. Acima de 1 selo de taxa por semana, as reservas iniciais diminuem. Para 10 selos em 168 h, só 11 das 26 compras ocorrem mesmo com todos os resgates.
+
+Recomenda-se manter as taxas até medir no beta a frequência de resgate, o preço, o prazo e as tentativas recusadas por saldo insuficiente. A simulação isola o efeito das taxas. A distribuição desigual dos saldos, a oferta real e as expansões sucessivas podem alterar o volume de compras.
 
 <a id="10-cliente"></a>
 ## 10. Cliente, controles e arte

@@ -228,12 +228,16 @@ else
 				snapshot(session);
 				return;
 			}
-			session.producedAt = settle(session.player, session.producedAt, now);
-			const result = act(session.player, msg.action);
+			const { player } = session;
+			const level = player.level;
+			const count = player.creatures.length;
+			session.producedAt = settle(player, session.producedAt, now);
+			const result = act(player, msg.action);
+			if (level !== player.level || count !== player.creatures.length)
+				broadcast();
 			if (!result.ok) return fail("DENIED", result.message);
 			if (result.message) send(ws, { type: "notice", message: result.message });
 			snapshot(session);
-			broadcast();
 		});
 		ws.on("close", () => {
 			clearTimeout(timeout);
@@ -251,6 +255,7 @@ setInterval(() => {
 			continue;
 		}
 		if (!s.socket) continue;
+		const count = s.player.creatures.length;
 		const nests = s.player.nests.length;
 		const eggCount = s.player.eggs.length;
 		const updated = settle(s.player, s.producedAt, Date.now());
@@ -262,6 +267,7 @@ setInterval(() => {
 			continue;
 		s.producedAt = updated;
 		snapshot(s);
+		if (count !== s.player.creatures.length) broadcast();
 	}
 }, motionMs).unref();
 wss.on("error", (err) => {

@@ -119,7 +119,7 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 
 ## Estado do desenvolvimento
 
-A revisão da interface continua aberta em **F10.05**. Antes do beta, ainda faltam verificações em dispositivo móvel e rede local, revisão de balanceamento e validação dos recursos visuais e sonoros. Consulte o [roadmap](ROADMAP.md) e o [documento de design](GDD.md).
+A revisão da interface (**F10.05**) e o mercado com anúncios temporários (**F09.07**) foram concluídos. Antes do beta, ainda faltam verificações em dispositivo móvel e rede local, revisão de balanceamento e validação dos recursos visuais e sonoros. Consulte o [roadmap](ROADMAP.md) e o [documento de design](GDD.md).
 
 ## Verificação local
 Execute npm run lint, npm run typecheck e npm test (inclui npm run build). npm start recompila e lê PORT do arquivo .env opcional. No PowerShell use npm.cmd. Se 3000 estiver ocupada, configure PORT=31981 no .env e abra http://127.0.0.1:31981.
@@ -184,7 +184,7 @@ A capacidade inicial é de 200 por recurso. Cada nível de depósito adiciona 10
 Para atualizar uma instalação antiga, execute `npm run migrate` antes de iniciar o servidor. A migração 002 cria a tabela de denúncias. Entre com uma conta e clique no ícone de duas pessoas à direita do mapa para abrir **Amigos**.
 
 - O **troféu dourado** à direita do mapa abre o ranking das 20 primeiras colônias por nível e XP atual, inclusive offline. Reabra ou use **Atualizar ranking** para consultar novamente.
-- **Chat geral** fica aberto no canto inferior esquerdo do mapa para contas conectadas. Em telas estreitas, ocupa uma faixa logo acima do XP. Ajuste a **Opacidade** do fundo entre 20% e 100%. O navegador guarda a preferência. Pressione Enter ou a seta para enviar e clique em **•••** para ver opções de amizade, visitas, bloqueio e denúncia. Até 200 caracteres por mensagem e 10 envios por minuto entre todas as abas. A conexão mantém as últimas 30 mensagens. Recarregar limpa essa lista.
+- **Chat geral** fica aberto no canto inferior esquerdo no computador. No celular, toque em **Chat** acima do XP para abrir e na seta para baixo para minimizar. O ponto laranja indica mensagens novas. Minimizar preserva a conversa e o texto em edição. Ajuste a **Opacidade** do fundo entre 20% e 100%. O navegador guarda a preferência. Pressione Enter ou a seta para enviar e clique em **•••** para ver opções de amizade, visitas, bloqueio e denúncia. Até 200 caracteres por mensagem e 10 envios por minuto entre todas as abas. A conexão mantém as últimas 30 mensagens. Recarregar limpa essa lista.
 - **Denunciar** ao lado de uma mensagem inclui o texto original. No painel de amigos, a denúncia registra somente o alvo e o motivo. São aceitas até cinco denúncias por hora por conta. A revisão é manual na tabela `player_reports`. Não há punição automática.
 - **Bloquear** encerra amizade, convites e visitas entre as contas. As duas deixam de receber novas mensagens entre si. O ranking e o mercado continuam públicos. Para voltar a interagir, abra **Bloqueados** e escolha **Desbloquear**. Cada jogador controla sua própria lista.
 
