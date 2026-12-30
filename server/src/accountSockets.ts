@@ -91,10 +91,13 @@ export function attachAccounts(wss: WebSocketServer) {
 		const inbox: ChatLine[] = [];
 		let page: number | undefined;
 		let seen = -1;
+		let nextExpiry = Infinity;
 		async function sendMarket() {
 			if (page === undefined) return;
 			const version = marketVersion;
-			send(ws, await marketPage(page));
+			const result = await marketPage(page);
+			nextExpiry = Math.min(...result.items.map((item) => item.expiresAt));
+			send(ws, result);
 			seen = version;
 		}
 		let pending = false;
@@ -371,7 +374,8 @@ export function attachAccounts(wss: WebSocketServer) {
 					send(ws, { type: "patch", ...difference(previous, next) });
 				}
 				previous = next;
-				if (seen !== marketVersion && page !== undefined) await sendMarket();
+				if (page !== undefined && (seen !== marketVersion || Date.now() >= nextExpiry))
+					await sendMarket();
 				if (
 					!current ||
 					JSON.stringify(current.player.social.blocked) !==

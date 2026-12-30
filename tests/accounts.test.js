@@ -561,8 +561,9 @@ test("contas, isolamento, revogação e persistência após reinício", {
 async function testEggTrade(client, db) {
 	async function prepare(username) {
 		const send = await client();
+		const password = randomUUID();
 		const { player: p, token } = await send(
-			{ type: "register", username, password: randomUUID() },
+			{ type: "register", username, password },
 			"welcome",
 		);
 		await send(
@@ -597,7 +598,7 @@ async function testEggTrade(client, db) {
 			);
 			state = (await send({ type: "sync" }, "state")).player;
 		}
-		return { send, token, p: state };
+		return { send, token, password, p: state };
 	}
 	const a = await prepare("seller"),
 		b = await prepare("buyer"),
@@ -606,7 +607,7 @@ async function testEggTrade(client, db) {
 	const offer = {
 		type: "eggTrade",
 		commandId: a.p.nextCommand,
-		deal: { kind: "list", egg: egg.id, price: 2, fee: 1 },
+		deal: { kind: "list", hours: 36, egg: egg.id, price: 2, fee: 1 },
 	};
 	assert.equal(
 		(
@@ -621,6 +622,27 @@ async function testEggTrade(client, db) {
 		(await a.send({ ...offer, deal: { ...offer.deal, fee: 0 } })).code,
 		"DENIED",
 	);
+	const initial = (await a.send(offer, "state")).player;
+	const expired = initial.exchange.listings[0];
+	await a.send({ type: "logout" }, "logout");
+	await db.query(
+		"UPDATE colonies SET state=jsonb_set(state,'{exchange,listings,0,expiresAt}','1') WHERE id=$1",
+		[a.p.id],
+	);
+	const reader = await client();
+	await reader({ type: "resume", token: b.token }, "welcome");
+	assert.deepEqual((await reader({ type: "market", page: 0 }, "market")).items, []);
+	assert.equal((await b.send({
+		type: "eggTrade", commandId: b.p.nextCommand,
+		deal: { kind: "buy", seller: a.p.id, price: 2, listing: expired.id },
+	})).code, "DENIED");
+	assert.equal((await db.query("SELECT 1 FROM seal_ledger WHERE reference=$1", [expired.id])).rowCount, 0);
+	a.send = await client();
+	const restored = (await a.send({ type: "login", username: "seller", password: a.password }, "welcome")).player;
+	assert.deepEqual(restored.exchange.listings, []);
+	assert.deepEqual(restored.eggs, [egg]);
+	assert.equal(restored.exchange.seals, 0);
+	offer.commandId = restored.nextCommand;
 	const listed = (await a.send(offer, "state")).player;
 	assert.equal(listed.exchange.seals, 0);
 	const listing = listed.exchange.listings[0];
@@ -659,6 +681,7 @@ async function testEggTrade(client, db) {
 			seller: a.p.id,
 			name: "seller",
 			listing: listing.id,
+			expiresAt: listing.listedAt + 36 * 3600000,
 			rarity: egg.rarity,
 			price: 2,
 		},

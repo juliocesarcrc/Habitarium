@@ -14,7 +14,7 @@ import {
 
 import { initialCombat, battle } from "./combat.js";
 import { emptySocial } from "./social.js";
-import { emptyExchange } from "./eggExchange.js";
+import { emptyExchange, expireListings } from "./eggExchange.js";
 import { xp } from "./config/progression.config.js";
 import { randomInt } from "node:crypto";
 import {
@@ -104,6 +104,7 @@ export function act(
 	now = Date.now(),
 	roll: Roll = randomInt,
 ): { ok: boolean; message: string | undefined } {
+	expireListings(p.exchange, now);
 	let message: string | undefined;
 	if (action.type === "levelUp") {
 		if (!levelUp(p, action.target))

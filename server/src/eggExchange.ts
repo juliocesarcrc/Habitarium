@@ -11,6 +11,7 @@ type Listing = {
 	price: number;
 	fee: number;
 	listedAt: number;
+	expiresAt: number;
 };
 type Receipt = {
 	other: string;
@@ -37,6 +38,21 @@ export function restoreExchange(book?: Book, cleared: string[] = []): Book {
 			restored.seals += eggMarket.firstWins[id] ?? 0;
 	return restored;
 }
+// Anúncios anteriores aos prazos mantêm a taxa original durante as primeiras 24 h.
+export const legacyListingMs = 24 * 3_600_000;
+export function expireListings(book: Book, now: number) {
+	let changed = false;
+	for (const item of book.listings) {
+		if (item.expiresAt === undefined) {
+			item.expiresAt = item.listedAt + legacyListingMs;
+			changed = true;
+		}
+		if (!(item.expiresAt > now)) changed = true;
+	}
+	if (changed) book.listings = book.listings.filter((item) => item.expiresAt > now);
+	return changed;
+}
+
 type Side = {
 	id: string;
 	name: string;
@@ -58,9 +74,12 @@ export function exchangeEggs(
 	now: number,
 ) {
 	const book = actor.exchange;
+	expireListings(book, now);
 	if (deal.kind === "list") {
 		const egg = actor.eggs.find((e) => e.id === deal.egg && e.readyAt === null);
-		const fee = Math.ceil((deal.price * eggMarket.feePercent) / 100);
+		const term = eggMarket.terms.find((option) => option.hours === deal.hours);
+		if (!term) return null;
+		const fee = Math.ceil((deal.price * term.feePercent) / 100);
 		if (
 			!egg ||
 			!Number.isSafeInteger(deal.price) ||
@@ -78,6 +97,7 @@ export function exchangeEggs(
 			price: deal.price,
 			fee,
 			listedAt: now,
+			expiresAt: now + term.hours * 3_600_000,
 		});
 		return "Ovo anunciado.";
 	}
@@ -90,6 +110,7 @@ export function exchangeEggs(
 	if (!seller || seller.id !== deal.seller || actor.id === seller.id)
 		return null;
 	const sale = seller.exchange;
+	expireListings(sale, now);
 	const listing = sale.listings.find((l) => l.id === deal.listing);
 	if (
 		!listing ||

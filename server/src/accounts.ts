@@ -1,6 +1,6 @@
 import { eggMarket } from "./config/reproduction.config.js";
 import { weeklyMission } from "./config/progression.config.js";
-import { restoreExchange, exchangeEggs } from "./eggExchange.js";
+import { restoreExchange, exchangeEggs, expireListings, legacyListingMs } from "./eggExchange.js";
 import { emptySocial, changeSocial, notify } from "./social.js";
 import type { SocialCommand, Deal } from "../../shared/src/protocol.js";
 import { createMine, generateLandscape, sources } from "./world.js";
@@ -241,6 +241,8 @@ FOR UPDATE OF s,c`,
 					player.buildings.some((b) => b.type === "cabana" && b.x === c.position.x && b.y === c.position.y)))
 					c.position = nav.spawn(c.position) ?? c.position;
 		}
+		const now = row.current_time_db.getTime();
+		const listingsChanged = expireListings(player.exchange, now);
 		let revision: string = row.revision;
 		if (command && command.commandId !== player.nextCommand)
 			return {
@@ -250,7 +252,6 @@ FOR UPDATE OF s,c`,
 				revision,
 			};
 		const action = command?.action;
-		const now = row.current_time_db.getTime();
 
 		const previous = row.produced_at.getTime();
 		const initialBalances = { ...player.resources };
@@ -275,6 +276,7 @@ FOR UPDATE OF s,c`,
 			}
 		}
 		if (
+			listingsChanged ||
 			data.exchange?.listings === undefined ||
 			(!data.mine && player.mine) ||
 			nestCount !== player.nests.length ||
@@ -415,11 +417,14 @@ export async function marketPage(page: number) {
 	if (!pool) throw Error();
 	const limit = 12;
 	const result = await pool.query(
-		`SELECT c.id seller,c.name,l->>'id' listing,l->>'rarity' rarity,(l->>'price')::int price
+		`SELECT c.id seller,c.name,l->>'id' listing,l->>'rarity' rarity,(l->>'price')::int price,
+expiry.ms::float8 AS "expiresAt"
 FROM colonies c CROSS JOIN LATERAL jsonb_array_elements(c.state->'exchange'->'listings') l
+CROSS JOIN LATERAL (SELECT COALESCE((l->>'expiresAt')::bigint, (l->>'listedAt')::bigint + $3::bigint) ms) expiry
+WHERE expiry.ms > extract(epoch FROM statement_timestamp()) * 1000
 ORDER BY price,(l->>'listedAt')::bigint,l->>'id'
 LIMIT $1 OFFSET $2`,
-		[limit + 1, page * limit],
+		[limit + 1, page * limit, legacyListingMs],
 	);
 	return {
 		type: "market",

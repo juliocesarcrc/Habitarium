@@ -395,13 +395,13 @@ Se o resultado for comum, dois pais comuns passam a espécie com chances iguais.
 
 ### Mercado e Selos de Expedição
 
-Para abrir o **Mercado de ovos**, clique no ícone de loja abaixo da mochila, à direita do mapa. A janela reúne saldo, ofertas, anúncios próprios e últimas negociações. Para vender, abra **Vender um ovo**, selecione o ícone do ovo na grade e defina o preço total em Selos de Expedição. A numeração corresponde à da mochila. Em **Meus anúncios**, cada cartão mostra a raridade, o preço, a taxa, o valor líquido e o botão **Retirar anúncio**. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
+Para abrir o **Mercado de ovos**, clique no ícone de loja abaixo da mochila, à direita do mapa. A janela reúne saldo, ofertas, anúncios próprios e últimas negociações. Para vender, abra **Vender um ovo**, selecione o ícone do ovo na grade e escolha o preço em Selos de Expedição e a duração. A numeração corresponde à da mochila. Em **Meus anúncios**, cada cartão mostra a raridade, o vencimento, o preço, a taxa, o valor líquido e o botão **Retirar anúncio**. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
 
 **Patrulha da semana.** Em **Exploração e defesa**, vença dois encontros diferentes no mesmo dia, em três dias da semana. Os dias podem ser alternados. Vitórias em treino contam, inclusive nos mesmos encontros em dias diferentes. Com a equipe inicial, evoluir os dois trabalhadores para N2 ajuda a vencer o Bosque e o Pântano. Resgate **1 Selo de Expedição e 75 XP** no pergaminho **Progresso da colônia** antes da renovação de segunda-feira às 00h de Brasília. O progresso e a recompensa pendente expiram nessa hora.
 
 Cada primeira vitória rende selos uma única vez por colônia. Bosque rende 2, Pântano 3, Serra 5 e Defesa 4. Vitórias anteriores contam. Treinos não pagam selos diretamente. Também é possível receber selos vendendo ovos.
 
-A compra requer uma conta, saldo e vaga livre. Só o preço total é mostrado ao comprador. O vendedor pode estar offline. Anunciar e retirar são gratuitos. A taxa padrão de 10% é arredondada para cima e descontada apenas na venda. O vendedor precisa receber pelo menos um selo. Por exemplo, ao anunciar por 11, a taxa é 2 e o líquido é 9. O histórico visível guarda as últimas 20 negociações.
+A compra requer uma conta, saldo e vaga livre. Só o preço total é mostrado ao comprador. O vendedor pode estar offline. Anunciar e retirar são gratuitos. O prazo vai de 24 a 168 horas. A taxa começa em 10% e sobe um ponto percentual a cada 12 horas adicionais. Em 36 horas é 11% e em 48 horas é 12%. A dedução em selos é arredondada para cima e só ocorre na venda. Quando o anúncio vence, o ovo fica disponível na mochila sem custo. O vendedor precisa receber pelo menos um selo. Por exemplo, ao anunciar por 11 selos por 24 horas, a taxa é 2 e o líquido é 9. O histórico visível guarda as últimas 20 negociações.
 
 ### Proteção dos selos
 
@@ -409,6 +409,6 @@ A migração 003 registra o saldo de abertura das colônias existentes. Depois d
 
 A compra de selos com dinheiro real continua desativada. Consulte as [pendências para pagamentos](docs/SISTEMA.md#proteção-dos-selos) antes de integrar um provedor.
 
-Ajuste `eggMarket.feePercent`, `firstWins`, `maxPrice` e `maxListings` em `server/src/config/reproduction.config.ts`. Reinicie após alterar. Anúncios existentes preservam a taxa confirmada na publicação.
+Ajuste `listingTerms`, `firstWins`, `maxPrice` e `maxListings` em `server/src/config/reproduction.config.ts`. Reinicie após alterar. Anúncios existentes preservam a taxa confirmada na publicação.
 
 Consulte a seção 19 do [GDD](GDD.md) para ver a tabela de probabilidades e os limites atuais.

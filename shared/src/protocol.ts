@@ -124,6 +124,7 @@ export const request = z.discriminatedUnion("type", [
 const deal = z.discriminatedUnion("kind", [
 	z.strictObject({
 		kind: z.literal("list"),
+		hours: z.int().positive(),
 		egg: z.uuid(),
 		price: z.int().positive(),
 		fee: z.int().nonnegative(),

@@ -391,7 +391,11 @@
     <h3 id="sale-eggs-title">Ovos disponíveis para venda</h3>
     <div id="trade-egg" role="group" aria-labelledby="sale-eggs-title"></div>
     <p id="sale-empty" class="muted" hidden>Sem ovos guardados disponíveis.</p>
-    <label for="egg-price">Preço em selos</label><input type="number" id="egg-price" min="1" step="1" value="2">
+    <div class="sale-fields">
+      <label>Preço em selos<input type="number" id="egg-price" min="1" step="1" value="2"></label>
+      <label>Duração do anúncio<select id="egg-duration"></select></label>
+    </div>
+    <p class="muted">A taxa só é cobrada na venda. Se o anúncio vencer ou for retirado, o ovo fica disponível na mochila sem custo.</p>
     <p id="sale-preview" aria-live="polite"></p>
     <button id="trade-send" class="primary full">Anunciar</button>
     </details>
@@ -503,6 +507,22 @@
     <h2 id="visit-title"></h2>
     <canvas id="visit-map" width="960" height="650" aria-label="Mapa da visita"></canvas>
     <form method="dialog"><button class="primary">Voltar</button></form>
+  </dialog>
+  <dialog id="confirm-action" class="side-card" aria-labelledby="confirm-title" aria-describedby="confirm-message confirm-note">
+    <h2 id="confirm-title"></h2>
+    <div id="confirm-message"></div>
+    <p id="confirm-note"></p>
+    <form method="dialog" class="action-row">
+      <button class="primary cancel-action" autofocus>Cancelar</button>
+      <button class="primary" type="button" id="confirm-accept"></button>
+    </form>
+  </dialog>
+  <dialog id="guest-dialog" class="side-card" aria-labelledby="guest-title">
+    <form method="dialog">
+      <h2 id="guest-title">Jogar como convidado</h2>
+      <label>Nome da colônia<input id="guest-name" maxlength="18" placeholder="Explorador" autofocus></label>
+      <button class="primary full" value="join">Entrar</button>
+    </form>
   </dialog>
   <script type="module" src="/game.js"></script>
 </body>

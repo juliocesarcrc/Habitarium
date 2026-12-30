@@ -107,22 +107,35 @@ export const founderGenes = {
 	starwhisp: ["luz", "cosmico"],
 } as const;
 
-// Selos recebidos uma única vez por encontro. Valores em unidades inteiras.
+// Mercado de ovos. Cada passo acrescenta 12 horas e um ponto percentual.
+const listingTerms = {
+	minHours: 24,
+	stepHours: 12,
+	maxHours: 168,
+	basePercent: 10,
+	stepPercent: 1,
+};
+const { minHours, stepHours, maxHours, basePercent, stepPercent } = listingTerms;
+const steps = (maxHours - minHours) / stepHours;
+if (
+	!Object.values(listingTerms).every(Number.isSafeInteger) ||
+	minHours < 24 || stepHours !== 12 || !Number.isInteger(steps) || steps < 0 ||
+	basePercent < 0 || stepPercent <= 0 || basePercent + steps * stepPercent >= 100
+)
+	throw Error("Prazos ou taxas inválidos no mercado de ovos");
+
 export const eggMarket = {
 	firstWins: { grove: 2, marsh: 3, ridge: 5, siege: 4 } as Record<
 		string,
 		number
 	>,
-	feePercent: 10, // percentual inteiro de 0 a 99, descontado do vendedor
+	terms: Array.from({ length: steps + 1 }, (_, i) => ({
+		hours: minHours + i * stepHours,
+		feePercent: basePercent + i * stepPercent,
+	})),
 	maxPrice: 1000000,
 	maxListings: 10,
 };
-if (
-	!Number.isInteger(eggMarket.feePercent) ||
-	eggMarket.feePercent < 0 ||
-	eggMarket.feePercent >= 100
-)
-	throw Error("Taxa de venda inválida");
 for (const n of [
 	...Object.values(eggMarket.firstWins),
 	eggMarket.maxListings,

@@ -527,7 +527,7 @@ test("ovo guardado pode ser anunciado, mas anúncio e incubação são mutuament
 		0,
 	);
 	finishNests(a, 60000);
-	const offer = { kind: "list", egg: a.eggs[0].id, price: 11, fee: 2 };
+	const offer = { kind: "list", hours: 24, egg: a.eggs[0].id, price: 11, fee: 2 };
 	for (const role of ["trabalhador", "reprodutor", "guerreiro"]) {
 		a.creatures[0].role = role;
 		assert.equal(
@@ -536,6 +536,9 @@ test("ovo guardado pode ser anunciado, mas anúncio e incubação são mutuament
 		);
 	}
 	for (const patch of [
+		{ hours: 12 },
+		{ hours: 25 },
+		{ hours: 180 },
 		{ fee: 1 },
 		{ price: 0 },
 		{ price: 1, fee: 1 },
@@ -559,6 +562,31 @@ test("ovo guardado pode ser anunciado, mas anúncio e incubação são mutuament
 	assert.ok(act(a, start, 4).ok);
 	assert.equal(exchangeEggs(a, undefined, offer, 5), null);
 });
+test("o prazo fixa a taxa e libera o ovo sem custo no instante do vencimento", () => {
+	const seller = newPlayer("a", "Ana"), buyer = newPlayer("b", "Bia");
+	const stored = egg(seller.creatures[0], seller.creatures[2], 0, 1, () => 0);
+	seller.eggs.push(stored);
+	buyer.exchange.seals = 100;
+	for (let hours = 24; hours <= 168; hours += 12) {
+		const fee = 10 + (hours - 24) / 12;
+		const offer = { kind: "list", egg: stored.id, price: 100, hours, fee };
+		const start = hours * 3600000;
+		assert.equal(exchangeEggs(seller, undefined, { ...offer, fee: fee - 1 }, start), null);
+		assert.ok(exchangeEggs(seller, undefined, offer, start));
+		const [item] = seller.exchange.listings;
+		assert.equal(item.expiresAt, start + hours * 3600000);
+		const buy = { kind: "buy", listing: item.id, seller: seller.id, price: 100 };
+		const copy = structuredClone(seller);
+		assert.ok(exchangeEggs(structuredClone(buyer), copy, buy, item.expiresAt - 1));
+		assert.equal(copy.exchange.seals, 100 - fee);
+		assert.equal(exchangeEggs(buyer, seller, buy, item.expiresAt), null);
+		assert.equal(buyer.exchange.seals, 100);
+		assert.equal(seller.exchange.seals, 0);
+		assert.deepEqual(seller.exchange.listings, []);
+		assert.deepEqual(seller.exchange.history, []);
+		assert.deepEqual(seller.eggs, [stored]);
+	}
+});
 test("compra exige saldo e vaga, desconta a taxa só na venda e preserva o ovo", () => {
 	const a = newPlayer("a", "Ana"),
 		b = newPlayer("b", "Bia");
@@ -578,7 +606,7 @@ test("compra exige saldo e vaga, desconta a taxa só na venda e preserva o ovo",
 		exchangeEggs(
 			a,
 			undefined,
-			{ kind: "list", egg: egg.id, price: 2, fee: 1 },
+			{ kind: "list", hours: 24, egg: egg.id, price: 2, fee: 1 },
 			1,
 		),
 	);
@@ -859,7 +887,7 @@ test("exclusão exige confirmação e só remove o ovo guardado da própria moch
 	const stored = makeEgg(), listed = makeEgg(), incubating = makeEgg(), pending = makeEgg();
 	p.eggs.push(stored, listed, incubating);
 	p.nests.push({ ...nest, egg: pending, breeders: [], finishesAt: 60000 });
-	assert.ok(exchangeEggs(p, undefined, { kind:"list", egg:listed.id, price:2, fee:1 }, 0));
+	assert.ok(exchangeEggs(p, undefined, { kind:"list", hours:24, egg:listed.id, price:2, fee:1 }, Date.now()));
 	assert.ok(act(p, { type:"incubate", ...incubator, egg:incubating.id }, 1).ok);
 	const before = structuredClone(p);
 	const remove = { type:"deleteEgg", egg:stored.id, confirmed:true };

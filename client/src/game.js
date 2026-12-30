@@ -12,6 +12,21 @@ import {
 import { connect } from "./network.js";
 const effects = mapEffects(iso);
 const element = (id) => document.getElementById(id);
+const confirmation = element("confirm-action");
+function confirmAction(title, message, note, label, accept) {
+	if (!synced || confirmation.open) return;
+	element("confirm-title").textContent = title;
+	element("confirm-message").textContent = message;
+	element("confirm-note").textContent = note;
+	const button = element("confirm-accept");
+	button.textContent = label;
+	button.onclick = () => {
+		if (!confirmation.open || !synced) return;
+		confirmation.close();
+		accept();
+	};
+	confirmation.showModal();
+}
 const sound = setupSound();
 let synced = false;
 const canvas = document.getElementById("world");
@@ -187,6 +202,7 @@ const {
 		renderTrades();
 	}
 	if (msg.type === "offline") {
+		confirmation.close();
 		synced = false;
 		workClocks.clear();
 		clearInterval(workTimer);
@@ -1012,9 +1028,12 @@ element("expand-map").onclick = () => {
 	if (!synced || !buildDialog.open || !state?.expansion) return;
 	const { seals, crystals, step } = state.expansion;
 	const n = state.terrain.length + 1;
-	if (!confirm(`Expandir para ${n} × ${n} por ${seals} selos e ${crystals} cristais? O gasto é permanente.`)) return;
-	buildDialog.close();
-	sendAction({type: "expand", step, confirmed: true});
+	confirmAction("Expandir mapa", `Novo tamanho · ${n} × ${n}\nSelos · ${seals}\nCristais · ${crystals}`,
+		"O gasto é permanente.", "Expandir", () => {
+			if (!buildDialog.open || state.expansion?.step !== step) return;
+			buildDialog.close();
+			sendAction({ type: "expand", step, confirmed: true });
+		});
 };
 document.querySelectorAll("[data-tool]").forEach((btn) => {
 	btn.setAttribute("aria-pressed", String(btn.dataset.tool === tool));
@@ -1102,9 +1121,12 @@ function renderColonyUpgrade(center) {
 	button.onclick = () => {
 		if (!synced || button.disabled || !buildingMenu.open) return;
 		const materials = Object.entries(cost).map(([key, amount]) => `${resourceLabels[key][1]} · ${amount}`).join("\n");
-		if (!confirm(`Evoluir a colônia para N${target}?\n\nXP · ${requiredXp}\n${materials}\n\nO XP excedente será mantido.`)) return;
-		buildingMenu.close();
-		sendAction({ type: "levelUp", target });
+		confirmAction(`Evoluir colônia para N${target}`, `XP · ${requiredXp}\n${materials}`,
+			"O XP excedente será mantido.", "Evoluir", () => {
+				if (!buildingMenu.open || button.disabled || state.level + 1 !== target) return;
+				buildingMenu.close();
+				sendAction({ type: "levelUp", target });
+			});
 	};
 }
 
@@ -1514,6 +1536,7 @@ const chatMenu = element("chat-menu");
 let chatTarget;
 chatMenu.querySelector(".map-close").onclick = () => chatMenu.close();
 for (const dialog of [
+	confirmation,
 	chatMenu,
 	friendsDialog,
 	expeditionDialog,
@@ -2663,6 +2686,16 @@ element("trade-egg").onclick = (event) => {
 	saleEggId = slot.dataset.row;
 	renderTrades();
 };
+const marketDate = new Intl.DateTimeFormat("pt-BR", {
+	day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+});
+function listingDeadline(expiresAt) {
+	const time = document.createElement("time");
+	const date = new Date(expiresAt);
+	time.dateTime = date.toISOString();
+	time.textContent = `Até ${marketDate.format(date)}`;
+	return time;
+}
 function offerCard(listing, seals) {
 	const card = document.createElement("article");
 	card.dataset.row = listing.id;
@@ -2686,7 +2719,7 @@ function offerCard(listing, seals) {
 	close.className = "primary full cancel-action";
 	close.textContent = "Retirar anúncio";
 	close.onclick = () => eggTrade({ kind: "cancel", listing: listing.id });
-	card.append(header, amounts, close);
+	card.append(header, listingDeadline(listing.expiresAt), amounts, close);
 	return card;
 }
 const marketDialog = element("egg-trades");
@@ -2725,6 +2758,7 @@ function renderTrades() {
 			title.textContent = `${item.rarity} · ${seals(item.price)}`;
 			const owner = document.createElement("small");
 			owner.textContent = own ? "Seu anúncio" : item.name;
+			owner.append(listingDeadline(item.expiresAt));
 			const buy = document.createElement("button");
 			buy.className = "primary";
 			const problem = own
@@ -2737,17 +2771,14 @@ function renderTrades() {
 			buy.disabled = !!problem;
 			buy.textContent = problem || "Comprar";
 			buy.onclick = () => {
-				if (
-					window.confirm(
-						`Comprar o ovo de raridade ${item.rarity} por ${seals(item.price)}?`,
-					)
-				)
+				confirmAction("Comprar ovo", `Raridade · ${item.rarity}\nPreço · ${seals(item.price)}`,
+					"O ovo será guardado na mochila.", "Comprar", () =>
 					eggTrade({
 						kind: "buy",
 						seller: item.seller,
 						listing: item.listing,
 						price: item.price,
-					});
+					}));
 			};
 			title.prepend(badge("eggs", item.rarity) ?? "");
 			row.append(title, owner, buy);
@@ -2777,9 +2808,16 @@ function renderTrades() {
 		),
 	);
 	priceInput.max = config.maxPrice;
+	const duration = element("egg-duration");
+	if (duration.options.length !== config.terms.length) {
+		duration.replaceChildren(...config.terms.map(({ hours, feePercent }) =>
+			new Option(`${hours} h · ${feePercent}% de taxa`, String(hours)),
+		));
+	}
 	function preview() {
 		const price = priceInput.valueAsNumber;
-		const fee = Math.ceil((price * config.feePercent) / 100);
+		const { hours, feePercent } = config.terms[duration.selectedIndex];
+		const fee = Math.ceil((price * feePercent) / 100);
 		const problem =
 			!Number.isSafeInteger(price) || price <= fee || price > config.maxPrice
 				? "Escolha um preço inteiro que deixe pelo menos 1 selo após a taxa."
@@ -2788,10 +2826,11 @@ function renderTrades() {
 					: "";
 		element("sale-preview").textContent =
 			problem ||
-			`Taxa de ${config.feePercent}% · −${seals(fee)}. Você recebe ${seals(price - fee)} quando vender.`;
+			`Taxa de ${feePercent}% · −${seals(fee)}\nVocê recebe ${seals(price - fee)} quando vender.`;
 		send.disabled = !!problem || !saleEggId;
-		send.onclick = () => eggTrade({ kind: "list", egg: saleEggId, price, fee });
+		send.onclick = () => eggTrade({ kind: "list", egg: saleEggId, price, hours, fee });
 	}
+	duration.onchange = preview;
 	priceInput.oninput = preview;
 	preview();
 	element("own-listings").hidden = !book.listings.length;
@@ -2950,10 +2989,11 @@ function friendshipStatus(link, peer) {
 function friendshipControls(row, link) {
 	function respond(kind, label) {
 		const button = socialButton(label, () => {
-			if (kind === "remove" && !window.confirm(
-				`Remover ${link.name} dos amigos e encerrar as visitas entre vocês?`,
-			)) return;
-			social({ kind, link: link.id, target: link.peer });
+			const submit = () => social({ kind, link: link.id, target: link.peer });
+			if (kind === "remove")
+				confirmAction("Remover amizade", `Remover ${link.name} dos amigos?`,
+					"As visitas entre vocês também serão encerradas.", "Remover", submit);
+			else submit();
 		});
 		if (kind === "remove") button.className = "remove-friend";
 		row.append(button);
@@ -3090,12 +3130,9 @@ function renderSocial() {
 function moderation(row, target, name, line) {
 	row.append(
 		socialButton("Bloquear", () => {
-			if (
-				window.confirm(
-					`Bloquear ${name}? Isso encerra a amizade, os convites e as visitas entre vocês.`,
-				)
-			)
-				social({ kind: "block", target });
+			confirmAction("Bloquear jogador", `Bloquear ${name}?`,
+				"Isso encerra a amizade, os convites e as visitas entre vocês.",
+				"Bloquear", () => social({ kind: "block", target }));
 		}),
 		socialButton("Denunciar", () => {
 			const dialog = element("report-dialog");

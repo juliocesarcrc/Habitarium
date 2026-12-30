@@ -175,7 +175,7 @@ Dependências: F04, F07, F08.
 - [x] F09.02 Implementar o mercado de ovos guardados por Selos de Expedição, em substituição à troca direta entre jogadores.
   - [x] Permitir que o vendedor defina o preço inteiro, publique até 10 anúncios e os retire sem custo. Os anúncios continuam ativos com o vendedor offline. Para incubar um ovo anunciado, o dono precisa retirar o anúncio.
   - [x] Restringir a venda a ovos guardados. Todas as classes de criaturas ficam fora do mercado. O comprador precisa de saldo e vaga livre e recebe o ovo guardado, com identidade e genética preservadas.
-  - [x] Mostrar ao comprador apenas o preço cheio. Antes de publicar, mostrar ao vendedor a taxa e o valor líquido. Fixar a taxa no anúncio e descontá-la somente na venda. O padrão de `eggMarket.feePercent` é 10%, com dedução arredondada para cima e líquido mínimo de 1 selo.
+  - [x] Mostrar ao comprador apenas o preço cheio. Antes de publicar, mostrar ao vendedor a taxa e o valor líquido. Fixar a taxa no anúncio e descontá-la somente na venda. A taxa inicial de 24 horas é 10%, com dedução arredondada para cima e líquido mínimo de 1 selo.
   - [x] Transferir o ovo, debitar o comprador, creditar o líquido ao vendedor, retirar o anúncio e registrar a operação na mesma transação. Exibir 12 anúncios por página e manter as últimas 20 negociações de cada conta.
 - [x] F09.03 Implementar ranking, chat, bloqueio, denúncia e controles de abuso.
   - [x] Criar painel administrativo local com permissões, auditoria, concessões, suspensão, banimento e reativação.
@@ -192,10 +192,11 @@ Dependências: F04, F07, F08.
   - [ ] Avaliar se a retirada de selos pelas taxas reduz demais o volume de compras, especialmente nos anúncios de baixo valor e após as quatro primeiras vitórias.
 - [ ] F09.06 Consolidar contratos de assets, dimensões, pontos de ancoragem e estados de animação.
   - [ ] Revisar as licenças dos demais assets, medir carregamento, memória e desempenho e avaliar a transição da música por escuta.
-- [ ] F09.07 Leilão e mercado com anúncios temporários (melhoria futura).
-  - [ ] Permitir que o vendedor escolha a duração do anúncio e veja a taxa antes de publicar. Quanto maior o prazo, maior a taxa.
-  - [ ] Encerrar o anúncio automaticamente no vencimento, inclusive com o vendedor offline. Usar o relógio do servidor e impedir negociações após o prazo.
-  - [ ] Definir as durações disponíveis, as taxas correspondentes e as regras de lances.
+- [ ] F09.07 Mercado com anúncios temporários e leilão.
+  - [x] Permitir que o vendedor escolha a duração do anúncio e veja a taxa antes de publicar. Quanto maior o prazo, maior a taxa.
+  - [x] Encerrar o anúncio automaticamente no vencimento, inclusive com o vendedor offline. Usar o relógio do servidor e impedir negociações após o prazo.
+  - [x] Prazos de 24 a 168 horas, em passos de 12 horas, com taxa de 10% a 22% cobrada apenas na venda.
+  - [ ] Definir as regras de lances para o leilão.
 
 **Aceite do mercado** — Se duas contas tentarem comprar o mesmo ovo, apenas uma compra pode ser concluída. Uma falha de gravação deve preservar o anúncio, o ovo e os saldos originais. Após reconectar, cada participante deve ver o resultado correto e o comprador deve poder iniciar a incubação manualmente.
 
@@ -1051,6 +1052,15 @@ Antes da F11, permanecem abertas a validação em dispositivo físico e rede loc
 
 - [x] Remover a coleta manual, seus créditos e XP do cliente, protocolo e servidor. O servidor local reiniciado rejeitou o comando antigo com `INVALID`. A simulação chegou à Engenharia com entregas das criaturas.
 - [x] Ocupar a janela com o jogo, sem rodapé ou ações abaixo do mapa. Integrar zoom, avisos e saída ao jogo e concentrar os comandos das construções em seus menus. Build, tipos, lint e 75 testes passaram com PostgreSQL isolado. No Edge com dados simulados, verificar enquadramento, atalhos, zoom e abertura de construções em 320 × 568, 390 × 844, 844 × 390 e 1280 × 720. Sem teste em celular físico.
+
+#### 30/12/2026 — F09.07, mercado temporário
+
+- [x] Exibir duração, dedução, líquido e vencimento. Validar no servidor os 13 prazos e impedir compras no vencimento. Liberar o ovo sem custo quando o anúncio vence ou é retirado. O leilão com lances segue pendente.
+- Build, lint, tipos e 35 testes passaram, incluindo expiração offline, saldo, concorrência e reversão de transação em PostgreSQL isolado. Edge com dados simulados confirmou 36 h, taxa de 11 selos e líquido de 89 para preço 100 em quatro tamanhos de janela. Servidor local reiniciado.
+
+#### 30/12/2026 — F10.05, confirmações dentro do jogo
+
+- [x] Substituir as cinco confirmações do navegador por um diálogo do jogo para expansão, evolução da colônia, compra de ovos, remoção de amizade e bloqueio. Integrar também o nome da colônia no modo convidado. Build, lint e tipos passaram. No Edge com dados simulados, verificados compra, expansão, foco inicial em Cancelar e fechamento sem envio em quatro tamanhos de janela.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

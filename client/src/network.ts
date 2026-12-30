@@ -40,10 +40,18 @@ export function connect(receive: (data: unknown) => void) {
 		const active = socket;
 		let recovery: number | undefined;
 		function guest() {
-			const name =
-				sessionStorage.getItem("name") ||
-				prompt("Nome da colônia")?.trim().slice(0, 18) ||
-				"Explorador";
+			const name = sessionStorage.getItem("name");
+			if (name) return joinGuest(name);
+			const dialog = element<HTMLDialogElement>("#guest-dialog");
+			const input = element<HTMLInputElement>("#guest-name");
+			dialog.onclose = () => {
+				if (socket !== active || active.readyState !== WebSocket.OPEN) return;
+				const value = dialog.returnValue === "join" ? input.value.trim() : "";
+				joinGuest(value.slice(0, 18) || "Explorador");
+			};
+			if (!dialog.open) dialog.showModal();
+		}
+		function joinGuest(name: string) {
 			sessionStorage.setItem("name", name);
 			send({
 				type: "join",
