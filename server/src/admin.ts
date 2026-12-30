@@ -340,6 +340,8 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse) {
 		}
 		const data = JSON.parse(body);
 		const cookie = "; Path=/admin; HttpOnly; SameSite=Strict";
+		// Cookies are shared across ports on the same host.
+		const cookieName = process.env.MINIMUN_STAGE ? "minimun_homolog_admin" : "minimun_admin";
 		if (req.url === "/admin/login") {
 			const credentials = login.parse(data);
 			const token = await authenticate(
@@ -351,12 +353,12 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse) {
 			);
 			res.setHeader(
 				"Set-Cookie",
-				`minimun_admin=${token}${cookie}; Max-Age=1800`,
+				`${cookieName}=${token}${cookie}; Max-Age=1800`,
 			);
 			return reply(200, { ok: true });
 		}
 		const token = req.headers.cookie?.match(
-			/(?:^|;\s*)minimun_admin=([\da-f]{64})(?:;|$)/,
+			new RegExp(`(?:^|;\\s*)${cookieName}=([\\da-f]{64})(?:;|$)`),
 		)?.[1];
 		if (!token) throw new Failure(401, "Entre com uma conta administrativa.");
 		const result = await transaction(async (db) => {
@@ -375,7 +377,7 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse) {
 				await db.query("DELETE FROM admin_sessions WHERE token_hash=$1", [
 					digest(token),
 				]);
-				res.setHeader("Set-Cookie", `minimun_admin=${cookie}; Max-Age=0`);
+				res.setHeader("Set-Cookie", `${cookieName}=${cookie}; Max-Age=0`);
 				return { ok: true };
 			}
 			if (req.url === "/admin/data")

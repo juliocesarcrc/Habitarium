@@ -1,0 +1,45 @@
+name: minimun-homolog
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: homolog_owner
+      POSTGRES_DB: minimun_homolog
+      POSTGRES_PASSWORD: ${HOMOLOG_OWNER_PASSWORD:?Gere as credenciais de homologação}
+    volumes:
+      - homolog_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "homolog_owner", "-d", "minimun_homolog"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  migrate:
+    image: minimun-homolog:local
+    build: .
+    command: ["node", "scripts/homolog.mjs", "docker-setup"]
+    environment:
+      HOMOLOG_OWNER_PASSWORD: ${HOMOLOG_OWNER_PASSWORD:?Gere as credenciais de homologação}
+      HOMOLOG_APP_PASSWORD: ${HOMOLOG_APP_PASSWORD:?Gere as credenciais de homologação}
+    depends_on:
+      db:
+        condition: service_healthy
+  game:
+    image: minimun-homolog:local
+    pull_policy: never
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HOMOLOG_APP_PASSWORD: ${HOMOLOG_APP_PASSWORD:?Gere as credenciais de homologação}
+    ports:
+      - "127.0.0.1:3002:3002"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+volumes:
+  homolog_data:

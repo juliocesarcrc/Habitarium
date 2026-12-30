@@ -38,8 +38,34 @@ const files = new Map(
 		"/shared/src/version.js": "dist/shared/src/version.js",
 	}),
 );
+const stage = process.env.MINIMUN_STAGE;
+const container = stage === "docker";
+if (stage && (!["local", "docker"].includes(stage) || !pool ||
+	process.env.PORT !== (container ? "3002" : "3001") || process.env.LAN_IP))
+	throw Error("Configuração de homologação inválida.");
+function stageLog(event: string, details = {}) {
+	console.log(JSON.stringify({ time: new Date().toISOString(), stage, event, ...details }));
+}
 const server = createServer((req, res) => {
 	const path = req.url?.split("?")[0] ?? "";
+	if (stage) {
+		res.setHeader("X-Minimun-Environment", "homolog");
+		res.setHeader("X-Robots-Tag", "noindex");
+		if (req.method === "GET" && (path === "/health/live" || path === "/health/ready")) {
+			const reply = (ok: boolean) => {
+				res.writeHead(ok ? 200 : 503, {
+					"Content-Type": "application/json", "Cache-Control": "no-store",
+				}).end(JSON.stringify({ status: ok ? "ok" : "unavailable" }));
+			};
+			if (path === "/health/live") return reply(true);
+			if (!pool) return reply(false);
+			return void pool.query("SELECT id FROM colonies LIMIT 0")
+				.then(() => reply(true), () => {
+					stageLog("database_unavailable");
+					reply(false);
+				});
+		}
+	}
 	if (path.startsWith("/admin")) {
 		if (!adminHost(req)) return res.writeHead(404).end();
 		res.setHeader("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
@@ -71,7 +97,9 @@ const server = createServer((req, res) => {
 				"Cache-Control": "no-store",
 				"X-Minimun-Features": "progression,expedition,mining,egg-market",
 			})
-			.end(data);
+			.end(stage && file.endsWith(".html")
+				? data.toString("utf8").replace("<title>", "<title>[Homologação] ")
+				: data);
 	});
 });
 const port = Number(process.env.PORT ?? 3000);
@@ -121,7 +149,7 @@ const wss = new WebSocketServer({
 		const { localAddress, localPort } = req.socket;
 		const suffix = localPort === 80 ? "" : `:${localPort}`;
 		const names =
-			localAddress === "127.0.0.1" ? ["localhost", "127.0.0.1"] : [lanIP];
+			container || localAddress === "127.0.0.1" ? ["localhost", "127.0.0.1"] : [lanIP];
 		return (
 			names.some((name) => name && host === name + suffix) &&
 			(req.headers.origin === undefined ||
@@ -278,9 +306,19 @@ wss.on("error", (err) => {
 	} else console.error("server_error", err.message);
 	process.exitCode = 1;
 });
-server.listen(port, allowLAN ? "0.0.0.0" : "127.0.0.1", () => {
+server.listen(port, allowLAN || container ? "0.0.0.0" : "127.0.0.1", () => {
 	const address = server.address();
 	if (address && typeof address === "object") {
+		if (stage) {
+			stageLog("listening", { port: address.port });
+			setInterval(() => stageLog("heartbeat", {
+				connections: wss.clients.size,
+				rssBytes: process.memoryUsage().rss,
+				uptimeSeconds: Math.floor(process.uptime()),
+				waitingQueries: pool?.waitingCount,
+			}), 60000).unref();
+			return;
+		}
 		console.log(`http://127.0.0.1:${address.port}`);
 		if (allowLAN) console.log(`Rede local: http://${lanIP}:${address.port}`);
 	}

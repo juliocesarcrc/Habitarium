@@ -1,0 +1,13 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!client/
+!client/**
+!server/
+!server/**
+!shared/
+!shared/**
+!scripts/
+!scripts/homolog.mjs
+**/.env*
