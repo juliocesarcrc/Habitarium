@@ -1,3 +1,5 @@
+import { mapArt } from "./sprites.js";
+
 type Point = { x: number; y: number };
 type Group = Point & { ids: string[] };
 
@@ -14,7 +16,7 @@ export function pickCreature(
 			dy = point.y - group.y;
 		const d = Math.hypot(dx, dy);
 		const counter = group.ids.length > 1 && Math.hypot(dx - 14, dy + 11) <= 9;
-		if ((counter || d <= 17) && d <= best) {
+		if ((counter || d <= mapArt.creature.hitRadius) && d <= best) {
 			best = d;
 			hit = group;
 		}
@@ -240,10 +242,11 @@ export function sampleTrail(trail: Point[], elapsed: number, duration: number) {
 		t = progress - index;
 	const a = trail[index],
 		b = trail[index + 1];
+	const { frames } = mapArt.walk;
 	return {
 		x: a.x + (b.x - a.x) * t,
 		y: a.y + (b.y - a.y) * t,
 		right: b.x - b.y > a.x - a.y,
-		frame: [0, 1, 2, 1][Math.floor(progress * 4) % 4],
+		frame: frames[Math.floor(progress * frames.length) % frames.length],
 	};
 }

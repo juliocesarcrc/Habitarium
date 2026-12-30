@@ -312,6 +312,8 @@ O catálogo contém 23 espécies. Os IDs abaixo são as chaves usadas pelo estad
 
 ### Fusão imediata
 
+Na fusão, `fusionRisk` soma por raridade a chance de sair uma espécie de outra profissão quando o par inclui os últimos trabalhadores ou reprodutores. A confirmação é desmarcada se o par ou o risco mudar. A distribuição de espécies e as regras de consumo permanecem no servidor.
+
 A ação `fuse` exige `consumeParents: true`, laboratório e dois indivíduos distintos, sem carga e fora de um ninho em produção. Trocar o par desmarca a confirmação. O servidor cobra 2 cristais e 15 de pólen, registra descobertas e missões, remove os pais e cria uma criatura N1 com novo ID. A fusão concede 25 XP e libera uma vaga. A origem registra os IDs e espécies dos pais.
 
 Na v16, `fusionSpecies` soma os índices das raridades dos dois pais (0 para comum até 4 para lendária), sorteia a raridade conforme a linha de `fusion.rarityPercent` e depois uma espécie uniforme nessa faixa, sem filtrar por classe nem espécie dos pais. A linha 0 usa 30% comum, 35% incomum, 25% rara, 8% épica e 2% lendária. A interface usa `rules.fusionWeights` para mostrar as chances por raridade e por espécie.
@@ -343,6 +345,10 @@ Cada uma das nove linhas de `rarityPercent` deve somar 100%. Dois raros e um par
 - `grove` desbloqueia `marsh`, que desbloqueia `ridge`. `siege` exige uma torre e recebe cobertura de duas vezes o maior nível de torre.
 - A luta dura até 10 rodadas. Investida causa 4 de dano adicional em turnos pares. Carapaça reduz em 3 o dano recebido. Cura recupera até 4 de vida após atacar. O cálculo de dano mantém o mínimo de 1 por golpe.
 - A primeira vitória grava o ID em `combat.cleared` e concede XP e selos. Repetir o encontro atualiza o relatório sem repetir a recompensa. Os achados derivam dos encontros vencidos. A vida é calculada para a batalha, separada da energia de trabalho.
+
+### Avaliação de dificuldade
+
+O [teste de combate](../tests/combat.test.js) pondera as 27.000 combinações de bônus de vida, ataque e defesa dos fundadores. Com equipe completa N1, rotas já liberadas e torre N1, o percentual de equipes vencedoras é de 100% no Bosque, 70,09% no Pântano, 15,46% na Serra e 49,17% na Defesa. Antes do ajuste, o Pântano alcançava 97,77% e a Defesa 77,28%. São proporções de equipes possíveis. Uma mesma equipe sempre obtém o mesmo resultado nas mesmas condições.
 
 <a id="8-persistencia"></a>
 ## 8. Persistência e sincronização
@@ -490,7 +496,7 @@ O Canvas `world` desenha o terreno e recebe os gestos. Sobre ele, `drawViewport`
 - **Foco dos painéis.** Em [game.js](../client/src/game.js), `updateRows` identifica cada linha por `data-row`. Use uma chave única e estável dentro do painel, como o ID da criatura ou do anúncio. A função mantém linhas equivalentes, atualiza ações e recupera o controle correspondente quando a linha precisa mudar. Se o controle sumir ou ficar desabilitado, o painel recebe foco sem deslocar a página. `tradeChoices` conserva as opções inalteradas e a seleção ainda válida. Ao criar um painel, confira o foco após uma atualização, uma reordenação e a remoção do item selecionado.
 - **Acessibilidade.** Verifique seleção e menus com teclado, clique, toque e arraste. A opção de movimento reduzido deve conservar as posições e o andamento confirmados.
 
-O [plano de arte](artes-classes.md) identifica as variantes provisórias e as substituições previstas. O [atlas](sprites.html) permite revisar escala, contraste e retratos. A folha atual tem 23 retratos de 192 × 192 px e 69 quadros de caminhada de 160 × 160 px, três por espécie.
+O [plano de arte](artes-classes.md) identifica as variantes provisórias e as substituições previstas. O [atlas](sprites.html) permite revisar escala, contraste e retratos. O [contrato de arte e áudio](recursos-visuais-e-audio.md) reúne a geometria das seis folhas, os estados, a revisão de origem e as medições. O catálogo contém 23 retratos de 192 × 192 px e 69 quadros de caminhada de 160 × 160 px, três por espécie.
 
 <a id="11-manutencao"></a>
 ## 11. Como evoluir o sistema

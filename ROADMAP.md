@@ -167,7 +167,7 @@ Dependências: F07.
 
 **Aceite:** batalhas e exploração funcionam com placeholders e resultados persistentes; regras de PvP documentadas e aprovadas antes de ativação.
 
-### F09 — Social, comércio e estabilização funcional (P3)
+### F09 — Social, comércio e estabilização funcional (concluída)
 Dependências: F04, F07, F08.
 - [x] F09.01 Implementar amigos, convites, visitas e notificações.
   - [x] Persistir convites, amizades, notificações e leitura. Validar destinatário, versão do vínculo e limites de envio no servidor.
@@ -188,12 +188,12 @@ Dependências: F04, F07, F08.
   - [x] Antecipar configuração opcional de rede local e verificar HTTP e WebSocket pelo IP da interface no servidor.
   - [x] Medir desempenho e verificar navegação por toque em dispositivo móvel físico.
   - [x] Confirmar acesso a partir de outro dispositivo físico da mesma sub-rede.
-- [ ] F09.05 Corrigir falhas críticas e balancear economia, genética e combate.
+- [x] F09.05 Corrigir falhas críticas e balancear economia, genética e combate.
   - [x] Registrar créditos e débitos em histórico separado e conferir o saldo ao confirmar a transação.
-  - [ ] Antes da venda de selos, separar permissões do banco, integrar um provedor com confirmação e crédito único por pagamento, definir estornos e distinguir selos pagos dos ganhos.
+  - [x] Medir a dificuldade com os bônus dos fundadores, ajustar Pântano e Defesa e mostrar riscos de perda de profissões antes da fusão.
   - [x] Avaliar a circulação de selos após as quatro primeiras vitórias em [cenários de 26 semanas](tests/market-balance.test.js), incluindo anúncios de baixo valor, Patrulha e expansão.
-- [ ] F09.06 Consolidar contratos de assets, dimensões, pontos de ancoragem e estados de animação.
-  - [ ] Revisar as licenças dos demais assets, medir carregamento, memória e desempenho e avaliar a transição da música por escuta.
+- [x] F09.06 Consolidar [contratos de assets, dimensões, pontos de ancoragem e estados de animação](docs/recursos-visuais-e-audio.md).
+  - [x] Revisar as licenças dos demais assets, medir carregamento, memória e desempenho e avaliar a transição da música por escuta.
 - [x] F09.07 Mercado com anúncios temporários a preço fixo.
   - [x] Permitir que o vendedor escolha a duração do anúncio e veja a taxa antes de publicar. Quanto maior o prazo, maior a taxa.
   - [x] Encerrar o anúncio automaticamente no vencimento, inclusive com o vendedor offline. Usar o relógio do servidor e impedir negociações após o prazo.
@@ -201,10 +201,10 @@ Dependências: F04, F07, F08.
 
 **Aceite do mercado** — Se duas contas tentarem comprar o mesmo ovo, apenas uma compra pode ser concluída. Uma falha de gravação deve preservar o anúncio, o ovo e os saldos originais. Após reconectar, cada participante deve ver o resultado correto e o comprador deve poder iniciar a incubação manualmente.
 
-**Aceite (v0.8):** jogo funcional completo com gráficos temporários; nenhuma falha crítica conhecida; fluxos centrais cobertos por testes. A pedido do usuário, a F10 foi antecipada. A F09.04 foi concluída. O aceite da v0.8 depende das revisões F09.05 e F09.06.
+**Aceite técnico da v0.8 concluído em 30/12/2026.** Jogo funcional com gráficos provisórios, fluxos centrais cobertos e nenhuma falha crítica conhecida na regressão. A F10 foi antecipada a pedido do usuário. A publicação continua sujeita à F11.
 
 ### F10 — Arte final, áudio e polimento (concluída)
-Revisão da interface aprovada na F10.05. As verificações restantes de arte e áudio seguem na F09.06. As dimensões e âncoras usadas nos estudos são referências provisórias até a consolidação na F09.06.
+Revisão da interface aprovada na F10.05. A F09.06 consolidou as dimensões e âncoras e registrou a revisão de arte e áudio.
 - [x] F10.01 Definir direção artística e guia visual original.
   - [x] Estudo anterior Jardim de orvalho com prévia em PNG, paleta, luz, cena isométrica, seis espécies e cinco categorias de ovo.
   - [x] Revisar a direção com as duas referências do usuário e criar seis conceitos de insetos por classe.
@@ -272,6 +272,10 @@ Dependências: F10.
   - [ ] No beta, confrontar a simulação com o volume de compras, resgates semanais e recusas por saldo insuficiente por preço e prazo.
 - [ ] F11.05 Executar regressão final e aprovar publicação explicitamente com o usuário.
 
+**Monetização futura, fora do aceite da v0.8 por decisão do usuário**
+
+- [ ] Antes da venda de selos, separar permissões do banco, integrar um provedor com confirmação e crédito único por pagamento, definir estornos e distinguir selos pagos dos ganhos.
+
 **Aceite (v1.0):** lançamento aprovado, operação monitorada e recuperação testada.
 
 ## 5. Invariantes técnicas
@@ -292,22 +296,22 @@ Executar F00 e F01; iniciar F02 apenas quando a base estiver verificada. O prime
 
 ## 8. Registro de progresso (manter atualizado)
 
-**F10 concluída.** Testes da F09.04 concluídos. A próxima etapa é a revisão de balanceamento da F09.05. A F09.07 foi concluída com o mercado de ovos a preço fixo e prazo definido pelo vendedor.
+**F09 e F10 concluídas.** A próxima etapa é a F11.01, preparação do ambiente de homologação.
 
 | Área | Estado atual |
 | --- | --- |
 | Colônia | Materiais no topo, XP na base e atalhos no mapa. O ninho e a incubadora concentram os seletores. |
 | Automação | A fila da mina permite coleta temporária. Transportadores consideram o espaço reservado por cargas em trânsito. A espera recupera energia. |
 | Criaturas | 23 espécies em quatro classes. O menu mostra atributos, bônus por gene e afinidades de material. Folhácero é o segundo guerreiro raro. |
-| Reprodução | Cinco resultados raros equiprováveis. Com dois pais comuns, cada espécie rara representa 1% de todos os ovos. |
+| Reprodução | Seis resultados raros equiprováveis. Com dois pais comuns, cada espécie rara representa aproximadamente 0,8333% de todos os ovos. |
 | Mochila | Ovos guardados podem ser excluídos mediante confirmação. Anúncios, incubação e geração bloqueiam a exclusão. |
 | Fusão | Consome dois pais e gera um indivíduo N1. A chance de rara ou superior varia de 35% a 92%. Cada afinidade parental tem 75% de chance de transmissão. |
 | Economia | Patrulha semanal de 1 selo e 75 XP. Contas persistentes têm extrato e conciliação de selos. A compra com dinheiro real segue desativada. |
 | Administração | Painel local com concessões, suspensão, banimento, reativação e histórico de ações. |
 | Território | Expansão pelo menu Construir a partir de 14 × 14. Preço inicial de 5 selos e 100 cristais, com aumento de 1 selo e 10 cristais por etapa. |
-| Manutenção | Dez arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
+| Manutenção | Onze arquivos de balanceamento em [server/src/config/](server/src/config/). Dependências e compilados ficam fora do Git. |
 
-Antes da F11, permanecem abertas a revisão de balanceamento (F09.05) e a revisão dos recursos visuais e sonoros (F09.06). O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
+O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruções para jogar. A [documentação do sistema](docs/SISTEMA.md) descreve a implementação.
 
 ### Histórico de execução
 
@@ -1093,6 +1097,18 @@ Antes da F11, permanecem abertas a revisão de balanceamento (F09.05) e a revis�
 
 - [x] O usuário confirmou a conclusão dos testes em dispositivo físico e rede local e pediu a opção de minimizar o chat.
 - [x] Chat móvel inicialmente recolhido, com aviso de mensagens novas e preservação de rascunho e histórico. Desktop permanece aberto. Verificado no Edge com mensagens simuladas em 320 × 844, 390 × 844, 844 × 390 e 1256 × 752. Build, lint, tipos e cinco testes sociais passaram.
+
+#### 30/12/2026 — F09.05, combate e genética
+
+- [x] Ponderadas as 27.000 combinações de vida, ataque e defesa do trio inicial N1. Ajustada a vida do Pântano de 90 para 108 e da Defesa de 107 para 116. Vitória com os dois trabalhadores N2 continua possível sem bônus. A missão semanal segue acessível.
+- [x] Confirmadas as chances dos ovos e fusões nas 25 combinações de raridades. A confirmação de fusão alerta sobre a perda de profissões e do último par. Os sorteios permanecem iguais. Build, tipos, lint e 52 testes direcionados passaram.
+- O usuário manteve a venda de selos desativada e adiou a integração de pagamentos. Os requisitos ficaram registrados em monetização futura.
+
+#### 30/12/2026 — F09.06 e conclusão da F09
+
+- [x] Consolidados tamanhos, âncoras, sequência de caminhada e nomes de atividades. Os recortes são reutilizados e o carregamento das folhas solicita uma atualização do mapa por lote. Conferidos os 23 retratos, 69 quadros de movimento e o isolamento de falhas.
+- [x] O responsável confirmou autorização de uso e distribuição de Bosque dos Pequenos e das artes fornecidas. Registradas as origens e a licença de Nunito. Medidas e escuta da transição constam no [contrato de arte e áudio](docs/recursos-visuais-e-audio.md).
+- [x] Lint, tipos, build e 142 testes passaram, sem omissões, com PostgreSQL em esquemas isolados. No Edge, o cliente com dados simulados mostrou os riscos de fusão e desmarcou a confirmação ao trocar os pais. F09.01 a F09.07 concluídas. Nenhuma publicação efetuada.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

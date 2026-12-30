@@ -1,5 +1,5 @@
 import { drawLandscape } from "./landscape.js";
-import { creatureSkin, appearances } from "./sprites.js";
+import { activities, creatureSkin, appearances, mapArt } from "./sprites.js";
 import { pickCreature, setupCamera, sampleTrail, spriteView } from "./camera.js";
 import {
 	badge,
@@ -282,7 +282,8 @@ function drawTile(ctx, map, x, y) {
 		map.terrain[y][x] === "grass" && (x + 3 * y) % 11 === 0
 			? "flowers"
 			: "grass";
-	if (paint(ctx, "terrain", tile, p.x - 32.5, p.y - 0.5, 65, 33)) {
+	const { width, height, centerY } = mapArt.tile;
+	if (paint(ctx, "terrain", tile, p.x - width / 2, p.y + centerY - height / 2, width, height)) {
 		if (map === state && selected?.x === x && selected.y === y) {
 			polygon(
 				ctx,
@@ -315,8 +316,8 @@ function drawTile(ctx, map, x, y) {
 function drawBuilding(ctx, b) {
 	const p = iso(b.x, b.y),
 		h = b.type === "centro" ? 52 : b.type === "laboratorio" ? 43 : 35;
-	const size = b.type === "centro" ? 66 : 54;
-	if (paint(ctx, "colony", b.type, p.x - size / 2, p.y + 27 - size, size)) {
+	const size = b.type === "centro" ? mapArt.building.centerSize : mapArt.building.size;
+	if (paint(ctx, "colony", b.type, p.x - size / 2, p.y + mapArt.building.bottom - size, size)) {
 		if (b.level > 1) {
 			ctx.save();
 			ctx.fillStyle = "#442323";
@@ -403,9 +404,9 @@ function drawStructures(ctx, map) {
 			ctx,
 			"colony",
 			source.resource,
-			p.x - 21,
-			p.y - 17,
-			42,
+			p.x - mapArt.source.size / 2,
+			p.y + mapArt.source.bottom - mapArt.source.size,
+			mapArt.source.size,
 		);
 		ctx.restore();
 		if (painted) continue;
@@ -649,7 +650,7 @@ function drawCreatures() {
 		if (!c.position) continue;
 		const motion = travel.get(c.id);
 		if (motion) {
-			const pose = sampleTrail(motion.path, now - motion.start, 960);
+			const pose = sampleTrail(motion.path, now - motion.start, mapArt.walk.durationMs);
 			if (pose) {
 				groups.set(c.id, [{ ...c, position: pose, pose }]);
 				continue;
@@ -664,14 +665,16 @@ function drawCreatures() {
 	for (const group of groups.values()) {
 		const c = group.find((c) => c.id === selectedCreatureId) ?? group[0];
 		const p = iso(c.position.x, c.position.y);
+		const centerY = p.y + mapArt.creature.centerY;
+		const diameter = mapArt.creature.size;
 		creatureTargets.push({
 			x: p.x,
-			y: p.y + 7,
+			y: centerY,
 			ids: group.map((member) => member.id),
 		});
 		if (c.id === selectedCreatureId) {
 			ctx.beginPath();
-			ctx.arc(p.x, p.y + 7, 18, 0, 2 * Math.PI);
+			ctx.arc(p.x, centerY, diameter / 2 + 2, 0, 2 * Math.PI);
 			ctx.strokeStyle = "#205438";
 			ctx.lineWidth = 2;
 			ctx.stroke();
@@ -682,18 +685,18 @@ function drawCreatures() {
 			sleeping = true;
 			const breath = reducedMotion.matches ? 0 : Math.sin(now / 480 + p.x);
 			ctx.save();
-			ctx.translate(p.x, p.y + 22);
+			ctx.translate(p.x, p.y + mapArt.creature.sleepPivotY);
 			ctx.rotate(-0.16);
 			ctx.scale(1.05, 0.79 + 0.04 * breath);
-			ctx.translate(-p.x, -p.y - 22);
+			ctx.translate(-p.x, -p.y - mapArt.creature.sleepPivotY);
 		}
 		let animated = false;
 		if (c.pose && Object.hasOwn(appearances, c.species)) {
 			ctx.save();
-			ctx.translate(p.x, p.y + 7);
+			ctx.translate(p.x, centerY);
 			if (c.pose.right) ctx.scale(-1, 1);
 			// Os quadros originais têm margens maiores que os dos guerreiros.
-			const size = appearances[c.species].role === "guerreiro" ? 32 : 40;
+			const size = appearances[c.species].role === "guerreiro" ? mapArt.walk.warriorSize : mapArt.walk.size;
 			animated = paint(
 				ctx,
 				"walking",
@@ -706,12 +709,12 @@ function drawCreatures() {
 		}
 		if (
 			!animated &&
-			!paint(ctx, "creatures", c.species, p.x - 16, p.y - 9, 32)
+			!paint(ctx, "creatures", c.species, p.x - diameter / 2, centerY - diameter / 2, diameter)
 		) {
 			const meta = speciesData[c.species] || { color: "#83b99a" };
 			ctx.fillStyle = meta.color;
 			ctx.beginPath();
-			ctx.arc(p.x, p.y + 7, 10, 0, Math.PI * 2);
+			ctx.arc(p.x, centerY, 10, 0, Math.PI * 2);
 			ctx.fill();
 			ctx.font = "16px sans-serif";
 			ctx.textAlign = "center";
@@ -1827,21 +1830,6 @@ element("creature-close").onclick = () => creatureMenu.close();
 element("creature-info").ontoggle = placeCreatureMenu;
 window.addEventListener("resize", placeCreatureMenu);
 
-const activities = {
-	nesting: "No ninho",
-	mining: "Minerando",
-	depleted: "Aguardando regeneração",
-	idle: "Livre",
-	walking: "A caminho",
-	carrying: "Transportando",
-	gathering: "Coletando",
-	loading: "Carregando no depósito",
-	waiting: "Aguardando material ou espaço",
-	unloading: "Descarregando",
-	blocked: "Sem caminho",
-	resting: "Dormindo",
-	full: "Estoque cheio",
-};
 function canHaul(c) {
 	return c?.role === "trabalhador" || c?.role === "carregador";
 }
@@ -2113,6 +2101,26 @@ function showRandomFusion(odds, rules, a, b) {
 		odds.append(group);
 	}
 }
+function fusionRisk(a, b, rules) {
+	const remaining = state.creatures.filter((c) => c !== a && c !== b);
+	const warnings = [];
+	if (!remaining.length)
+		warnings.push("Restará uma única criatura. Você precisará de outra para formar um par.");
+	const score = [a, b].reduce((sum, c) => sum + rules.eggRanks.indexOf(speciesData[c.species].rarity), 0);
+	const weights = rules.fusionWeights[score];
+	for (const role of ["trabalhador", rules.breeder]) {
+		if (!role || ![a, b].some((c) => c.role === role) || remaining.some((c) => c.role === role)) continue;
+		let risk = 0;
+		for (const rarity of rules.eggRanks) {
+			if (!weights[rarity]) continue;
+			const pool = Object.keys(speciesData).filter((id) => speciesData[id].rarity === rarity);
+			const missing = pool.filter((id) => rules.fixedRoles[id] !== role).length;
+			risk += weights[rarity] * missing / pool.length;
+		}
+		if (risk > 0) warnings.push(`Chance de ficar sem ${role} após a fusão: ${percent.format(risk / rules.scale)}.`);
+	}
+	return warnings.join(" ");
+}
 function showFusion() {
 	choosePair("fusion");
 	const a = creatureSelection("fusion-a");
@@ -2133,7 +2141,8 @@ function showFusion() {
 	else odds.replaceChildren();
 	element("fusion-reason").textContent = reason;
 	const confirm = element("fusion-confirm");
-	const pair = JSON.stringify([a?.id, b?.id]);
+	const risk = valid ? fusionRisk(a, b, rules) : "";
+	const pair = JSON.stringify([a?.id, b?.id, risk]);
 	if (confirm.dataset.pair !== pair) confirm.checked = false;
 	confirm.dataset.pair = pair;
 	element("fusion-warning").hidden = !valid;
@@ -2142,7 +2151,7 @@ function showFusion() {
 		: "";
 	const identify = (c) => `${speciesData[c.species].name} #${state.creatures.indexOf(c) + 1}`;
 	element("fusion-consent").textContent = valid
-		? `Confirmo que ${identify(a)} e ${identify(b)} serão consumidos permanentemente para gerar uma única criatura.`
+		? [risk, `Confirmo que ${identify(a)} e ${identify(b)} serão consumidos permanentemente para gerar uma única criatura.`].filter(Boolean).join("\n")
 		: "";
 	element("fuse").disabled = !!reason || !confirm.checked;
 	element("fuse").textContent = `Fundir · ${price(fusionCost)}`;

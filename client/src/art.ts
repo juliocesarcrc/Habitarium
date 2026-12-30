@@ -18,12 +18,14 @@ export async function loadArt(redraw: () => void) {
 				image.naturalWidth !== sheet.columns * sheet.width ||
 				image.naturalHeight !==
 					Math.ceil(sheet.ids.length / sheet.columns) * sheet.height
-			)
+			) {
+				console.warn("Dimensões incompatíveis", key, image.naturalWidth, image.naturalHeight);
 				return;
+			}
 			images.set(key, image);
-			if (key !== "icons" && key !== "eggs") redraw();
 		}),
 	);
+	redraw();
 }
 
 function frame(sheet: Sheet, id: string) {

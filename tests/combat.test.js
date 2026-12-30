@@ -2,7 +2,42 @@ import { accountRequest } from "../dist/shared/src/protocol.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { act, newPlayer } from "../dist/server/src/game.js";
-import { expedition, team } from "../dist/server/src/combat.js";
+import { battle, expedition, team } from "../dist/server/src/combat.js";
+import { individualBonuses } from "../dist/server/src/config/individual.config.js";
+
+test("progressão de dificuldade ponderada pelos bônus dos três fundadores N1", (t) => {
+	const p = newPlayer("1", "Ana");
+	p.buildings.push({ type: "torre", level: 1, x: 0, y: 0 });
+	const ids = p.creatures.map((c) => c.id);
+	const paths = ["grove", "marsh", "ridge", "siege"];
+	// Isolate combat from route unlocks and first-win rewards.
+	p.combat.cleared = [...paths];
+	const wins = Object.fromEntries(paths.map((id) => [id, 0]));
+	const rolls = p.creatures.flatMap((c) =>
+		["hp", "attack", "armor"].map((stat) => ({ c, stat })));
+	let total = 0;
+	function visit(i, probability) {
+		if (i === rolls.length) {
+			total += probability;
+			for (const id of paths)
+				if (battle(p, id, ids).won) wins[id] += probability;
+			return;
+		}
+		const { c, stat } = rolls[i];
+		const { chance, max } = individualBonuses[stat];
+		for (let value = 0; value <= max; value++) {
+			c.ivs[stat] = value;
+			visit(i + 1, probability * (value ? chance / max : 100 - chance) / 100);
+		}
+	}
+	visit(0, 1);
+	t.diagnostic(paths.map((id) => `${id} ${(wins[id] * 100).toFixed(2)}%`).join(", "));
+	assert.ok(Math.abs(total - 1) < 1e-9);
+	assert.equal(wins.grove, total);
+	assert.ok(wins.marsh >= 0.6 && wins.marsh <= 0.8);
+	assert.ok(wins.siege >= 0.4 && wins.siege <= 0.6);
+	assert.ok(wins.ridge > 0 && wins.ridge < 0.25);
+});
 
 test("equipe própria de até três indivíduos, em ordem da colônia", () => {
 	const p = newPlayer("1", "Ana"),

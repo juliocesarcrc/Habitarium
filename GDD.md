@@ -255,7 +255,7 @@ Trabalhadores, carregadores, reprodutores e guerreiros evoluem até N3 com os me
 
 O refino consome 15 pedras, 10 águas e 8 pólens por lote. Produz um cristal, ou dois a partir do nível 3. A feira alterna madeira e pedra por dia UTC e paga um cristal e 10 XP. O servidor recusa a operação inteira se faltar espaço. O último dia resgatado, as pesquisas e as metas ficam no estado persistente da colônia.
 
-Os valores são provisórios. A simulação em tests/progression.test.js cobre uma rota até Engenharia com dez coletas manuais, um nascimento, uma fusão e uma evolução, sem depender da feira.
+Os valores são provisórios. A simulação em tests/progression.test.js cobre uma rota até Engenharia com coleta automática, um nascimento, uma fusão e uma evolução, sem depender da feira.
 
 ### Transporte de materiais
 
@@ -276,6 +276,8 @@ A equipe usa de um a três indivíduos distintos da colônia. Todas as profissõ
 O limite de dez rodadas conta como derrota se o inimigo ainda estiver vivo. A vida vale apenas para aquele encontro, sem afetar o trabalho, o transporte ou a reprodução. A resolução determinística permite testar diferentes equipes sem sorteios. Batalhas por turnos com comandos manuais ficam para avaliação futura.
 
 ### Expedições e defesa
+
+O primeiro combate ensina a formar uma equipe. O Pântano tem 108 de vida e a Defesa tem 116, para que a evolução faça diferença mesmo com bônus individuais. O trio inicial com ambos os trabalhadores N2 pode vencer todos os encontros sem bônus individuais ou espécies raras, com a torre N2 na Defesa.
 
 A primeira vitória em cada encontro concede XP e um achado permanente. O Bosque de névoa concede Resina lunar para acessar o Pântano azul. O Sal azul do pântano abre a Serra de vidro, onde se obtém o Prisma solar. A defesa voluntária contra o enxame concede Âmbar real e exige uma torre. A melhor torre dá dois pontos de proteção por nível apenas nessa defesa. Treinos contam para a missão semanal sem repetir a recompensa do encontro.
 
@@ -318,4 +320,4 @@ O estudo anterior Jardim de orvalho apresenta a colônia como um jardim em minia
 
 O [atlas da colônia](docs/sprites.html) reúne as folhas em client/assets. Quadros PNG de 192 × 192 têm margem transparente. O SVG de terreno usa quadros de 256 × 128. O catálogo client/src/sprites.ts define a ordem, a aparência padrão e as variantes permitidas. Há uma aparência por espécie nesta entrega. A prévia usa um mapa ilustrativo de 10 × 10.
 
-O recorte vetorial anterior usa losangos de 64 × 32 e centros de célula em (0, 16) a partir do vértice superior. A grade real cresce a partir de 14 × 14. Os estudos de criatura ocupam uma caixa de 32 × 32, com os pés perto da base. Ancoragem definitiva, limites e estados de animação continuam sujeitos à F09.06. O guia usa SVG para permitir ajustes de escala. A F10.02 poderá exportar imagens rasterizadas conforme a necessidade do Canvas. A F10.03 integrou as folhas ao Canvas e aos painéis. Os terrenos ocupam losangos lógicos de 64 × 32 e os indivíduos usam 32 × 32. Células compartilhadas exibem a quantidade de indivíduos com preferência visual para o selecionado. As visitas mantêm apenas os dados públicos do mapa.
+A grade começa em 14 × 14. Os losangos de 64 × 32 têm centro em (0, 16) a partir do vértice superior. A pose parada ocupa 32 × 32 e mantém o mesmo centro da caminhada em (0, 7). Células compartilhadas exibem a quantidade de indivíduos com preferência visual para o selecionado. As visitas mantêm apenas os dados públicos do mapa. O [contrato de arte e áudio](docs/recursos-visuais-e-audio.md) detalha as dimensões, âncoras e animações.

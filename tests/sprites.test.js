@@ -3,10 +3,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	sheets,
+	mapArt,
 	appearances,
 	creatureSkin,
 	spriteFrame,
 } from "../dist/client/src/sprites.js";
+import { loadArt, paint } from "../dist/client/src/art.js";
+import { sampleTrail, pickCreature } from "../dist/client/src/camera.js";
 import { SPECIES, rules } from "../dist/server/src/catalog.js";
 import { costs } from "../dist/server/src/economy.js";
 import { sources, terrainFor } from "../dist/server/src/world.js";
@@ -20,6 +23,45 @@ function png(id) {
 	assert.equal(data[25], 6, "PNG RGBA");
 	return [data.readUInt32BE(16), data.readUInt32BE(20)];
 }
+test("o centro de seleção acompanha a caminhada e a pose de repouso", () => {
+	const { creature, walk } = mapArt;
+	const group = { x: 0, y: creature.centerY, ids: ["a"] };
+	assert.equal(pickCreature([group], { x: 0, y: creature.sleepPivotY }, null), "a");
+	assert.equal(pickCreature([group], { x: creature.hitRadius + 1, y: group.y }, null), undefined);
+	const path = [{ x: 0, y: 0 }, { x: 1, y: 0 }];
+	const phases = [0, 1, 2, 3].map((i) => sampleTrail(path, i * walk.durationMs / 4, walk.durationMs).frame);
+	assert.deepEqual(phases, [0, 1, 2, 1]);
+	assert.equal(sampleTrail(path, walk.durationMs, walk.durationMs), undefined);
+});
+
+test("carrega as folhas em lote, isola falhas e reutiliza os recortes", async (t) => {
+	const original = Object.getOwnPropertyDescriptor(globalThis, "Image");
+	t.after(() => {
+		if (original) Object.defineProperty(globalThis, "Image", original);
+		else delete globalThis.Image;
+	});
+	const warnings = t.mock.method(console, "warn", () => {});
+	globalThis.Image = class {
+		async decode() {
+			const id = this.src.split("/").pop().split(".")[0];
+			if (id === "terrain") throw Error("indisponível");
+			[this.naturalWidth, this.naturalHeight] = png(id);
+			if (id === "icons") this.naturalWidth--;
+		}
+	};
+	const redraw = t.mock.fn();
+	await loadArt(redraw);
+	assert.equal(redraw.mock.callCount(), 1);
+	assert.equal(warnings.mock.callCount(), 2);
+	const ctx = { drawImage: t.mock.fn() };
+	assert.equal(paint(ctx, "terrain", "grass", 0, 0, 32), false);
+	assert.equal(paint(ctx, "icons", "agua", 0, 0, 32), false);
+	assert.equal(paint(ctx, "creatures", "bjorn", 0, 0, 32), true);
+	assert.equal(ctx.drawImage.mock.callCount(), 1);
+	const rect = spriteFrame("walking", "bjorn-0");
+	assert.ok(Object.isFrozen(rect));
+	assert.equal(spriteFrame("walking", "bjorn-0"), rect);
+});
 test("catálogo de aparências cobre as espécies e impede variantes de outra classe ou raridade", () => {
 	assert.deepEqual(
 		Object.keys(appearances).sort(),

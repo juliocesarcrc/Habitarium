@@ -1,6 +1,31 @@
 import type { Rarity } from "../../shared/src/protocol.js";
 import type { Species } from "../../server/src/catalog.js";
-import type { Role } from "../../server/src/creatures.js";
+import type { Creature, Role } from "../../server/src/creatures.js";
+
+// Logical map pixels, relative to the top vertex of the projected tile.
+export const mapArt = {
+	tile: { width: 65, height: 33, centerY: 16 },
+	building: { centerSize: 66, size: 54, bottom: 27 },
+	source: { size: 42, bottom: 25 },
+	creature: { size: 32, centerY: 7, hitRadius: 17, sleepPivotY: 22 },
+	walk: { size: 40, warriorSize: 32, durationMs: 960, frames: [0, 1, 2, 1] },
+} as const;
+
+export const activities = {
+	nesting: "No ninho",
+	mining: "Minerando",
+	depleted: "Aguardando regeneração",
+	idle: "Livre",
+	walking: "A caminho",
+	carrying: "Transportando",
+	gathering: "Coletando",
+	loading: "Carregando no depósito",
+	waiting: "Aguardando material ou espaço",
+	unloading: "Descarregando",
+	blocked: "Sem caminho",
+	resting: "Dormindo",
+	full: "Estoque cheio",
+} satisfies Record<Creature["activity"], string>;
 
 // Rows run left to right. Pixel coordinates refer to the source sheets.
 const skinIds = [
@@ -133,15 +158,19 @@ export function creatureSkin(species: Species, variant?: string) {
 	return skins.find((id) => id === variant) ?? skins[0];
 }
 
+function indexFrames({ ids, columns, width, height }: (typeof sheets)[keyof typeof sheets]) {
+	return new Map<string, Readonly<{ x: number; y: number; width: number; height: number }>>(
+		ids.map((id, index) => [id, Object.freeze({
+			x: (index % columns) * width,
+			y: Math.floor(index / columns) * height,
+			width,
+			height,
+		})]),
+	);
+}
+const frames = Object.fromEntries(
+	Object.entries(sheets).map(([name, sheet]) => [name, indexFrames(sheet)]),
+);
 export function spriteFrame(sheet: keyof typeof sheets, id: string) {
-	const { ids, columns, width, height } = sheets[sheet];
-	const keys: readonly string[] = ids;
-	const index = keys.indexOf(id);
-	if (index < 0) return undefined;
-	return {
-		x: (index % columns) * width,
-		y: Math.floor(index / columns) * height,
-		width,
-		height,
-	};
+	return frames[sheet].get(id);
 }

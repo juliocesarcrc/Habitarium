@@ -119,7 +119,7 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 
 ## Estado do desenvolvimento
 
-A revisão da interface (**F10.05**) e o mercado com anúncios temporários (**F09.07**) foram concluídos. Antes do beta, ainda faltam verificações em dispositivo móvel e rede local, revisão de balanceamento e validação dos recursos visuais e sonoros. Consulte o [roadmap](ROADMAP.md) e o [documento de design](GDD.md).
+As fases F09 e F10 estão concluídas. O próximo passo é preparar a homologação da F11. A venda de selos por dinheiro real permanece desativada. Consulte o [roadmap](ROADMAP.md), o [documento de design](GDD.md) e o [contrato de arte e áudio](docs/recursos-visuais-e-audio.md).
 
 ## Verificação local
 Execute npm run lint, npm run typecheck e npm test (inclui npm run build). npm start recompila e lê PORT do arquivo .env opcional. No PowerShell use npm.cmd. Se 3000 estiver ocupada, configure PORT=31981 no .env e abra http://127.0.0.1:31981.
@@ -260,7 +260,9 @@ Ajuste os valores em `server/src/config/mining.config.ts`. A posição preferida
 
 ### Transporte dos depósitos
 
-Com um laboratório, use **Realizar fusão** com dois indivíduos livres para gerar uma criatura aleatória. A fusão consome ambos os pais, 2 cristais e 15 de pólen. Se Aquafin for seu único reprodutor, prepare outro antes para continuar gerando ovos. Carregadores começam transportando automaticamente. A classe é permanente. Trabalhadores também podem receber a tarefa **Transportar ao centro**, com capacidade menor. Antigos carregadores passam a Cargol ou Nébul conforme a raridade, preservando identidade, genes, nível e carga.
+Com um laboratório, use **Realizar fusão** com dois indivíduos livres para gerar uma criatura aleatória. A fusão consome ambos os pais, 2 cristais e 15 de pólen. Confira o aviso antes de confirmar. Ele mostra o risco de ficar sem trabalhador ou reprodutor e avisa se restará uma única criatura. Se Aquafin for seu único reprodutor, prepare outro antes para continuar gerando ovos.
+
+Carregadores começam transportando automaticamente. A classe é permanente. Trabalhadores também podem receber a tarefa **Transportar ao centro**, com capacidade menor. Antigos carregadores passam a Cargol ou Nébul conforme a raridade, preservando identidade, genes, nível e carga.
 
 Só o centro credita materiais no saldo disponível. Clique com o botão direito no depósito ou mantenha o toque para ver os ícones e as quantidades logo abaixo do nome. O painel de criaturas também mostra os itens por depósito. Só aparecem materiais com pelo menos uma unidade. Cada depósito guarda até 100 unidades por recurso e por nível, ou 150 com Engenharia. Se a carga não couber, a criatura procura outro ponto de entrega. Mover o depósito preserva os materiais. Esvazie-o antes de remover.
 
