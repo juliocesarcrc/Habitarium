@@ -398,6 +398,10 @@ Para auditoria, consulte `SELECT * FROM seal_discrepancies;`. Se houver divergê
 
 **Antes de vender selos por dinheiro real**
 
+O [plano da F12](../ROADMAP.md#f12--venda-de-selos-por-pix-planejada-desativada) prevê Pix via Checkout Transparente do Mercado Pago. A integração comercial e a ativação foram adiadas. O módulo [pix.ts](../server/src/payments/pix.ts) define o contrato `PixProvider` e a função `pixConnections`. O jogo não registra fornecedores, expõe rotas de pagamento nem solicita credenciais.
+
+`inspect` compara uma cobrança previamente salva pelo servidor com uma consulta ao adaptador original. Uma resposta válida com estado `paid` descreve o que o provedor informou. O crédito depende das verificações transacionais da F12.05. Respostas incompatíveis resultam em `review` e erros de conexão interrompem a consulta. A criação de cobranças e a verificação de Webhooks existem somente como assinaturas de métodos. Para testar sem rede, compile e execute `node --test tests/payments.test.js`.
+
 - Separar o papel da aplicação do proprietário das tabelas e do papel de migração. Restringir privilégios, proteger credenciais, usar transporte seguro e manter cópias de auditoria fora do banco operacional.
 - Definir pacotes, preço em unidades monetárias mínimas, moeda e conta no servidor. Criar uma tabela de pedidos e uma referência única por provedor e pagamento. Não existe comando de compra de selos no protocolo atual.
 - Autenticar notificações, confirmar o pagamento com o provedor e conferir pedido, valor, moeda e destinatário. Creditar uma única vez na mesma transação da confirmação, mesmo com notificações repetidas ou fora de ordem. Ver [guia da OWASP para integração de pagamentos](https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Payment_Gateway_Integration_Cheat_Sheet.html).

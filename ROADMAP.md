@@ -272,11 +272,81 @@ Dependências: F10.
   - [ ] No beta, confrontar a simulação com o volume de compras, resgates semanais e recusas por saldo insuficiente por preço e prazo.
 - [ ] F11.05 Executar regressão final e aprovar publicação explicitamente com o usuário.
 
-**Monetização futura, fora do aceite da v0.8 por decisão do usuário**
-
-- [ ] Antes da venda de selos, separar permissões do banco, integrar um provedor com confirmação e crédito único por pagamento, definir estornos e distinguir selos pagos dos ganhos.
-
 **Aceite (v1.0):** lançamento aprovado, operação monitorada e recuperação testada.
+
+### F12 — Venda de selos por Pix (planejada, desativada)
+
+Decisão de 30/12/2026. Manter a F11 como próxima fase. A venda de selos terá autorização própria, independente da publicação do jogo. Começar no Brasil com Pix em BRL, pelo [Checkout Transparente do Mercado Pago](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-integration/websites/pix). Mostrar QR Code e Pix Copia e Cola no jogo. O jogador autoriza o pagamento no aplicativo bancário. Não usar Checkout Pro, automação de aplicativo bancário ou comprovante enviado pelo jogador para liberar selos. Cartão e saque de selos ficam fora do escopo.
+
+**F12.00 — Preparação técnica**
+
+- [x] Definir o contrato [PixProvider](server/src/payments/pix.ts) para criação, autenticação de notificações e consulta de cobranças. Conferir respostas normalizadas com dois fornecedores simulados nos [testes da camada](tests/payments.test.js). O servidor em execução não importa a camada.
+- [ ] Antes de contratar, confirmar por escrito com o provedor a elegibilidade de conta PF, da moeda virtual e do uso dos selos no mercado entre jogadores. Se necessário, avaliar conta empresarial ou outro provedor. Confirmar tarifas, limites, prazos de liberação e transferência para a conta bancária do titular. Os valores e condições comerciais da pesquisa inicial precisam de nova consulta antes da contratação.
+- [ ] Validar requisitos fiscais, privacidade, faixa etária, compras por menores, termos, suporte e política de devoluções. Preparar HTTPS, monitoramento, backups e restauração conforme F11.01–03. Exigir ambientes e credenciais separados para testes e produção.
+
+**F12.01 — Carteira e origem dos selos**
+
+- [ ] Preservar o saldo total visível e discriminar no extrato selos comprados, conquistados e recebidos em vendas. Identificar separadamente bônus, créditos administrativos e saldo legado de origem desconhecida. Migrar sem inventar procedência nem duplicar saldos. Conferir cada carteira antes e depois.
+- [ ] Definir ordem de consumo, política de transferência e rastreamento do dinheiro convertido em selos. Proposta inicial para homologação: aceitar selos pagos em expansões e bloquear seu uso no mercado até validar o tratamento de fraudes e devoluções. Proibir saque, conversão em dinheiro e transferências diretas. Medir o efeito na economia antes de liberar novas formas de gasto.
+- [ ] Separar permissões de migração, aplicação, processamento financeiro e auditoria. Proteger o histórico imutável e manter cópia externa. Preservar a conciliação de `seal_ledger` com `exchange.seals` e a verificação de `seal_discrepancies`. Reservar novos tipos de lançamento para recarga e reversão. Hoje `purchase` e `sale` identificam compras e vendas de ovos.
+
+**F12.02 — Catálogo de pacotes**
+
+- [ ] Criar `server/src/config/payments.config.ts` com versão, código estável, nome, preço inteiro em centavos, BRL, quantidade, bônus, vigência e disponibilidade. Validar limites e duplicidades. O cliente envia apenas o código do pacote e uma chave de repetição da tentativa. O servidor identifica conta e colônia pela sessão autenticada e calcula os valores. Convidados não compram.
+- [ ] Aprovar preço e bônus após simular o efeito no mercado e nas expansões. Os exemplos abaixo são hipóteses de teste, sem oferta vigente.
+
+| Pacote | Selos | Bônus | Total | Preço proposto |
+| --- | ---: | ---: | ---: | ---: |
+| Iniciante | 10 | 0 | 10 | R$ 4,90 |
+| Explorador | 20 | 2 | 22 | R$ 9,90 |
+| Aventureiro | 40 | 6 | 46 | R$ 19,90 |
+| Guardião | 100 | 20 | 120 | R$ 49,90 |
+| Lendário | 200 | 50 | 250 | R$ 99,90 |
+
+**F12.03 — Pedidos e persistência**
+
+- [ ] Gravar pedido antes da chamada externa. Fixar ID interno, titular, colônia, versão e cópia do pacote, preço, moeda, conexão, recebedor, ambiente e horários do servidor. Manter tentativas de cobrança e eventos separados do pedido. Uma alteração de catálogo não muda pedidos existentes.
+- [ ] Aplicar unicidade por conta e chave da tentativa, por conexão e ID de pagamento e por pedido creditado. Repetição com parâmetros diferentes deve falhar. Tratar dois pagamentos aprovados do mesmo pedido como exceção financeira com revisão e devolução do excedente.
+- [ ] Distinguir pedido, estado do pagamento e entrega. Registrar criação, pendência, aprovação, expiração, cancelamento, crédito, devolução parcial ou integral, contestação e revisão. Conservar histórico de transições. Reabrir a consulta de pedidos interrompidos sem gerar nova cobrança automaticamente.
+
+**F12.04 — Primeiro adaptador e troca de fornecedor**
+
+- [ ] Implementar Mercado Pago em sandbox. O adaptador traduz IDs, estados, erros, assinaturas e valores para o contrato interno. Associar a referência externa ao pedido. Criar cobranças com chave de idempotência estável por tentativa e retornar código Pix, vencimento e identificador. Conferir o valor do QR Code contra a cobrança e evitar registrar o código em logs.
+- [ ] Uma conexão identifica permanentemente fornecedor, ambiente e recebedor. Escolher a conexão ativa apenas para novos pedidos. Manter as anteriores para consulta, eventos, conciliação e estornos. Rotacionar segredos sem trocar a identidade. Perante indisponibilidade, consultar a tentativa original antes de repetir. Nunca criar automaticamente cobrança em outro fornecedor.
+- [ ] Para substituir o fornecedor, aprovar um novo adaptador na mesma suíte de contrato, testar a migração gradual de novos pedidos e ensaiar reversão mantendo os pedidos antigos consultáveis. Credenciais ficam no servidor e os nomes das variáveis serão registrados em `.env.example` sem valores reais.
+
+**F12.05 — Notificações, crédito e conciliação**
+
+- [ ] Receber Webhooks por HTTPS. Limitar tamanho e frequência, validar assinatura e atualidade conforme o provedor, preservar corpo e parâmetros necessários à validação. Persistir eventos autenticados antes de responder, deduplicar e processar em fila durável. Não usar o redirecionamento do navegador como confirmação. Seguir o [guia de integração da OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Payment_Gateway_Integration_Cheat_Sheet.html).
+- [ ] Consultar a API oficial fora da transação do banco. Conferir conexão, ambiente, recebedor, referência, pagamento, método, BRL, preço integral, situação e devoluções. Divergências vão para revisão. Eventos repetidos, atrasados ou fora de ordem não podem duplicar créditos nem desfazer um estorno.
+- [ ] Na mesma transação, bloquear pedido e carteira em ordem consistente, conferir novamente elegibilidade e unicidade, lançar crédito e bônus, atualizar saldo e revisão da colônia, marcar entrega e registrar notificação pós-confirmação. Garantir recuperação após falha, inclusive com várias instâncias. Atualizar sessões por WebSocket e entregar também ao titular offline.
+- [ ] Conciliar periodicamente pagamentos pendentes, aprovados sem entrega, devoluções e extratos. Distribuir lotes entre processos com bloqueios de curta duração, retentativas espaçadas, limites e fila de revisão. Indexar conexão, ID externo, situação e próxima consulta. Alertar sobre filas atrasadas, divergências, indisponibilidade e falhas de assinatura.
+
+**F12.06 — Estornos e prevenção de abuso**
+
+- [ ] Definir regras para pagamento tardio, devolução parcial, bônus, arredondamento, contestação, expansão já realizada e selos gastos ou transferidos. Registrar lançamentos compensatórios únicos, vinculados à operação original. Não apagar histórico, produzir saldo negativo silenciosamente ou debitar terceiros automaticamente.
+- [ ] Definir limites por conta e período, revisão de transações atípicas e procedimento de suporte para casos sem saldo suficiente. Separar reembolso financeiro de reversão de selos e conciliar ambos. Registrar decisões e responsáveis.
+
+**F12.07 — Loja integrada ao jogo**
+
+- [ ] Exibir pacotes em cards com preço, total e bônus, confirmação dentro do jogo e estado de processamento. Oferecer QR Code e botão Copiar código Pix, contagem baseada no vencimento do provedor, status acessível, histórico e retomada no celular após alternar aplicativos.
+- [ ] Diferenciar fechar o painel de cancelar a cobrança. Mostrar pendência, expiração, falha, revisão, devolução e confirmação de crédito. Não exibir sucesso antes da gravação. Impedir cliques duplicados e explicar quando um pagamento continua pendente após fechar a loja.
+
+**F12.08 — Administração financeira**
+
+- [ ] Permissão financeira específica, busca por conta, pedido e ID externo, histórico, pendências, pagamentos, devoluções, alertas, taxas e totais brutos e líquidos por dia, mês e ano. Separar sandbox e produção. Ocultar dados sensíveis e registrar ações administrativas com motivo e identificador de auditoria.
+- [ ] Permitir nova consulta ao provedor e revisão controlada. Nenhum botão de aprovação manual deve simular pagamento ou substituir uma consulta válida. Manter presentes administrativos fora do faturamento.
+
+**F12.09 — Critérios de homologação**
+
+- [ ] Testar em sandbox sucesso, expiração, cancelamento, pagamento tardio, assinatura inválida, valor e recebedor divergentes, acesso a pedido alheio, reenvio simultâneo, dois pagamentos, perda de evento, queda antes e depois do crédito, restauração de backup, jogador offline, estornos e troca de fornecedor com pedidos pendentes.
+- [ ] Demonstrar um único crédito por pedido e pagamento, nenhuma entrega por dados do navegador, nenhum débito indevido e nenhuma divergência de carteira. Medir latência, fila, recuperação e carga. Verificar fluxo em computador e celular.
+
+**F12.10 — Ativação opcional**
+
+- [ ] Obter aprovação explícita para vender em produção. Iniciar com limites e monitoramento. Testar a suspensão imediata de novas cobranças sem desligar confirmação, suporte, conciliação ou estornos de pedidos anteriores.
+
+**Aceite da F12** — Crédito auditável e único, reconciliação financeira, troca de fornecedor validada e proteção de compras anteriores. A preparação técnica não autoriza receber dinheiro real.
 
 ## 5. Invariantes técnicas
 - Servidor é a fonte de verdade; cliente envia intenções, não resultados.
@@ -1109,6 +1179,11 @@ O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruç�
 - [x] Consolidados tamanhos, âncoras, sequência de caminhada e nomes de atividades. Os recortes são reutilizados e o carregamento das folhas solicita uma atualização do mapa por lote. Conferidos os 23 retratos, 69 quadros de movimento e o isolamento de falhas.
 - [x] O responsável confirmou autorização de uso e distribuição de Bosque dos Pequenos e das artes fornecidas. Registradas as origens e a licença de Nunito. Medidas e escuta da transição constam no [contrato de arte e áudio](docs/recursos-visuais-e-audio.md).
 - [x] Lint, tipos, build e 142 testes passaram, sem omissões, com PostgreSQL em esquemas isolados. No Edge, o cliente com dados simulados mostrou os riscos de fusão e desmarcou a confirmação ao trocar os pais. F09.01 a F09.07 concluídas. Nenhuma publicação efetuada.
+
+#### 30/12/2026 — F12.00, preparação para Pix
+
+- [x] A pedido do usuário, detalhada a F12 com Mercado Pago Checkout Transparente como primeiro fornecedor proposto e venda desativada. Implementados o contrato de adaptador e a comparação de consultas com pedidos no servidor, sem conectar o módulo ao jogo.
+- [x] Build, lint, tipos e três testes com adaptadores simulados passaram. Sem chamadas financeiras, migração, credenciais, cobrança, integração em sandbox ou alteração de saldo. A próxima fase continua sendo F11.01.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.
