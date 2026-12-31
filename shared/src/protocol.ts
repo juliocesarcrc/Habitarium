@@ -158,7 +158,13 @@ const socialCommand = z.discriminatedUnion("kind", [
 	z.strictObject({ kind: z.literal("read"), through: z.uuid() }),
 ]);
 export type SocialCommand = z.infer<typeof socialCommand>;
+const email = z.string().trim().max(254).toLowerCase().pipe(z.email());
+const linkToken = z.string().regex(/^[a-f0-9]{64}$/);
 export const accountRequest = z.discriminatedUnion("type", [
+	z.strictObject({ v, type: z.literal("setEmail"), email, password: z.string().min(12).max(128) }),
+	z.strictObject({ v, type: z.literal("verifyEmail"), token: linkToken }),
+	z.strictObject({ v, type: z.literal("forgotPassword"), email }),
+	z.strictObject({ v, type: z.literal("resetPassword"), token: linkToken, password: z.string().min(12).max(128) }),
 	z.strictObject({ v, type: z.literal("ranking") }),
 	z.strictObject({
 		v,

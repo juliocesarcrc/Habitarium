@@ -10,11 +10,17 @@
     "lint": "biome lint server/src shared/src client/src tests scripts",
     "homolog:setup": "npm run build && node scripts/homolog.mjs setup",
     "homolog": "npm run homolog:setup && node scripts/homolog.mjs serve",
+    "homolog:https": "npm run homolog:setup && node scripts/homolog.mjs serve-https",
     "homolog:backup": "node scripts/homolog.mjs backup",
     "homolog:check": "node scripts/check-homolog.mjs",
+    "homolog:docker:monitor": "node scripts/monitor-docker.mjs",
     "homolog:verify-backup": "node scripts/homolog.mjs verify-backup",
     "homolog:admin": "node scripts/homolog.mjs admin",
     "homolog:docker:config": "node scripts/homolog.mjs docker-config",
+    "homolog:docker": "node scripts/docker.mjs up",
+    "homolog:docker:admin": "node scripts/docker.mjs admin",
+    "homolog:docker:stop": "node scripts/docker.mjs stop",
+    "homolog:docker:validate": "node scripts/docker.mjs validate",
     "homolog:db:stop": "node scripts/homolog.mjs stop",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test tests/*.test.js",
@@ -22,6 +28,7 @@
     "migrate": "npm run build && node --env-file-if-exists=.env dist/server/src/migrate.js"
   },
   "dependencies": {
+    "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "ws": "^8.18.0",
     "zod": "^4.6.7"
@@ -29,6 +36,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
     "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.2",
     "typescript": "5.9"

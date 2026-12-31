@@ -55,7 +55,7 @@ function derive(password: string, salt: string) {
 }
 const attempts = new Map<string, number[]>();
 let hashing = 0;
-function limit(key: string, max: number) {
+export function limit(key: string, max: number) {
 	const now = Date.now();
 	const recent = (attempts.get(key) ?? []).filter((time) => time > now - 60000);
 	if (recent.length >= max) throw new Refusal("RATE_LIMIT");
@@ -67,6 +67,19 @@ setInterval(() => {
 }, 60000).unref();
 export function digest(token: string) {
 	return createHash("sha256").update(token).digest();
+}
+export async function passwordHash(password: string, previous?: string) {
+	if (hashing >= 2) throw new Refusal("RATE_LIMIT");
+	hashing++;
+	try {
+		const salt = previous?.split("$")[1] ?? randomBytes(16).toString("hex");
+		const hash = ["scrypt-v1", salt, (await derive(password, salt)).toString("hex")].join("$");
+		if (previous && !timingSafeEqual(Buffer.from(hash), Buffer.from(previous)))
+			throw new Refusal("AUTH_FAILED");
+		return hash;
+	} finally {
+		hashing--;
+	}
 }
 export async function authenticate(
 	type: "register" | "login",
@@ -123,10 +136,10 @@ export async function authenticate(
 				);
 				await saveResources(db, cid, resources);
 			}
-			// Serialize login with moderation so a concurrent ban cannot leave a live token.
+			// Recheck the password under lock in case a reset completed during scrypt.
 			const active = await db.query(
-				"SELECT id FROM accounts WHERE id=$1 AND NOT banned AND (suspended_until IS NULL OR suspended_until<=clock_timestamp()) FOR SHARE",
-				[id],
+				"SELECT id FROM accounts WHERE id=$1 AND ($2::text IS NULL OR password_hash=$2) AND NOT banned AND (suspended_until IS NULL OR suspended_until<=clock_timestamp()) FOR SHARE",
+				[id, account?.password_hash ?? null],
 			);
 			if (!active.rowCount) throw new Refusal("AUTH_FAILED");
 			const token = randomBytes(32).toString("hex");

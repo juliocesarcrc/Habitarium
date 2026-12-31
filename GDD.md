@@ -108,6 +108,7 @@ Incluído:
 - Laboratório, fusão aleatória, ninho, mochila, incubação e bestiário.
 - Servidor multiplayer com presença e estado compartilhado.
 - Salvamento transacional com PostgreSQL em modo de contas.
+- Na homologação Docker, contas novas e existentes podem confirmar um endereço de teste depois de entrar e usá-lo para redefinir a senha. A troca mantém a colônia e exige novo login.
 
 Fora do primeiro MVP:
 - Combate completo.

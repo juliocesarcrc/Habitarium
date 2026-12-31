@@ -1,0 +1,6 @@
+services:
+  game:
+    environment:
+      HOMOLOG_LAN_IP: ${HOMOLOG_LAN_IP:?Informe o IPv4 privado do computador}
+    ports:
+      - "${HOMOLOG_LAN_IP:?Informe o IPv4 privado do computador}:3002:3002"

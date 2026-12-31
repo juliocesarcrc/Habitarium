@@ -266,6 +266,17 @@ Revisão da interface aprovada na F10.05. A F09.06 consolidou as dimensões e â
 ### F11 — Beta e lançamento (P4)
 Dependências: F10.
 - [ ] F11.01 Preparar ambiente de homologação, HTTPS, domínio, segredos e monitoramento.
+  - [x] Validar PostgreSQL isolado, HTTPS e WSS locais, prontidão e recusa de origem HTTP no WSS.
+  - [x] Preparar inicialização e parada pelo Compose, verificar isolamento de portas e credenciais e integrar a checagem à CI.
+  - [x] Confirmar build, migrações, prontidão e persistência em contêineres Linux.
+  - [x] Documentar a operação do Docker e disponibilizar comandos de administração específicos para o banco de homologação em contêiner.
+  - [x] Separar o painel administrativo da homologação Docker na porta local 3003.
+  - [x] Habilitar publicação opcional do jogo na rede privada com validação de endereço e origem WebSocket.
+  - [x] Monitorar jogo, servidor, prontidão, painel e WebSocket fora dos contêineres com avisos locais de queda e recuperação.
+  - [x] Isolar as credenciais da homologação Docker em arquivos somente leitura por serviço e detectar divergências.
+  - [x] Permitir cadastro e confirmação de e-mail e recuperação de senha no Docker com caixa local.
+  - [ ] Antes do beta externo, substituir a caixa compartilhada por entrega privada e validar o fluxo com HTTPS e WSS.
+  - [ ] Configurar domínio, certificado de implantação, gestão e rotação de segredos de produção e alertas externos antes da publicação.
 - [ ] F11.02 Validar backups, restauração, migrações e rollback.
 - [ ] F11.03 Preparar privacidade, termos, suporte e moderação.
 - [ ] F11.04 Realizar beta fechado, coletar métricas e corrigir problemas.
@@ -1184,6 +1195,60 @@ O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruç�
 
 - [x] A pedido do usuário, detalhada a F12 com Mercado Pago Checkout Transparente como primeiro fornecedor proposto e venda desativada. Implementados o contrato de adaptador e a comparação de consultas com pedidos no servidor, sem conectar o módulo ao jogo.
 - [x] Build, lint, tipos e três testes com adaptadores simulados passaram. Sem chamadas financeiras, migração, credenciais, cobrança, integração em sandbox ou alteração de saldo. A próxima fase continua sendo F11.01.
+
+#### 30/12/2026 — Atualização do banco e inicialização local
+
+- [x] Build concluído e migrações 003 a 005 aplicadas no Habitarium. Confirmados os cinco registros de migração e a consulta à tabela de colônias. A rota de prontidão é exclusiva da homologação.
+- [x] Servidor iniciado na porta 3000, que estava livre. Página inicial com HTTP 200 via loopback e IP da rede no próprio servidor.
+
+#### 30/12/2026 — F11.01, homologação local e Docker
+
+- [x] Aplicadas cinco migrações no PostgreSQL isolado em 55432. Certificado temporário para localhost, HTTPS, prontidão, rejeição de origem HTTP e conexão WSS com contas verificados na porta 3001. Build com tipos e lint dos arquivos alterados passaram.
+- [x] A pedido do usuário, priorizada a subida pelo Docker. Adicionados comandos npm e verificação no fluxo de CI. Compose validado com porta 3002 em loopback, banco sem porta publicada, migração anterior ao jogo e credencial restrita na aplicação.
+- A primeira tentativa parou antes do build da imagem. O bloqueio foi resolvido após a habilitação da virtualização. CI remota e publicação não executadas.
+
+#### 30/12/2026 — F11.01, validação do Docker Desktop com WSL 2
+
+- [x] Build Linux e cinco migrações concluídos. HTTP, prontidão do PostgreSQL e WebSocket em modo de contas passaram em 127.0.0.1 na porta 3002 antes e depois da recriação dos contêineres.
+- [x] O volume preservou os nomes e horários das cinco migrações. A segunda execução aplicou zero migrações. Homologação mantida ativa com banco separado do desenvolvimento.
+
+#### 30/12/2026 — F11.01, guia de operação do Docker
+
+- [x] Publicado no repositório o [guia Docker](docs/DOCKER.md) com início, atualização, parada, permissões, logs, diagnóstico e exportação. O novo comando `homolog:docker:admin` usa o serviço de manutenção para conceder e revogar permissões. A restrição de loopback do painel foi preservada.
+- [x] Build da imagem com TypeScript, lint dos scripts e conferência dos nomes dos comandos passaram. A consulta retornou zero administradores e o utilitário recusou uma operação inválida. Nenhuma conta teve permissões alteradas. Concessão e revogação reais, exportação e restauração não foram testadas neste incremento.
+
+#### 30/12/2026 — F11.01, painel local separado no Docker
+
+- [x] A pedido do usuário, o Compose publica a administração em 127.0.0.1 na porta 3003. O jogo segue na 3002. Cookie próprio, validação de host e origem, retorno ao jogo e guia atualizados.
+- [x] Build, tipos e teste administrativo em esquema isolado passaram. Docker atualizado com volume preservado. Verificados página, CSS e JavaScript, recusa de host inválido e de rotas administrativas na 3002 (404), origem do jogo (403), ausência de sessão (401), prontidão e WebSocket. Nenhum privilégio concedido no Docker.
+
+#### 30/12/2026 — F11.01, monitoramento do Docker pelo computador local
+
+- [x] Adicionado `npm run homolog:docker:monitor` com consulta única opcional, resumo periódico, alerta após duas falhas consecutivas por serviço e aviso de recuperação. O monitor funciona enquanto o processo estiver aberto e não envia informações externas.
+- [x] Consulta única passou nas cinco verificações da homologação ativa. Dois testes simulados cobriram falha de resposta, indisponibilidade transitória, deduplicação e recuperação independente. Nenhuma interrupção provocada nos contêineres. Domínio, certificado de implantação, gestão de segredos e alertas externos seguem pendentes.
+
+#### 30/12/2026 — F11.01, credenciais por serviço no Docker
+
+- [x] A primeira tentativa com segredos originados em variáveis foi recusada pelo Compose em serviços somente leitura. Mantida essa proteção com arquivos gerados em pasta ignorada pelo Git. O guia documenta os arquivos em texto simples no computador e a recuperação em caso de divergência.
+- [x] Build Docker com TypeScript, lint e teste isolado de reaproveitamento e recusa de credenciais divergentes ou ausentes passaram. Contêineres atualizados com o volume e senhas existentes, zero migrações pendentes. Conferidas montagens somente leitura por serviço e ausência das senhas nas variáveis de configuração dos contêineres. Painel, jogo, WebSocket e as cinco verificações do monitor passaram.
+
+#### 30/12/2026 — Recuperação de senha na homologação Docker
+
+- [x] A pedido do usuário, priorizados o cadastro e a confirmação de e-mail, com Mailpit local na porta 8025 e endereços de teste. Aplicada a migração 006 na homologação Docker. Contas anteriores mantêm o acesso e podem confirmar e-mail depois de entrar. Nenhum envio externo.
+- [x] Links de uso único por 15 minutos, limite de tentativas e reenvio, resposta genérica ao pedido, troca de senha e revogação de sessões do jogo e do painel. O login confere o hash novamente sob bloqueio para evitar validar uma senha alterada durante a autenticação.
+- [x] Build e lint passaram. Em Docker descartável, cadastro, senha incorreta, entrega, confirmação, reutilização, redefinições concorrentes e novo login verificados. Teste PostgreSQL isolado confirmou expiração e revogação das duas sessões. Edge em 390 × 844 verificou o diálogo, a remoção do token da barra de endereço, senhas divergentes e link inválido. Caixa principal retornou HTTP 200. Entrega real e beta externo seguem pendentes.
+
+#### 30/12/2026 — F11.01, acesso ao jogo Docker pela rede privada
+
+- [x] A pedido do usuário, configurado o IP privado adicional na porta 3002 via arquivo complementar do Compose. O jogo continua respondendo em loopback. Painel e Mailpit seguem publicados apenas localmente e o banco sem porta publicada.
+- [x] Build Docker e verificações no computador servidor passaram. HTTP e WebSocket disponíveis nos dois endereços, origem divergente recusada, painel indisponível pela porta do jogo e fluxo de e-mail de teste desativado no endereço de rede. Teste em segundo dispositivo pendente.
+
+- [x] Lint passou. Confirmada a regra de entrada ativa Minimun-Homolog-LAN-3002 no Windows, limitada ao processo do Docker, Ethernet privada, TCP 3002, IP local 10.1.1.196 e origens 10.1.1.0/24.
+
+#### 30/12/2026 — Recuperação de senha pela rede local
+
+- [x] Confirmado que os arquivos de login eram idênticos. A opção dependia da permissão local do Mailpit. Separado o pedido de recuperação pela rede do acesso à caixa e da conclusão pelo computador.
+- [x] Build Docker, lint e verificações HTTP e WebSocket passaram. Edge com toque em 390 × 844 confirmou o botão nos dois endereços, resposta genérica ao pedido pela rede com endereço fictício e link do Mailpit visível apenas no acesso local. Sem teste em celular físico.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

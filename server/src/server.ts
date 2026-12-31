@@ -3,10 +3,11 @@ import { snapshotPlayer } from "./world.js";
 import { pool } from "./accounts.js";
 import { attachAccounts } from "./accountSockets.js";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs";
+import { readFile, readFileSync } from "node:fs";
+import { createServer as createSecureServer } from "node:https";
 import { BlockList, isIPv4 } from "node:net";
 import { networkInterfaces } from "node:os";
-import { createServer } from "node:http";
+import { createServer, type RequestListener } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 import { request, motionMs } from "../../shared/src/protocol.js";
 import { send, rateWindow, maxPayload } from "./transport.js";
@@ -40,14 +41,36 @@ const files = new Map(
 );
 const stage = process.env.MINIMUN_STAGE;
 const container = stage === "docker";
+const dockerIP = container ? process.env.HOMOLOG_LAN_IP : undefined;
+if (dockerIP && (!isIPv4(dockerIP) || !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(dockerIP)))
+	throw Error("HOMOLOG_LAN_IP inválido");
 if (stage && (!["local", "docker"].includes(stage) || !pool ||
 	process.env.PORT !== (container ? "3002" : "3001") || process.env.LAN_IP))
 	throw Error("Configuração de homologação inválida.");
 function stageLog(event: string, details = {}) {
 	console.log(JSON.stringify({ time: new Date().toISOString(), stage, event, ...details }));
 }
-const server = createServer((req, res) => {
+const tls = process.env.HOMOLOG_TLS === "1";
+if (tls && stage !== "local") throw Error("TLS de teste exige homologação local.");
+const server = tls
+	? createSecureServer({
+			key: readFileSync(".homolog/localhost.key"),
+			cert: readFileSync(".homolog/localhost.crt"),
+		})
+	: createServer();
+const handleRequest: RequestListener = (req, res) => {
 	const path = req.url?.split("?")[0] ?? "";
+	const adminPath = path === "/admin" || path.startsWith("/admin/");
+	if (container && req.socket.localPort === 3003) {
+		// Compose publishes this listener only on the host's IPv4 loopback.
+		if (!["localhost:3003", "127.0.0.1:3003"].includes(req.headers.host ?? ""))
+			return res.writeHead(404).end();
+		if (path === "/" && req.method === "GET")
+			return res.writeHead(302, { Location: "/admin" }).end();
+		if (!adminPath) return res.writeHead(404).end();
+	} else if (adminPath && (container || !adminHost(req))) {
+		return res.writeHead(404).end();
+	}
 	if (stage) {
 		res.setHeader("X-Minimun-Environment", "homolog");
 		res.setHeader("X-Robots-Tag", "noindex");
@@ -66,8 +89,7 @@ const server = createServer((req, res) => {
 				});
 		}
 	}
-	if (path.startsWith("/admin")) {
-		if (!adminHost(req)) return res.writeHead(404).end();
+	if (adminPath) {
 		res.setHeader("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'");
 		res.setHeader("Referrer-Policy", "no-referrer");
 		if (req.method !== "GET") return void adminApi(req, res);
@@ -101,7 +123,13 @@ const server = createServer((req, res) => {
 				? data.toString("utf8").replace("<title>", "<title>[Homologação] ")
 				: data);
 	});
-});
+};
+server.on("request", handleRequest);
+if (container) {
+	createServer(handleRequest).listen(3003, "0.0.0.0", () => {
+		stageLog("admin_listening", { port: 3003 });
+	});
+}
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(port) || port < 0 || port > 65535)
 	throw Error("PORT inválida");
@@ -148,12 +176,12 @@ const wss = new WebSocketServer({
 		const host = req.headers.host;
 		const { localAddress, localPort } = req.socket;
 		const suffix = localPort === 80 ? "" : `:${localPort}`;
-		const names =
-			container || localAddress === "127.0.0.1" ? ["localhost", "127.0.0.1"] : [lanIP];
+		const names = container || localAddress === "127.0.0.1"
+			? ["localhost", "127.0.0.1", dockerIP] : [lanIP];
 		return (
 			names.some((name) => name && host === name + suffix) &&
-			(req.headers.origin === undefined ||
-				req.headers.origin === `http://${host}`)
+			((!tls && !(dockerIP && host === dockerIP + suffix) && req.headers.origin === undefined) ||
+				req.headers.origin === `${tls ? "https" : "http"}://${host}`)
 		);
 	},
 });
@@ -310,7 +338,7 @@ server.listen(port, allowLAN || container ? "0.0.0.0" : "127.0.0.1", () => {
 	const address = server.address();
 	if (address && typeof address === "object") {
 		if (stage) {
-			stageLog("listening", { port: address.port });
+			stageLog("listening", { port: address.port, tls });
 			setInterval(() => stageLog("heartbeat", {
 				connections: wss.clients.size,
 				rssBytes: process.memoryUsage().rss,

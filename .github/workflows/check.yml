@@ -14,3 +14,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run homolog:docker
+      - run: npm run homolog:docker:stop
+        if: always() && hashFiles('.env.homolog.docker') != ''

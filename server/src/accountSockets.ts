@@ -5,6 +5,7 @@ import type { WebSocket, WebSocketServer } from "ws";
 import type { z } from "zod";
 import { accountRequest, motionMs } from "../../shared/src/protocol.js";
 import { send, rateWindow } from "./transport.js";
+import { localMail, recover } from "./recovery.js";
 import {
 	socialAction,
 	contacts,
@@ -24,6 +25,10 @@ import {
 } from "./accounts.js";
 import { cycleMs, SPECIES, type Player } from "./game.js";
 const errors: Record<string, string> = {
+	MAIL_OFF: "Recuperação indisponível neste ambiente.",
+	MAIL_FAILED: "Falha no envio. Confira a caixa de testes e tente novamente.",
+	TEST_EMAIL: "Use um e-mail de teste, como jogador@minimun.test.",
+	INVALID_LINK: "Link inválido, expirado ou já utilizado. Confira o endereço e solicite outro link.",
 	FORBIDDEN: "Visita sem autorização válida.",
 	AUTH_FAILED:
 		"N\u00e3o foi poss\u00edvel entrar ou cadastrar com esses dados.",
@@ -87,7 +92,10 @@ export function attachAccounts(wss: WebSocketServer) {
 			send(ws, { type: "world", world: world(entry.player.id) });
 	}
 	wss.on("connection", (ws, req) => {
-		send(ws, { type: "mode", accounts: true });
+		const mailEnabled = localMail && ["127.0.0.1:3002", "localhost:3002"].includes(req.headers.host ?? "");
+		const canRequestReset = mailEnabled || (localMail && !!process.env.HOMOLOG_LAN_IP &&
+			req.headers.host === `${process.env.HOMOLOG_LAN_IP}:3002`);
+		send(ws, { type: "mode", accounts: true, localMail: mailEnabled, canRequestReset });
 		const inbox: ChatLine[] = [];
 		let page: number | undefined;
 		let seen = -1;
@@ -129,6 +137,14 @@ export function attachAccounts(wss: WebSocketServer) {
 			busy = true;
 			try {
 				const current = clients.get(ws);
+				if (msg?.type === "setEmail" || msg?.type === "verifyEmail" ||
+					msg?.type === "forgotPassword" || msg?.type === "resetPassword") {
+					if (msg.type === "forgotPassword" ? !canRequestReset : !mailEnabled)
+						throw new Refusal("MAIL_OFF");
+					const message = await recover(msg, req.socket.remoteAddress ?? "local", current?.token);
+					send(ws, { type: "mailResult", message, operation: msg.type });
+					return;
+				}
 				let token = current?.token;
 				let incremental = current?.incremental ?? false;
 				if (

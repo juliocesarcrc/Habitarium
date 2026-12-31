@@ -1,4 +1,7 @@
 const el = (id) => document.getElementById(id);
+if (location.port === "3003" && document.title.startsWith("[Homologação]")) {
+	document.querySelector('nav a[href="/"]').href = `http://${location.hostname}:3002/`;
+}
 const actions = {
 	seals: "Conceder selos",
 	egg: "Conceder ovos",

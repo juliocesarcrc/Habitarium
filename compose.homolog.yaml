@@ -1,11 +1,20 @@
 name: minimun-homolog
 services:
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_MAX_MESSAGES: "100"
+      MP_MAX_AGE: "1h"
   db:
     image: postgres:17
     environment:
       POSTGRES_USER: homolog_owner
       POSTGRES_DB: minimun_homolog
-      POSTGRES_PASSWORD: ${HOMOLOG_OWNER_PASSWORD:?Gere as credenciais de homologação}
+      POSTGRES_PASSWORD_FILE: /run/secrets/homolog_owner
+    secrets:
+      - homolog_owner
     volumes:
       - homolog_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,10 +25,14 @@ services:
   migrate:
     image: minimun-homolog:local
     build: .
+    pull_policy: never
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
     command: ["node", "scripts/homolog.mjs", "docker-setup"]
-    environment:
-      HOMOLOG_OWNER_PASSWORD: ${HOMOLOG_OWNER_PASSWORD:?Gere as credenciais de homologação}
-      HOMOLOG_APP_PASSWORD: ${HOMOLOG_APP_PASSWORD:?Gere as credenciais de homologação}
+    secrets:
+      - homolog_owner
+      - homolog_app
     depends_on:
       db:
         condition: service_healthy
@@ -29,17 +42,26 @@ services:
     read_only: true
     security_opt:
       - no-new-privileges:true
-    environment:
-      HOMOLOG_APP_PASSWORD: ${HOMOLOG_APP_PASSWORD:?Gere as credenciais de homologação}
+    secrets:
+      - homolog_app
     ports:
       - "127.0.0.1:3002:3002"
+      - "127.0.0.1:3003:3003"
     depends_on:
+      mail:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health/ready').then(r=>process.exit(r.ok?0:1))"]
       interval: 15s
+      start_period: 10s
       timeout: 6s
       retries: 4
 volumes:
   homolog_data:
+secrets:
+  homolog_owner:
+    file: ./.homolog/docker-secrets/homolog_owner
+  homolog_app:
+    file: ./.homolog/docker-secrets/homolog_app

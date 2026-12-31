@@ -326,9 +326,10 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse) {
 	}
 	try {
 		if (!pool) throw new Failure(503, "O painel exige PostgreSQL.");
+		const secure = "encrypted" in req.socket && req.socket.encrypted === true;
 		if (
 			req.method !== "POST" ||
-			req.headers.origin !== `http://${req.headers.host}` ||
+			req.headers.origin !== `${secure ? "https" : "http"}://${req.headers.host}` ||
 			req.headers["content-type"] !== "application/json"
 		)
 			throw new Failure(403, "Origem inválida.");
@@ -339,9 +340,11 @@ export async function adminApi(req: IncomingMessage, res: ServerResponse) {
 			if (body.length > 4096) throw new Failure(413, "Pedido muito grande.");
 		}
 		const data = JSON.parse(body);
-		const cookie = "; Path=/admin; HttpOnly; SameSite=Strict";
+		const cookie = `; Path=/admin; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`;
 		// Cookies are shared across ports on the same host.
-		const cookieName = process.env.MINIMUN_STAGE ? "minimun_homolog_admin" : "minimun_admin";
+		const cookieName = process.env.MINIMUN_STAGE === "docker"
+			? "minimun_docker_admin"
+			: process.env.MINIMUN_STAGE ? "minimun_homolog_admin" : "minimun_admin";
 		if (req.url === "/admin/login") {
 			const credentials = login.parse(data);
 			const token = await authenticate(

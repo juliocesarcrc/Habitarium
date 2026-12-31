@@ -21,6 +21,25 @@ O [GDD](../GDD.md) registra o desenho do jogo e decisões de versões anteriores
 <a id="1-ambiente"></a>
 ## 1. Ambiente
 
+Na homologação Docker, a opção [HOMOLOG_LAN_IP](DOCKER.md#acesso-pela-rede-local) publica apenas o jogo em um IPv4 privado adicional. O WebSocket pelo IP exige origem HTTP correspondente, com a porta 3002. O acesso à caixa de testes continua local.
+
+A [recuperação por e-mail](DOCKER.md#e-mail-e-recuperação-de-senha) está disponível na homologação Docker. A migração 006 adiciona campos opcionais a `accounts`. O servidor mantém endereços pendentes e confirmados separados e armazena somente os hashes dos tokens. A confirmação e a redefinição exigem ações explícitas. O navegador remove o token do fragmento do endereço e envia a operação por WebSocket. A redefinição troca o hash da senha, invalida os links pendentes e revoga sessões em uma transação. O servidor preserva as restrições de moderação e a colônia. A caixa local compartilhada serve exclusivamente para teste.
+
+Os comandos de inicialização, atualização e gestão de administradores do banco Docker estão no [guia de operação](DOCKER.md). O Compose monta [credenciais por serviço](DOCKER.md#credenciais-da-homologação) em arquivos somente leitura. O inicializador lê os arquivos e monta a conexão para uso interno do processo.
+
+O jogo de desenvolvimento continua em 3000. A homologação local usa `npm run homolog`, porta 3001, PostgreSQL em 127.0.0.1 na porta 55432 e segredos em `.env.homolog`. Encerre o servidor antes de usar `npm run homolog:db:stop`. A [homologação Docker](../README.md#homologação-em-docker) atende por HTTP e WS em 127.0.0.1 na porta 3002. O banco fica em volume próprio, sem porta publicada. Só o provisionamento usa a senha do proprietário para migrar. A aplicação recebe a credencial restrita. O [painel administrativo do Docker](http://127.0.0.1:3003/admin) usa uma porta separada publicada em 127.0.0.1, com cookie próprio e validação de host e origem. A porta 3002 recusa as rotas administrativas.
+
+Para testar HTTPS e WSS fora do Docker, execute `npm run homolog:setup` e forneça certificado e chave PEM exclusivos para teste. Exemplo para a primeira geração com OpenSSL na raiz do projeto, quando os arquivos ainda não existem
+
+```sh
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout .homolog/localhost.key -out .homolog/localhost.crt
+npm run homolog:https
+```
+
+Em outro terminal PowerShell, defina `$env:NODE_EXTRA_CA_CERTS=(Resolve-Path .homolog/localhost.crt).Path` e rode `npm run homolog:check -- https`. O certificado autoassinado serve apenas para testes locais. O navegador pode emitir aviso. O servidor exige origem HTTPS correspondente no WSS e marca o cookie administrativo como Secure em TLS.
+
+Na homologação, `/health/live` indica que o servidor responde e `/health/ready` consulta a tabela de colônias. O servidor registra conexões, memória residente, tempo ativo e fila de consultas a cada minuto. A validação HTTP usa `npm run homolog:check` ou `npm run homolog:check -- docker`. O [monitor local](DOCKER.md#monitoramento-local) verifica as portas 3002 e 3003 pelo computador hospedeiro. Domínio público, certificado de implantação e alertas externos continuam pendentes.
+
 Execute os comandos na raiz, onde fica [package.json](../package.json). O projeto usa Node.js 24 ou superior, TypeScript, um navegador moderno e, opcionalmente, PostgreSQL. A versão do pacote npm, a do protótipo, a do protocolo e a das regras genéticas têm ciclos independentes.
 
 | Objetivo | Procedimento |

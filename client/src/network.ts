@@ -6,6 +6,94 @@ function element<T extends HTMLElement>(selector: string) {
 	if (!el) throw Error(selector);
 	return el;
 }
+function mailControls(send: (data: object) => void) {
+	const dialog = element<HTMLDialogElement>("#mail-dialog");
+	const form = element<HTMLFormElement>("#mail-form");
+	const address = element<HTMLInputElement>("#mail-address");
+	const password = element<HTMLInputElement>("#mail-password");
+	const confirm = element<HTMLInputElement>("#mail-confirm");
+	const submit = element<HTMLButtonElement>("#mail-submit");
+	const result = element("#mail-result");
+	const settings = element("#mail-settings");
+	const forgot = element("#forgot-password");
+	let link = /^#(verify|reset)=([a-f0-9]{64})$/.exec(location.hash);
+	if (link) history.replaceState(null, "", location.pathname + location.search);
+	let enabled = false;
+	const titles = {
+		setEmail: "Cadastrar ou alterar e-mail",
+		forgotPassword: "Recuperar senha",
+		verifyEmail: "Confirmar e-mail",
+		resetPassword: "Criar nova senha",
+	};
+	let operation: keyof typeof titles;
+	function show(type: keyof typeof titles) {
+		operation = type;
+		form.reset();
+		result.textContent = "";
+		const email = type === "setEmail" || type === "forgotPassword";
+		const reset = type === "resetPassword";
+		element("#mail-title").textContent = titles[type];
+		element("#mail-help").textContent = !enabled && type === "forgotPassword"
+			? "Informe o endereço .test já confirmado. Para concluir, abra o link no Mailpit do computador que executa o jogo."
+			: email
+			? "Use um endereço terminado em .test. A caixa local é compartilhada neste computador. Use apenas contas de teste."
+			: reset ? "Ao salvar, as sessões do jogo e do painel serão encerradas."
+			: "Confirme somente se você solicitou o cadastro deste endereço.";
+		element("#mail-inbox").hidden = !email || !enabled;
+		element("#mail-address-label").hidden = address.disabled = !email;
+		element("#mail-password-label").hidden = password.disabled = !reset && type !== "setEmail";
+		element("#mail-password-title").textContent = reset ? "Nova senha" : "Senha atual";
+		password.autocomplete = reset ? "new-password" : "current-password";
+		element("#mail-confirm-label").hidden = confirm.disabled = !reset;
+		submit.textContent = email ? "Enviar link" : reset ? "Salvar senha" : "Confirmar e-mail";
+		submit.hidden = submit.disabled = false;
+		dialog.showModal();
+	}
+	forgot.onclick = () => show("forgotPassword");
+	settings.onclick = () => show("setEmail");
+	element("#mail-close").onclick = () => dialog.close();
+	dialog.onclose = () => {
+		form.reset();
+		link = null;
+	};
+	form.onsubmit = (event) => {
+		event.preventDefault();
+		if (!confirm.disabled && password.value !== confirm.value) {
+			result.textContent = "As senhas precisam ser iguais.";
+			return;
+		}
+		if (!address.disabled && !address.value.toLowerCase().endsWith(".test")) {
+			result.textContent = "Use um endereço terminado em .test.";
+			return;
+		}
+		submit.disabled = true;
+		result.textContent = "Aguarde…";
+		send({ type: operation, email: address.disabled ? undefined : address.value,
+			password: password.disabled ? undefined : password.value, token: link?.[2] });
+		password.value = confirm.value = "";
+	};
+	return {
+		mode(active: boolean, canRequestReset: boolean) {
+			enabled = active;
+			forgot.hidden = !canRequestReset && !enabled;
+			element("#mail-hint").hidden = !enabled;
+			if (enabled && link && !dialog.open) show(link[1] === "verify" ? "verifyEmail" : "resetPassword");
+		},
+		online() { settings.hidden = !enabled; },
+		respond(message: string, success = false) {
+			if (!dialog.open) return false;
+			result.textContent = message;
+			submit.disabled = false;
+			if (success) {
+				submit.hidden = true;
+				link = null;
+				for (const input of [address, password, confirm]) input.disabled = true;
+				element("#mail-close").focus();
+			}
+			return true;
+		},
+	};
+}
 export function connect(receive: (data: unknown) => void) {
 	const status = element("#connection"),
 		form = element<HTMLFormElement>("#auth"),
@@ -21,6 +109,7 @@ export function connect(receive: (data: unknown) => void) {
 		if (socket.readyState === WebSocket.OPEN)
 			socket.send(JSON.stringify({ v, ...data }));
 	}
+	const mail = mailControls(send);
 	form.onsubmit = (event) => {
 		event.preventDefault();
 		const type = (event.submitter as HTMLButtonElement)?.value ?? "login";
@@ -66,12 +155,17 @@ export function connect(receive: (data: unknown) => void) {
 			if (msg.type === "mode") {
 				accounts = msg.accounts;
 				if (!accounts) return guest();
+				mail.mode(msg.localMail === true, msg.canRequestReset === true);
 				const token = sessionStorage.getItem("account");
 				if (token) send({ type: "resume", token, incremental: true });
 				else {
 					form.hidden = false;
 					status.textContent = "Entre na sua conta";
 				}
+				return;
+			}
+			if (msg.type === "mailResult") {
+				mail.respond(msg.message, true);
 				return;
 			}
 			if (msg.type === "logout" || msg.code === "EXPIRED") {
@@ -83,6 +177,7 @@ export function connect(receive: (data: unknown) => void) {
 				guest();
 				return;
 			}
+			if (msg.type === "error" && mail.respond(msg.message)) return;
 			if (msg.type === "welcome")
 				sessionStorage.setItem(accounts ? "account" : "session", msg.token);
 			if (msg.type === "patch") {
@@ -114,6 +209,7 @@ export function connect(receive: (data: unknown) => void) {
 				form.reset();
 				form.hidden = true;
 				logout.hidden = !accounts;
+				mail.online();
 				main.hidden = false;
 				status.textContent = accounts
 					? "Conta conectada"
@@ -131,6 +227,7 @@ export function connect(receive: (data: unknown) => void) {
 			receive(msg);
 		};
 		socket.onclose = () => {
+			mail.respond("Conexão interrompida. Aguarde a reconexão e tente novamente.");
 			window.clearTimeout(recovery);
 			if (socket !== active) return;
 			ready = false;

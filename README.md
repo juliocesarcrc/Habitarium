@@ -119,7 +119,19 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 
 ## Estado do desenvolvimento
 
-As fases F09 e F10 estão concluídas. O próximo passo é preparar a homologação da F11. A venda de selos por dinheiro real permanece desativada. Consulte o [roadmap](ROADMAP.md), o [documento de design](GDD.md) e o [contrato de arte e áudio](docs/recursos-visuais-e-audio.md).
+As fases F09 e F10 estão concluídas. A F11 está em homologação local. A venda de selos por dinheiro real permanece desativada. Consulte o [roadmap](ROADMAP.md), o [documento de design](GDD.md) e o [contrato de arte e áudio](docs/recursos-visuais-e-audio.md).
+
+### Homologação em Docker
+
+Para testar a recuperação de senha, entre no jogo, clique em **E-mail** e confirme um endereço terminado em `.test` na [caixa local](http://127.0.0.1:8025/). Consulte o [passo a passo e os limites da caixa compartilhada](docs/DOCKER.md#e-mail-e-recuperação-de-senha).
+
+Abra o [painel administrativo do Docker](http://127.0.0.1:3003/admin) com uma conta autorizada. Consulte o [guia de operação do Docker](docs/DOCKER.md) para atualizar o jogo, gerenciar administradores, verificar logs e exportar o banco.
+
+Com Node.js 24 ou superior, dependências instaladas por `npm ci` e Docker Compose com contêineres Linux, execute `npm run homolog:docker`. O comando prepara credenciais, valida o Compose, compila a imagem, inicia PostgreSQL, aplica as migrações e verifica o jogo em [127.0.0.1:3002](http://127.0.0.1:3002). A primeira execução precisa baixar as imagens e dependências.
+
+Use `npm run homolog:docker:validate` para conferir a configuração sem iniciar os serviços. Para parar preservando o volume, execute `npm run homolog:docker:stop`. Guarde o arquivo gerado `.env.homolog.docker` junto aos segredos do ambiente. A perda das credenciais exige recuperação antes de reutilizar o banco.
+
+O arquivo `compose.homolog.yaml` é independente do `compose.yaml` de desenvolvimento. Consulte [Ambiente](docs/SISTEMA.md#1-ambiente) para as portas e o teste de HTTPS local.
 
 ## Verificação local
 Execute npm run lint, npm run typecheck e npm test (inclui npm run build). npm start recompila e lê PORT do arquivo .env opcional. No PowerShell use npm.cmd. Se 3000 estiver ocupada, configure PORT=31981 no .env e abra http://127.0.0.1:31981.

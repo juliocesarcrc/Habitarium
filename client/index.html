@@ -26,8 +26,28 @@
 <label>Senha <input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="12 a 128 caracteres"></label>
 <button class="primary" value="login">Entrar</button>
 <button class="primary" value="register">Criar conta</button>
+<button type="button" id="forgot-password" hidden>Esqueci minha senha</button>
+<p id="mail-hint" hidden>Após entrar, use “E-mail” para configurar a recuperação de senha.</p>
 <p id="feedback" role="status"></p>
 </form>
+<dialog id="mail-dialog" aria-labelledby="mail-title">
+  <form id="mail-form" method="dialog">
+    <h2 id="mail-title"></h2>
+    <p id="mail-help"></p>
+    <label id="mail-address-label">E-mail de teste
+      <input id="mail-address" type="email" autocomplete="email" maxlength="254" placeholder="jogador@minimun.test" required>
+    </label>
+    <label id="mail-password-label"><span id="mail-password-title"></span>
+      <input id="mail-password" type="password" required minlength="12" maxlength="128" placeholder="12 a 128 caracteres">
+    </label>
+    <label id="mail-confirm-label">Confirme a nova senha
+      <input id="mail-confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+    </label>
+    <p id="mail-result" role="status"></p>
+    <a id="mail-inbox" href="http://127.0.0.1:8025/" target="_blank" rel="noopener noreferrer">Abrir caixa de testes ↗</a>
+    <footer><button type="button" id="mail-close">Fechar</button><button id="mail-submit" class="primary">Enviar link</button></footer>
+  </form>
+</dialog>
 <main class="layout" hidden>
     <section class="game-panel" aria-label="Sua colônia">
       <div class="map-frame">
@@ -249,6 +269,7 @@
           <button type="button" id="level" title="Evoluir colônia" aria-haspopup="dialog">Nível 1</button>
           <progress id="level-progress" aria-label="Experiência da colônia" hidden></progress>
           <span id="level-xp"></span>
+          <button type="button" id="mail-settings" hidden>E-mail</button>
           <button id="logout" hidden>Sair</button>
         </div>
       </div>

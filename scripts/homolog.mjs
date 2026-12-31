@@ -6,8 +6,9 @@ import { parseEnv } from "node:util";
 import { Client } from "pg";
 
 const task = process.argv[2];
-const docker = task === "docker-setup" || task === "docker-serve";
-const file = task === "docker-config" ? ".env.homolog.docker" : ".env.homolog";
+const docker = ["docker-setup", "docker-serve", "docker-admin"].includes(task);
+const provision = task === "docker-config" || task === "docker-secrets";
+const file = provision ? ".env.homolog.docker" : ".env.homolog";
 const root = resolve(".homolog");
 const data = join(root, "data");
 const bin = process.env.PG_BIN ?? (process.platform === "win32"
@@ -20,19 +21,36 @@ const secret = () => randomBytes(32).toString("hex");
 
 if (task === "setup" || task === "docker-config") {
 	if (!existsSync(file)) {
-		if (task === "setup" && existsSync(data))
+		if (existsSync(provision ? join(root, "docker-secrets") : data))
 			throw Error("Restaure o arquivo de credenciais original da homologação.");
 		writeFileSync(file, `HOMOLOG_OWNER_PASSWORD=${secret()}\nHOMOLOG_APP_PASSWORD=${secret()}\n`, {
 			flag: "wx", mode: 0o600,
 		});
 	}
-	if (task === "docker-config") process.exit(0);
 }
-const config = docker ? process.env : parseEnv(readFileSync(file, "utf8"));
+const config = docker ? {} : parseEnv(readFileSync(file, "utf8"));
 function password(user) {
-	const value = user === owner ? config.HOMOLOG_OWNER_PASSWORD : config.HOMOLOG_APP_PASSWORD;
+	const value = docker
+		? readFileSync(`/run/secrets/${user}`, "utf8").trimEnd()
+		: user === owner ? config.HOMOLOG_OWNER_PASSWORD : config.HOMOLOG_APP_PASSWORD;
 	if (!/^[a-f0-9]{64}$/.test(value ?? "")) throw Error("Credencial de homologação inválida.");
 	return value;
+}
+if (provision) {
+	if (password(owner) === password(app)) throw Error("Use credenciais distintas para proprietário e aplicação.");
+	const directory = join(root, "docker-secrets");
+	// The private directory protects host access. Compose mounts each file
+	// separately for the non-root container user, whose UID can differ.
+	mkdirSync(directory, { recursive: true, mode: 0o700 });
+	for (const role of [owner, app]) {
+		const target = join(directory, role);
+		if (!existsSync(target)) {
+			writeFileSync(target, password(role), { flag: "wx", mode: 0o444 });
+		} else if (readFileSync(target, "utf8") !== password(role)) {
+			throw Error("Segredo Docker divergente. Confira a cópia de segurança antes de continuar.");
+		}
+	}
+	process.exit(0);
 }
 function url(user, name = database) {
 	return `postgresql://${user}:${password(user)}@${address}/${name}`;
@@ -176,8 +194,10 @@ switch (task) {
 		await setup();
 		break;
 	case "serve":
+	case "serve-https":
 	case "docker-serve":
 		await check();
+		process.env.HOMOLOG_TLS = task === "serve-https" ? "1" : "0";
 		process.env.DATABASE_URL = url(app);
 		process.env.LAN_IP = "";
 		process.env.PORT = docker ? "3002" : "3001";
@@ -191,6 +211,7 @@ switch (task) {
 		await verifyBackup();
 		break;
 	case "admin":
+	case "docker-admin":
 		execFileSync(process.execPath, ["dist/server/src/adminRole.js", ...process.argv.slice(3)], {
 			stdio: "inherit", env: { ...process.env, DATABASE_URL: url(owner) },
 		});
