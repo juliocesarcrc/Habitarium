@@ -112,6 +112,7 @@ export function setupCamera(
 		const focus = mapPoint(anchor.x, anchor.y, before, 1, 1);
 		zoom = Math.max(1, Math.min(4, value));
 		canvas.style.setProperty("--zoom", String(zoom));
+		viewport.parentElement?.style.setProperty("--forest-zoom", String(zoom));
 		reset.textContent = `${Math.round(zoom * 100)}% · ajustar`;
 		viewport.classList.toggle("zoomed", zoom > 1);
 		const after = canvas.getBoundingClientRect();

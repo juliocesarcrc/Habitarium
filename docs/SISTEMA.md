@@ -1,5 +1,7 @@
 # Minimun · Documentação do sistema
 
+O mapa usa o [fundo de clareira](recursos-visuais-e-audio.md#clareira-na-floresta) em duas orientações. A vegetação fora da grade é decorativa e não altera os limites de construção ou coleta.
+
 **Revisão de 29/12/2026** · Protótipo 0.7 · Protocolo 1 · Regras de reprodução 15
 
 Esta é a referência para entender o que o jogo executa, localizar uma regra e estimar o impacto de uma mudança. Os valores numéricos retratam os arquivos salvos na data da revisão. Para diagnosticar uma partida, confira também a versão compilada e quando o servidor foi iniciado.

@@ -1250,5 +1250,19 @@ O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruç�
 - [x] Confirmado que os arquivos de login eram idênticos. A opção dependia da permissão local do Mailpit. Separado o pedido de recuperação pela rede do acesso à caixa e da conclusão pelo computador.
 - [x] Build Docker, lint e verificações HTTP e WebSocket passaram. Edge com toque em 390 × 844 confirmou o botão nos dois endereços, resposta genérica ao pedido pela rede com endereço fictício e link do Mailpit visível apenas no acesso local. Sem teste em celular físico.
 
+#### 31/12/2026 — Desenvolvimento e homologação em paralelo
+
+- [x] Build concluído e migração 006 aplicada ao Habitarium de desenvolvimento. No próprio servidor, HTTP 200 e WebSocket em modo de contas confirmados na porta 3000 por loopback e IP privado e na porta 3002 por loopback.
+
+#### 31/12/2026 — Clareira na floresta
+
+- [x] Implementada a opção 3 escolhida pelo usuário no mapa e nas visitas. Fundo vertical próprio para telas estreitas. As [prévias das opções 2 e 3](docs/previas-mapa/) foram preservadas fora dos arquivos servidos pelo jogo. A ilha permanece como alternativa visual.
+- [x] Build TypeScript e lint dos módulos alterados passaram. Edge em modo convidado confirmou o enquadramento em 1280 × 860 e 390 × 844, zoom de 150% e imagem configurada para visitas. Sem teste em celular físico ou visita entre duas contas.
+
+#### 31/12/2026 — Laterais da clareira
+
+- [x] Removido o preenchimento lateral com desfoque de 10 px identificado na captura do usuário. O cenário panorâmico cobre a área do jogo em uma camada contínua. Mantidos o fundo vertical e o tamanho da grade.
+- [x] Build e lint passaram. Capturas no Edge em 1440 × 738, 1280 × 860 e 390 × 844. Na resolução enviada, a mata cobre as duas laterais sem faixas. Zoom de 150% verificado em modo convidado.
+
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

@@ -306,7 +306,13 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 .creature span:not(.sprite){min-width:0;overflow-wrap:anywhere}
 
 #sound-panel{font-size:13px;color:#315848;flex:none}
-.map-stage{position:relative;flex:1;min-height:0;container-type:size;background:linear-gradient(#cce9e5,#e7f2dc)}
+.map-stage{position:relative;flex:1;min-height:0;container-type:size;background:#22482b;isolation:isolate}
+.map-stage::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:#83ac3d url("/assets/clareira-panoramica.png") center/max(100%, calc(225cqh * var(--forest-zoom,1))) auto no-repeat}
+#visit-map{background:#83ac3d url("/assets/clareira.png") center/100% 100% no-repeat}
+@container (max-aspect-ratio: 11/10){
+  .map-stage::before{background-image:url("/assets/clareira-vertical.png");background-size:max(100%, 57cqh, calc(100% * var(--forest-zoom,1))) auto}
+}
+#sound-panel summary,.map-shortcut{filter:drop-shadow(0 0 3px #fff9)}
 #sound-panel summary,.map-shortcut{position:absolute;right:2px;z-index:4;cursor:pointer;display:grid;place-items:center;width:44px;height:44px;color:#000;background:transparent}
 #sound-panel summary{margin-right:5px;top:100%}
 .map-shortcut{margin-right:5px;top:50%;transform:translateY(-50%);padding:0;border:0}

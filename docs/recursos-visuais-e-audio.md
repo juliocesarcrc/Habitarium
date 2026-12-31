@@ -1,5 +1,11 @@
 # Minimun · Recursos visuais e áudio
 
+## Clareira na floresta
+
+A [opção 3](previas-mapa/03-clareira.png) foi escolhida para a colônia. Os fundos foram gerados com ImageGen a partir da prévia aprovada, baseada em uma captura do jogo. A área do mapa exibe uma única imagem contínua, `clareira-panoramica.png` em telas largas ou `clareira-vertical.png` em telas estreitas. O fundo acompanha a escala da câmera. A grade e os objetos continuam dinâmicos. As visitas usam `clareira.png`.
+
+A [opção 2, ilha sobre o lago](previas-mapa/02-ilha-sobre-lago.png), permanece arquivada como referência. As prévias desta pasta não são distribuídas pelo servidor do jogo.
+
 ## Contrato de desenho da v0.8
 
 [sprites.ts](../client/src/sprites.ts) define a ordem dos quadros em `sheets`, as variantes permitidas em `appearances` e as medidas de desenho em `mapArt`. A leitura segue da esquerda para a direita, de cima para baixo. A margem transparente faz parte do quadro. Preserve os IDs do catálogo ao substituir a arte.
