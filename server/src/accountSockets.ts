@@ -24,6 +24,7 @@ import {
 	readMap,
 } from "./accounts.js";
 import { cycleMs, SPECIES, type Player } from "./game.js";
+import { fish, encounterPercent } from "./config/fishing.config.js";
 const errors: Record<string, string> = {
 	MAIL_OFF: "Recuperação indisponível neste ambiente.",
 	MAIL_FAILED: "Falha no envio. Confira a caixa de testes e tente novamente.",
@@ -385,6 +386,7 @@ export function attachAccounts(wss: WebSocketServer) {
 						...next,
 						world: world(player.id),
 						species: SPECIES,
+						fishing: { fish, encounterPercent },
 					});
 				} else if (previous.revision !== revision) {
 					send(ws, { type: "patch", ...difference(previous, next) });

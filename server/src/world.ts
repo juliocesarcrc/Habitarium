@@ -1,4 +1,5 @@
 import { expansionOffer } from "./config/expansion.config.js";
+import { adventureView } from "./exploration.js";
 import { affinityBonusPercent, affinityChances } from "./config/affinities.config.js";
 import { affinityLoad, boostedLoad } from "./affinities.js";
 import { rest } from "./config/energy.config.js";
@@ -9,14 +10,17 @@ import { expedition } from "./combat.js";
 import { progressionView } from "./progression.js";
 import { rules, SPECIES } from "./catalog.js";
 
-import { energyByGene, geneticEnergy, housing, maxEnergy, movementSpeed } from "./creatures.js";
-import { missingUpgradeResearch, upgradeCost, capacity, costs, depositBonus } from "./economy.js";
+import { inheritancePercent } from "./config/individual.config.js";
+import { traits, energyByGene, geneticEnergy, housing, maxEnergy, movementSpeed } from "./creatures.js";
+import { buildingQuota, upgradeDuration, upgradeCost, capacity, costs, depositBonus } from "./economy.js";
 import { size } from "../../shared/src/protocol.js";
 import type { Player } from "./game.js";
 import { taskReduction } from "./config/task-speed.config.js";
 import {
 	loadingTime,
 	collectionSteps,
+	transportAmount,
+	miningAmount,
 	workLeftMs,
 	transportRules,
 } from "./workTiming.js";
@@ -242,16 +246,21 @@ export function removalReason(p: Player, b: Player["buildings"][number]) {
 }
 export function snapshotPlayer(p: Player) {
 	const terrain = terrainFor(p);
-	const { workPhase: _phase, sites: _sites, expansions: _expansions, ...visible } = p;
+	const { fishingSeed: _seed, workPhase: _phase, sites: _sites, expansions: _expansions, ...visible } = p;
 	return {
 		...visible,
+		adventure: adventureView(p),
 		expansion: expansionOffer(p.expansions.length),
 		creatures: p.creatures.map((c) => ({
 			...c,
 			speed: movementSpeed(c),
-			miningLoad: affinityLoad(c, "cristal", mining.load),
+			breeder: traits[c.species].breeder,
+			worker: traits[c.species].worker,
+			baseLoad: traits[c.species].load,
+			transportAmount: transportAmount(c),
+			miningLoad: affinityLoad(c, "cristal", miningAmount(c)),
 			transportLoad: c.affinities.length && (c.role === "carregador" || c.role === "trabalhador")
-				? boostedLoad(transportRules[c.role].amount)
+				? boostedLoad(transportAmount(c))
 				: undefined,
 			energyByGene: energyByGene(c),
 			maxEnergy: maxEnergy(c),
@@ -281,7 +290,7 @@ export function snapshotPlayer(p: Player) {
 		progression: progressionView(p),
 		discoveries: [...new Set([...p.progress.discoveries, ...p.creatures.map((c) => c.species)])],
 		eggMarket,
-		genetics: { affinityChances, affinityBonusPercent, rules, fusionCost: rules.fusionCost },
+		genetics: { inheritancePercent, affinityChances, affinityBonusPercent, rules, fusionCost: rules.fusionCost },
 		eggs: p.eggs.map((e) => ({
 			id: e.id,
 			parents: e.parents,
@@ -298,7 +307,7 @@ export function snapshotPlayer(p: Player) {
 			localCapacity:
 				b.type === "deposito" ? depositBonus(p) * b.level : undefined,
 			upgrade: upgradeCost(b),
-			missingResearch: missingUpgradeResearch(p, b),
+			upgradeSeconds: upgradeDuration(b.type, b.level),
 			removalReason: removalReason(p, b),
 		})),
 		rest,
@@ -306,6 +315,9 @@ export function snapshotPlayer(p: Player) {
 		housing: housing(p.buildings),
 		capacity: capacity(p),
 		costs,
+		buildingQuotas: Object.fromEntries((Object.keys(costs) as (keyof typeof costs)[]).map(
+			(type) => [type, buildingQuota(p, type)],
+		)),
 		terrain,
 	};
 }

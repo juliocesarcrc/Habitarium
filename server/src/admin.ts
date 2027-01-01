@@ -11,7 +11,7 @@ import {
 	Refusal,
 	transaction,
 } from "./accounts.js";
-import { SPECIES, rules, type Species } from "./catalog.js";
+import { historicalSpecies, SPECIES, rules, type Species } from "./catalog.js";
 import { drawAffinities } from "./affinities.js";
 import { housing, individual } from "./creatures.js";
 import type { Player } from "./game.js";
@@ -147,7 +147,7 @@ async function dashboard(
 		more: rows.length > 20,
 		selected: selected?.id,
 		catalog,
-		history,
+		history: history.map(row => ({ ...row, species: historicalSpecies.get(row.species) ?? row.species })),
 		reports,
 		ledger,
 	};

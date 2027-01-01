@@ -1,19 +1,22 @@
+import { randomInt } from "node:crypto";
+import { speciesStats } from "./config/species.config.js";
 import { eggMarket } from "./config/reproduction.config.js";
 import type { Player } from "./game.js";
 import type { Creature } from "./creatures.js";
 import {
 	encounters,
 	maxRounds,
-	fighters,
 	skills,
 } from "./config/combat.config.js";
 
 export function fighter(c: Creature) {
-	const base = fighters[c.species];
+	const base = speciesStats[c.species];
 	const growth = c.level - 1;
 	const hp = base.hp + growth * 6 + (c.ivs?.hp ?? 0);
 	return {
-		...base,
+		skill: base.skill,
+		critical: base.warrior?.critical ?? 0,
+		dodge: base.warrior?.dodge ?? 0,
 		id: c.id,
 		maxHp: hp,
 		hp,
@@ -72,7 +75,7 @@ export function expedition(p: Player) {
 		treasures: paths.filter((r) => r.cleared).map((r) => r.loot),
 	};
 }
-export function battle(p: Player, id: string, ids: string[]) {
+export function battle(p: Player, id: string, ids: string[], roll: (limit: number) => number = randomInt) {
 	const enemy = routes(p).find((e) => e.id === id);
 	const party = team(p, ids);
 	if (!enemy || enemy.locked || !party) return null;
@@ -92,16 +95,17 @@ export function battle(p: Player, id: string, ids: string[]) {
 		for (const member of party) {
 			if (member.hp <= 0) continue;
 			const bonus = member.skill === "strike" && turn % 2 === 0 ? 4 : 0;
+			const critical = member.critical && roll(100) < member.critical;
 			remaining = Math.max(
 				0,
-				remaining - Math.max(1, member.attack + bonus - enemy.armor),
+				remaining - Math.max(1, member.attack + bonus - enemy.armor) * (critical ? 2 : 1),
 			);
 			if (member.skill === "mend")
 				member.hp = Math.min(member.hp + 4, member.maxHp);
 			if (!remaining) break;
 		}
 		const shield = front.skill === "shell" ? 3 : 0;
-		const received = remaining
+		const received = remaining && !(front.dodge && roll(100) < front.dodge)
 			? Math.min(
 					front.hp,
 					Math.max(1, enemy.attack - front.armor - shield - enemy.cover),

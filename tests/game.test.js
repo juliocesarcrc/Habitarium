@@ -73,6 +73,7 @@ test("HTTP, duas sessões, isolamento e retomada", {
 		"/sprites.js",
 		"/network.js",
 		"/shared/src/version.js",
+		"/shared/src/pair.js",
 	])
 		assert.equal((await fetch(url + path)).status, 200);
 	assert.equal((await fetch(`${url}/%ZZ`)).status, 404);

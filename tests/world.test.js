@@ -73,6 +73,25 @@ test("capacidade, recompensa parcial, legado e saldo insuficiente", () => {
 	assert.deepEqual(p, before);
 });
 
+test("limite por tipo depende do Centro e preserva excedentes sem cobrar", () => {
+	const p = newPlayer("1", "Ana");
+	for (const [building, { limit }] of Object.entries(snapshotPlayer(p).buildingQuotas)) {
+		const q = structuredClone(p);
+		for (let i = 0; i < limit; i++)
+			assert.ok(act(q, { type: "build", building, x: i, y: 0 }).ok);
+		const next = { type: "build", building, x: 3, y: 0 };
+		const saved = structuredClone(q);
+		assert.match(act(q, next).message, /Limite/);
+		assert.deepEqual(q, saved);
+		q.level = 2;
+		for (const key in q.resources) q.resources[key] = 200;
+		assert.ok(act(q, next).ok);
+		q.level = 1;
+		assert.match(act(q, { ...next, x: 4 }).message, /Limite/);
+		assert.equal(snapshotPlayer(q).buildingQuotas[building].count, limit + 1);
+	}
+});
+
 test("mover, melhorar e remover respeita estoque, terreno e centro", () => {
 	const p = newPlayer("1", "A");
 	const pos = { x: 1, y: 1 };
@@ -87,14 +106,20 @@ test("mover, melhorar e remover respeita estoque, terreno e centro", () => {
 		assert.equal(act(p, { type: "move", ...pos, toX, toY }).ok, false);
 	assert.ok(!act(p, { type: "upgrade", ...pos }).ok);
 	p.level = 2;
-	assert.ok(act(p, { type: "upgrade", ...pos }).ok);
+	assert.ok(act(p, { type: "upgrade", ...pos }, 0).ok);
+	assert.equal(act(p, { type: "remove", ...pos }).ok, false);
+	assert.equal(snapshotPlayer(p).capacity, 300);
+	settle(p, 120000, 120000);
 	assert.equal(snapshotPlayer(p).capacity, 400);
 	assert.equal(p.resources.pedra, 40);
 	assert.equal(act(p, { type: "upgrade", ...pos }).ok, false);
 	p.resources.pedra = 50;
 	assert.ok(!act(p, { type: "upgrade", ...pos }).ok);
 	p.level = 3;
-	assert.ok(act(p, { type: "upgrade", ...pos }).ok);
+	assert.ok(act(p, { type: "upgrade", ...pos }, 0).ok);
+	assert.equal(act(p, { type: "remove", ...pos }).ok, false);
+	assert.equal(snapshotPlayer(p).capacity, 400);
+	settle(p, 120000, 120000);
 	assert.equal(p.resources.pedra, 0);
 	assert.equal(act(p, { type: "upgrade", ...pos }).ok, false);
 	assert.ok(act(p, { type: "move", ...pos, toX: 0, toY: 0 }).ok);

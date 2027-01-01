@@ -1,11 +1,13 @@
 import type { Species } from "./catalog.js";
+import type { Collection } from "./fishing.js";
 import type { Player } from "./game.js";
 
-import { capacity, pay } from "./economy.js";
+import { capacity, colonyCostBasis, pay, upgradeDuration } from "./economy.js";
 import {
-	colonyLevelCost,
+	colonyCostPercent,
 	refining,
 	missions,
+	dailyMission,
 	weeklyMission,
 	fairs,
 	research,
@@ -60,25 +62,48 @@ function patrolView(p: Player, now: number) {
 	};
 }
 
-export function initialProgress() {
-	return { patrol: null as Patrol | null, discoveries: [] as Species[], completedMissions: [] as string[], lastFair: -1, research: [] as string[], claimed: [] as string[] };
-}
-function colonyUpgrade(level: number) {
+type DailyRefining = { day: number; refined?: number; claimed: boolean };
+
+function dailyView(p: Player, now: number) {
+	const { day } = calendar(now);
+	const current = p.progress.daily?.day === day ? p.progress.daily : null;
+	// Legacy records were created only after completing the old goal.
+	const refined = current ? current.refined ?? dailyMission.crystals : 0;
 	return {
+		...dailyMission,
+		id: `refine_${day}`,
+		refined,
+		completed: refined >= dailyMission.crystals,
+		claimed: current?.claimed ?? false,
+	};
+}
+
+export function initialProgress() {
+	return { fish: {} as Collection, daily: null as DailyRefining | null, patrol: null as Patrol | null, discoveries: [] as Species[], completedMissions: [] as string[], lastFair: -1, research: [] as string[], claimed: [] as string[] };
+}
+function colonyUpgrade(p: Player) {
+	const { level } = p;
+	const basis = colonyCostBasis(p);
+	return {
+		basis,
 		target: level + 1,
+		seconds: upgradeDuration("centro", level),
+		endsAt: p.buildings.find((b) => b.type === "centro")?.upgradeEndsAt,
 		requiredXp: level * xp.level,
-		cost: Object.fromEntries(Object.entries(colonyLevelCost).map(
-			([key, amount]) => [key, amount * level],
+		cost: Object.fromEntries(Object.entries(colonyCostPercent).map(
+			([key, percent]) => [key, Math.ceil(basis.capacity * percent / 100)],
 		)),
 	};
 }
 
-export function levelUp(p: Player, target: number) {
-	const offer = colonyUpgrade(p.level);
+export function levelUp(p: Player, target: number, now: number) {
+	const center = p.buildings.find((b) => b.type === "centro");
+	if (!center || center.upgradeEndsAt !== undefined) return false;
+	const offer = colonyUpgrade(p);
 	if (target !== offer.target || p.xp < offer.requiredXp || !pay(p, offer.cost))
 		return false;
 	p.xp -= offer.requiredXp;
-	p.level = target;
+	center.upgradeEndsAt = now + offer.seconds * 1000;
 	return true;
 }
 export function objectives(p: Player) {
@@ -109,6 +134,14 @@ export function rememberMilestones(p: Player) {
 	p.progress.completedMissions = completed.map((goal) => goal.id);
 }
 export function claim(p: Player, id: string, now: number) {
+	const daily = dailyView(p, now);
+	if (id === daily.id) {
+		if (!daily.completed || daily.claimed || !p.progress.daily) return false;
+		if (!Number.isSafeInteger(p.exchange.seals + daily.seals)) return false;
+		p.progress.daily.claimed = true;
+		p.exchange.seals += daily.seals;
+		return true;
+	}
 	const patrol = patrolView(p, now);
 	if (id === patrol.id) {
 		if (!patrol.completed || patrol.claimed || !p.progress.patrol) return false;
@@ -176,10 +209,16 @@ function refinery(p: Player) {
 		space: p.resources.cristal + amount <= capacity(p),
 	};
 }
-export function refine(p: Player) {
+export function refine(p: Player, now: number) {
 	const offer = refinery(p);
 	if (!offer.space || !pay(p, offer.cost)) return false;
 	p.resources.cristal += offer.amount;
+	const { day } = calendar(now);
+	if (!p.progress.daily || p.progress.daily.day < day)
+		p.progress.daily = { day, refined: 0, claimed: false };
+	const daily = p.progress.daily;
+	if (daily.day === day && !daily.claimed && daily.refined !== undefined)
+		daily.refined = Math.min(dailyMission.crystals, daily.refined + offer.amount);
 	return true;
 }
 function fair(p: Player, now: number) {
@@ -201,8 +240,9 @@ export function trade(p: Player, day: number, now: number) {
 	return true;
 }
 export function progressionView(p: Player, now = Date.now()) {
-	const offer = colonyUpgrade(p.level);
+	const offer = colonyUpgrade(p);
 	return {
+		daily: dailyView(p, now),
 		weekly: patrolView(p, now),
 		colonyUpgrade: offer,
 		fair: fair(p, now),

@@ -16,12 +16,14 @@ import { initialCombat, battle } from "./combat.js";
 import { emptySocial } from "./social.js";
 import { emptyExchange, expireListings } from "./eggExchange.js";
 import { xp } from "./config/progression.config.js";
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import { adventureAction, advanceAdventure, unavailable, initialAdventure } from "./exploration.js";
 import {
 	type NestJob,
 	sameSite,
 	occupied,
 	generationMs,
+	eggPrice,
 	finishNests,
 	eggRarity,
 	fusionSpecies,
@@ -44,8 +46,7 @@ import {
 	simulate,
 	stepsPerCycle,
 } from "./work.js";
-import { missingUpgradeResearch, upgradeCost } from "./economy.js";
-import { costs, pay } from "./economy.js";
+import { buildingQuota, costs, pay, upgradeCost, upgradeDuration } from "./economy.js";
 import {
 	generateSites,
 	removalReason,
@@ -63,6 +64,7 @@ export type Building = {
 	y: number;
 	level: number;
 	stock?: Partial<Record<Resource, number>>;
+	upgradeEndsAt?: number;
 };
 
 export function newPlayer(id: string, name: string, roll: Roll = randomInt) {
@@ -75,19 +77,21 @@ export function newPlayer(id: string, name: string, roll: Roll = randomInt) {
 		nextCommand: 1,
 		expansions: [] as Patch[],
 		workPhase: 0,
+		fishingSeed: randomBytes(16).toString("hex"),
 		exchange: emptyExchange(),
 		social: emptySocial(),
 		combat: initialCombat(),
 		progress: initialProgress(),
+		adventure: initialAdventure(),
 		eggs: [] as Egg[],
 		nests: [] as NestJob[],
 		name: String(name || "Explorador").slice(0, 18),
 		resources: { madeira: 120, pedra: 90, agua: 80, polen: 60, cristal: 8 },
 		buildings: [{ type: "centro", x: 6, y: 6, level: 1 }] as Building[],
 		creatures: [
-			founder("lumifox", 0),
-			founder("mossling", 1),
-			founder("aquafin", 2),
+			founder("Lumifox", 0),
+			founder("Musguito", 1),
+			founder("Aquafin", 2),
 		],
 		xp: 0,
 		level: 1,
@@ -106,10 +110,17 @@ export function act(
 ): { ok: boolean; message: string | undefined } {
 	expireListings(p.exchange, now);
 	let message: string | undefined;
-	if (action.type === "levelUp") {
-		if (!levelUp(p, action.target))
+	const involved = "creature" in action ? [action.creature] :
+		"first" in action ? [action.first, action.second] : action.type === "battle" ? action.team : [];
+	if (involved.some(id => unavailable(p, id, now))) return reject("Guerreiro em exploração ou recuperação.");
+	if (action.type === "explore" || action.type === "field" || action.type === "unpack") {
+		const result = adventureAction(p, action, now, roll);
+		if (!result) return reject("Ordem indisponível. Confira a equipe, o posto e o mapa.");
+		message = result.message;
+	} else if (action.type === "levelUp") {
+		if (!levelUp(p, action.target, now))
 			return reject("Confira o nível, o XP e os materiais da colônia.");
-		message = `A colônia alcançou o nível ${p.level}!`;
+		message = `Evolução da colônia para N${action.target} iniciada.`;
 	} else if (action.type === "expand") {
 		const result = expand(p, action, roll);
 		if (!result.ok) return reject(result.message);
@@ -140,7 +151,7 @@ export function act(
 		item.readyAt = now + rules.incubationMs[eggRarity(item)];
 		message = "Incubação iniciada. Este ovo não pode mais ser trocado.";
 	} else if (action.type === "battle") {
-		const result = battle(p, action.encounter, action.team);
+		const result = battle(p, action.encounter, action.team, roll);
 		if (!result) return reject("Confira a equipe e os requisitos do encontro.");
 		if (result.won) recordVictory(p, result.encounter, now);
 		message = result.won
@@ -155,7 +166,7 @@ export function act(
 			);
 		message = "Troca realizada.";
 	} else if (action.type === "refine") {
-		if (!refine(p)) return reject("Falta espaço ou recursos para refinar.");
+		if (!refine(p, now)) return reject("Falta espaço ou recursos para refinar.");
 		message = "Refino concluído.";
 	} else if (action.type === "claim") {
 		if (!claim(p, action.goal, now)) return reject("Objetivo indisponível.");
@@ -217,7 +228,6 @@ export function act(
 		delete c.gatherAt;
 		delete c.transport;
 		delete c.pickup;
-		delete c.approachTicks;
 		delete c.mineOrder;
 		c.task = null;
 
@@ -248,7 +258,6 @@ export function act(
 		else delete worker.mineOrder;
 		const discarded = discardFullCargo(p, worker);
 		if (worker.task !== action.task) {
-			delete worker.approachTicks;
 			delete worker.miningTicks;
 		}
 		delete worker.destination;
@@ -276,7 +285,10 @@ export function act(
 		const { x, y, building } = action;
 		const error = placement(p, action);
 		if (error) return reject(error);
-		if (!Object.hasOwn(costs, building) || !pay(p, costs[building]))
+		if (!Object.hasOwn(costs, building)) return reject("Tipo de construção inválido.");
+		const { count, limit } = buildingQuota(p, building);
+		if (count >= limit) return reject(`Limite de construções atingido (${count}/${limit}).`);
+		if (!pay(p, costs[building]))
 			return reject("Recursos insuficientes.");
 		p.buildings.push({ type: building, x, y, level: 1 });
 		p.xp += xp.build;
@@ -288,6 +300,7 @@ export function act(
 		const b = p.buildings.find((b) => b.x === action.x && b.y === action.y);
 		if (!b || !Object.hasOwn(costs, b.type))
 			return reject("Selecione uma construção fora do centro.");
+		if (b.upgradeEndsAt !== undefined) return reject("Aguarde a melhoria em andamento.");
 		if (b.type === "cabana" && p.creatures.some((c) => sameSite(c.position, b)))
 			return reject("Aguarde as criaturas acordarem.");
 		if (occupied(p, b))
@@ -302,12 +315,11 @@ export function act(
 			if (!cost) return reject("Nível máximo atingido.");
 			if (p.level < b.level + 1)
 				return reject(`Evolua a colônia para o nível ${b.level + 1} primeiro.`);
-			const missing = missingUpgradeResearch(p, b);
-			if (missing) return reject(`Pesquise ${missing} antes de melhorar o laboratório.`);
 			if (!pay(p, cost)) return reject("Recursos insuficientes.");
-			b.level++;
-			p.xp += xp.upgrade;
+			b.upgradeEndsAt = now + upgradeDuration(b.type, b.level) * 1000;
+			message = "Melhoria iniciada.";
 		} else {
+			if (b.type === "posto" && p.adventure.run) return reject("Retorne da exploração primeiro.");
 			const reason = removalReason(p, b);
 			if (reason) return reject(reason);
 			p.buildings.splice(p.buildings.indexOf(b), 1);
@@ -332,7 +344,7 @@ export function act(
 				return reject("Selecione um ninho livre.");
 			if (rules.breeder && a.role !== rules.breeder && b.role !== rules.breeder)
 				return reject(`Escolha ao menos um ${rules.breeder}.`);
-			if (!pay(p, rules.eggCost))
+			if (!pay(p, eggPrice(a.species, b.species)))
 				return reject("Recursos insuficientes para o ovo.");
 			p.xp += rules.eggXp;
 			const breeders = [a, b].filter((c) => c.role === rules.breeder);
@@ -408,6 +420,7 @@ export function produce(p: Player, cycles = 1) {
 export const cycleMs = motionMs * stepsPerCycle;
 const maxOfflineCycles = 60;
 export function settle(p: Player, from: number, now: number) {
+	advanceAdventure(p, now);
 	const quantum = motionMs / precision(p);
 	const elapsed = Math.floor((now - from) / quantum);
 	if (elapsed < 0) return from;
@@ -416,23 +429,31 @@ export function settle(p: Player, from: number, now: number) {
 	let cursor = from + skipped;
 	p.workPhase =
 		Math.round(((p.workPhase ?? 0) + skipped / motionMs) * substeps) / substeps;
-	// Process ticks ending at or before each birth before adding the new creature.
-	const births = [
-		...new Set(
-			p.eggs
-				.map((e) => e.readyAt)
-				.filter((t): t is number => t !== null && t <= now),
-		),
-	].sort((a, b) => a - b);
-	for (const time of births) {
+	// Apply each completed upgrade only after simulating work at the old level.
+	const deadlines = new Set<number>();
+	for (const egg of p.eggs)
+		if (egg.readyAt !== null && egg.readyAt <= now) deadlines.add(egg.readyAt);
+	for (const b of p.buildings)
+		if (b.upgradeEndsAt !== undefined && b.upgradeEndsAt <= now)
+			deadlines.add(b.upgradeEndsAt);
+	for (const time of [...deadlines].sort((a, b) => a - b)) {
 		const steps = (Math.floor((time - cursor) / quantum) * quantum) / motionMs;
 		if (steps > 0) {
-			advance(p, steps);
+			advance(p, steps, cursor);
 			cursor += steps * motionMs;
+		}
+		for (const b of p.buildings) {
+			if (b.upgradeEndsAt !== time) continue;
+			delete b.upgradeEndsAt;
+			if (b.type === "centro") b.level = ++p.level;
+			else {
+				b.level++;
+				p.xp += xp.upgrade;
+			}
 		}
 		hatch(p, time);
 	}
-	if (end > cursor) advance(p, (end - cursor) / motionMs);
+	if (end > cursor) advance(p, (end - cursor) / motionMs, cursor);
 	finishNests(p, now);
 	return end;
 }

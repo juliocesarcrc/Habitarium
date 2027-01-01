@@ -49,12 +49,12 @@ function simulate(price, hours, { patrol = true, expand = false, demand = 1 } = 
 
 test("circulação por colônia após as primeiras vitórias em 26 semanas", (t) => {
 	for (const [price, hours, expected] of [
-		[2, 24, [13, 26, 26, 39]],
-		[2, 168, [13, 26, 26, 39]],
-		[5, 24, [10, 26, 26, 36]],
-		[5, 168, [5, 18, 16, 18]],
-		[10, 24, [5, 26, 26, 31]],
-		[10, 168, [2, 11, 9, 11]],
+		[2, 24, [13, 26, 26, 52]],
+		[2, 168, [13, 26, 26, 52]],
+		[5, 24, [10, 26, 26, 52]],
+		[5, 168, [5, 26, 26, 52]],
+		[10, 24, [5, 26, 26, 52]],
+		[10, 168, [2, 26, 26, 45]],
 	]) {
 		const counts = [
 			simulate(price, hours, { patrol: false }),

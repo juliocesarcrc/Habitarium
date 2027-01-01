@@ -12,147 +12,159 @@ import {
 } from "./config/reproduction.config.js";
 import { rarities, size, type Rarity } from "../../shared/src/protocol.js";
 export const SPECIES = {
-	lumifox: {
+	Lumifox: {
 		name: "Lumifox",
 		color: "#f5c85b",
 		rarity: "Comum",
-		genes: founderGenes.lumifox,
+		genes: founderGenes.Lumifox,
 	},
-	mossling: {
+	Musguito: {
 		name: "Musguito",
 		color: "#78bd79",
 		rarity: "Comum",
-		genes: founderGenes.mossling,
+		genes: founderGenes.Musguito,
 	},
-	aquafin: {
+	Aquafin: {
 		name: "Aquafin",
 		color: "#65b9dc",
 		rarity: "Comum",
-		genes: founderGenes.aquafin,
+		genes: founderGenes.Aquafin,
 	},
-	embercub: {
+	Brasecub: {
 		name: "Brasecub",
 		color: "#ed8658",
 		rarity: "Incomum",
-		genes: founderGenes.embercub,
+		genes: founderGenes.Brasecub,
 	},
-	crystowl: {
+	Cristalume: {
 		name: "Cristalume",
 		color: "#b69be8",
 		rarity: "Rara",
-		genes: founderGenes.crystowl,
+		genes: founderGenes.Cristalume,
 	},
-	amethyst: {
+	Ametilo: {
 		name: "Ametilo",
 		color: "#a47bef",
 		rarity: "Épica",
-		genes: founderGenes.amethyst,
+		genes: founderGenes.Ametilo,
 	},
-	starwhisp: {
+	Estelisco: {
 		name: "Estelisco",
 		color: "#f3e7ff",
 		rarity: "Lendária",
-		genes: founderGenes.starwhisp,
+		genes: founderGenes.Estelisco,
 	},
-	cargol: {
+	Cargol: {
 		name: "Cargol",
 		color: "#58c4c4",
 		rarity: "Comum",
-		genes: founderGenes.cargol,
+		genes: founderGenes.Cargol,
 	},
-	bronzim: {
+	Bronzim: {
 		name: "Bronzim",
 		color: "#58c4c4",
 		rarity: "Comum",
-		genes: founderGenes.bronzim,
+		genes: founderGenes.Bronzim,
 	},
-	brotim: {
+	Brotim: {
 		name: "Brotim",
 		color: "#7ccb61",
 		rarity: "Incomum",
-		genes: founderGenes.brotim,
+		genes: founderGenes.Brotim,
 	},
-	folina: {
+	Folina: {
 		name: "Folina",
 		color: "#7ccb61",
 		rarity: "Incomum",
-		genes: founderGenes.folina,
+		genes: founderGenes.Folina,
 	},
-	trevol: {
+	Trevol: {
 		name: "Trévol",
 		color: "#7ccb61",
 		rarity: "Incomum",
-		genes: founderGenes.trevol,
+		genes: founderGenes.Trevol,
 	},
-	azurim: {
+	Azurim: {
 		name: "Azurim",
 		color: "#5587dc",
 		rarity: "Rara",
-		genes: founderGenes.azurim,
+		genes: founderGenes.Azurim,
 	},
-	zafiro: {
+	Zafiro: {
 		name: "Zafiro",
 		color: "#5587dc",
 		rarity: "Rara",
-		genes: founderGenes.zafiro,
+		genes: founderGenes.Zafiro,
 	},
-	marol: {
+	Marol: {
 		name: "Marol",
 		color: "#5587dc",
 		rarity: "Rara",
-		genes: founderGenes.marol,
+		genes: founderGenes.Marol,
 	},
-	violeta: {
+	Violeta: {
 		name: "Violeta",
 		color: "#c168de",
 		rarity: "Épica",
-		genes: founderGenes.violeta,
+		genes: founderGenes.Violeta,
 	},
-	noctis: {
+	Noctis: {
 		name: "Noctis",
 		color: "#c168de",
 		rarity: "Épica",
-		genes: founderGenes.noctis,
+		genes: founderGenes.Noctis,
 	},
-	nebul: {
+	Nebul: {
 		name: "Nébul",
 		color: "#c168de",
 		rarity: "Épica",
-		genes: founderGenes.nebul,
+		genes: founderGenes.Nebul,
 	},
-	solario: {
+	Solario: {
 		name: "Solário",
 		color: "#f4bd4c",
 		rarity: "Lendária",
-		genes: founderGenes.solario,
+		genes: founderGenes.Solario,
 	},
-	aurora: {
+	Aurora: {
 		name: "Aurora",
 		color: "#f4bd4c",
 		rarity: "Lendária",
-		genes: founderGenes.aurora,
+		genes: founderGenes.Aurora,
 	},
-	bjorn: {
+	Bjorn: {
 		name: "Bjorn",
 		color: "#80dcff",
 		rarity: "Rara",
-		genes: founderGenes.bjorn,
+		genes: founderGenes.Bjorn,
 	},
-	aureol: {
+	Aureol: {
 		name: "Auréol",
 		color: "#f4bd4c",
 		rarity: "Lendária",
-		genes: founderGenes.aureol,
+		genes: founderGenes.Aureol,
 	},
-	folhacero: {
+	Folhacero: {
 		name: "Folhácero",
 		color: "#b6ed37",
 		rarity: "Rara",
-		genes: founderGenes.folhacero,
+		genes: founderGenes.Folhacero,
 	},
 } as const;
 
 export type Species = keyof typeof SPECIES;
+
+// Legacy portrait filenames and immutable audit entries use the original IDs.
+const oldIds: Partial<Record<Species, string>> = {
+	Musguito: "mossling",
+	Brasecub: "embercub",
+	Cristalume: "crystowl",
+	Ametilo: "amethyst",
+	Estelisco: "starwhisp",
+};
+export const historicalSpecies = new Map<string, Species>(
+	(Object.keys(SPECIES) as Species[]).map(id => [oldIds[id] ?? id.toLowerCase(), id]),
+);
 
 export type Genome = [string, string];
 export function toWeight(percent: number) {
@@ -294,6 +306,8 @@ export function validateCatalog(config = rules) {
 	)
 		throw Error("Tempo de geração ou desconto do ninho inválido");
 	for (const species of Object.keys(SPECIES) as Species[]) {
+		if (species !== SPECIES[species].name.normalize("NFD").replace(/\p{M}/gu, ""))
+			throw Error(`Identificador diferente do nome da espécie: ${species}`);
 		if (
 			!["trabalhador", "reprodutor", "guerreiro", "carregador"].includes(
 				config.fixedRoles[species],

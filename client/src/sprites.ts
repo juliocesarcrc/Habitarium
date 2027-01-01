@@ -54,6 +54,14 @@ const skinIds = [
 	"folhacero",
 ] as const;
 export const sheets = {
+	field: {
+		columns: 4,
+		width: 313.5,
+		height: 313.5,
+		ids: ["Formiga", "Aranha", "Besouro", "Escorpião", "Sapo", "Vespa",
+			"Louva-a-deus", "Caramujo", "Verme", "Guardião", "Mímico", "bau",
+			"posto", "Portal", "Cogumelo", "planta"],
+	},
 	walking: {
 		columns: 3,
 		width: 160,
@@ -128,29 +136,29 @@ type Appearance = {
 
 // First skin is the default. Variants inherit the same species, role and rarity.
 export const appearances: Record<Species, Appearance> = {
-	cargol: { role: "carregador", rarity: "Comum", skins: ["cargol"] },
-	bronzim: { role: "guerreiro", rarity: "Comum", skins: ["bronzim"] },
-	brotim: { role: "trabalhador", rarity: "Incomum", skins: ["brotim"] },
-	folina: { role: "reprodutor", rarity: "Incomum", skins: ["folina"] },
-	trevol: { role: "carregador", rarity: "Incomum", skins: ["trevol"] },
-	azurim: { role: "trabalhador", rarity: "Rara", skins: ["azurim"] },
-	zafiro: { role: "guerreiro", rarity: "Rara", skins: ["zafiro"] },
-	folhacero: { role: "guerreiro", rarity: "Rara", skins: ["folhacero"] },
-	marol: { role: "carregador", rarity: "Rara", skins: ["marol"] },
-	bjorn: { role: "carregador", rarity: "Rara", skins: ["bjorn"] },
-	violeta: { role: "reprodutor", rarity: "Épica", skins: ["violeta"] },
-	noctis: { role: "guerreiro", rarity: "Épica", skins: ["noctis"] },
-	nebul: { role: "carregador", rarity: "Épica", skins: ["nebul"] },
-	solario: { role: "trabalhador", rarity: "Lendária", skins: ["solario"] },
-	aurora: { role: "reprodutor", rarity: "Lendária", skins: ["aurora"] },
-	aureol: { role: "carregador", rarity: "Lendária", skins: ["aureol"] },
-	lumifox: { role: "trabalhador", rarity: "Comum", skins: ["mineiro"] },
-	mossling: { role: "trabalhador", rarity: "Comum", skins: ["lenhador"] },
-	aquafin: { role: "reprodutor", rarity: "Comum", skins: ["seda"] },
-	crystowl: { role: "reprodutor", rarity: "Rara", skins: ["lunar"] },
-	embercub: { role: "guerreiro", rarity: "Incomum", skins: ["rubra"] },
-	amethyst: { role: "trabalhador", rarity: "Épica", skins: ["ametista"] },
-	starwhisp: { role: "guerreiro", rarity: "Lendária", skins: ["vespa"] },
+	Cargol: { role: "carregador", rarity: "Comum", skins: ["cargol"] },
+	Bronzim: { role: "guerreiro", rarity: "Comum", skins: ["bronzim"] },
+	Brotim: { role: "trabalhador", rarity: "Incomum", skins: ["brotim"] },
+	Folina: { role: "reprodutor", rarity: "Incomum", skins: ["folina"] },
+	Trevol: { role: "carregador", rarity: "Incomum", skins: ["trevol"] },
+	Azurim: { role: "trabalhador", rarity: "Rara", skins: ["azurim"] },
+	Zafiro: { role: "guerreiro", rarity: "Rara", skins: ["zafiro"] },
+	Folhacero: { role: "guerreiro", rarity: "Rara", skins: ["folhacero"] },
+	Marol: { role: "carregador", rarity: "Rara", skins: ["marol"] },
+	Bjorn: { role: "carregador", rarity: "Rara", skins: ["bjorn"] },
+	Violeta: { role: "reprodutor", rarity: "Épica", skins: ["violeta"] },
+	Noctis: { role: "guerreiro", rarity: "Épica", skins: ["noctis"] },
+	Nebul: { role: "carregador", rarity: "Épica", skins: ["nebul"] },
+	Solario: { role: "trabalhador", rarity: "Lendária", skins: ["solario"] },
+	Aurora: { role: "reprodutor", rarity: "Lendária", skins: ["aurora"] },
+	Aureol: { role: "carregador", rarity: "Lendária", skins: ["aureol"] },
+	Lumifox: { role: "trabalhador", rarity: "Comum", skins: ["mineiro"] },
+	Musguito: { role: "trabalhador", rarity: "Comum", skins: ["lenhador"] },
+	Aquafin: { role: "reprodutor", rarity: "Comum", skins: ["seda"] },
+	Cristalume: { role: "reprodutor", rarity: "Rara", skins: ["lunar"] },
+	Brasecub: { role: "guerreiro", rarity: "Incomum", skins: ["rubra"] },
+	Ametilo: { role: "trabalhador", rarity: "Épica", skins: ["ametista"] },
+	Estelisco: { role: "guerreiro", rarity: "Lendária", skins: ["vespa"] },
 };
 
 export function creatureSkin(species: Species, variant?: string) {
@@ -171,6 +179,9 @@ function indexFrames({ ids, columns, width, height }: (typeof sheets)[keyof type
 const frames = Object.fromEntries(
 	Object.entries(sheets).map(([name, sheet]) => [name, indexFrames(sheet)]),
 );
+export function buildingSheet(id: string) {
+	return id === "posto" ? "field" : "colony";
+}
 export function spriteFrame(sheet: keyof typeof sheets, id: string) {
 	return frames[sheet].get(id);
 }

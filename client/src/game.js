@@ -1,3 +1,4 @@
+import { pairBonus, pairCost, pairTime, pairWeights, pairMutation } from "../../shared/src/pair.js";
 import { drawLandscape } from "./landscape.js";
 import { activities, creatureSkin, appearances, mapArt } from "./sprites.js";
 import { pickCreature, setupCamera, sampleTrail, spriteView } from "./camera.js";
@@ -10,6 +11,7 @@ import {
 	workCountdown,
 } from "./art.js";
 import { connect } from "./network.js";
+import { explorationPanel } from "./exploration.js";
 const effects = mapEffects(iso);
 const element = (id) => document.getElementById(id);
 const confirmation = element("confirm-action");
@@ -68,17 +70,18 @@ const icons = {
 	laboratorio: "⚗",
 	cabana: "☾",
 	torre: "♜",
+	posto: "⚑",
 	ninho: "◉",
 	incubadora: "◇",
 };
 const speciesEmoji = {
-	lumifox: "🦊",
-	mossling: "🌿",
-	aquafin: "🐟",
-	embercub: "🐾",
-	crystowl: "🦉",
-	amethyst: "💜",
-	starwhisp: "✨",
+	Lumifox: "🦊",
+	Musguito: "🌿",
+	Aquafin: "🐟",
+	Brasecub: "🐾",
+	Cristalume: "🦉",
+	Ametilo: "💜",
+	Estelisco: "✨",
 };
 let visitMap = null;
 function refreshMaps() {
@@ -134,8 +137,18 @@ const {
 		trackMovement(previous, msg.player);
 		trackWork(previous, msg.player);
 		state = { nests: [], eggs: [], sources: [], ...msg.player };
-		if (guidedTool && state.buildings.some((b) => b.type === guidedTool))
-			document.querySelector('[data-tool="select"]').click();
+		wild.update(state);
+		updateFish(msg.fishing, previous);
+		if (pendingBuild && state.nextCommand !== pendingBuild.command) {
+			const request = pendingBuild;
+			pendingBuild = null;
+			if (tool === request.building && state.buildings.some(
+				(b) => b.type === request.building && sameTile(b, request),
+			)) {
+				document.querySelector('[data-tool="select"]').click();
+				notice("Construção concluída. Modo de seleção.");
+			}
+		}
 		if (msg.world) world = msg.world;
 		if (msg.species) speciesData = msg.species;
 		// O mapa não depende da disponibilidade dos painéis de tarefas ou genética.
@@ -205,7 +218,9 @@ const {
 		marketData = msg;
 		renderTrades();
 	}
+	if (msg.type === "error") pendingBuild = null;
 	if (msg.type === "offline") {
+		if (pendingBuild) document.querySelector('[data-tool="select"]').click();
 		confirmation.close();
 		synced = false;
 		workClocks.clear();
@@ -230,9 +245,13 @@ const {
 		element("egg-inventory").close();
 		bestiaryDialog.close();
 		expeditionDialog.close();
+		wild.reset();
 		friendsDialog.close();
 		element("community-status").textContent = "";
 		rankingDialog.close();
+		fishAlbum.close();
+		fishing = null;
+		element("open-fish").hidden = true;
 		researchDialog.close();
 		evolutionDialog.close();
 		missionsDialog.close();
@@ -318,7 +337,7 @@ function drawBuilding(ctx, b) {
 		h = b.type === "centro" ? 52 : b.type === "laboratorio" ? 43 : 35;
 	const size = b.type === "centro" ? mapArt.building.centerSize : mapArt.building.size;
 	if (paint(ctx, "colony", b.type, p.x - size / 2, p.y + mapArt.building.bottom - size, size)) {
-		if (b.level > 1) {
+		if (b.upgradeEndsAt || b.level > 1) {
 			ctx.save();
 			ctx.fillStyle = "#442323";
 			ctx.beginPath();
@@ -327,7 +346,7 @@ function drawBuilding(ctx, b) {
 			ctx.fillStyle = "#ffe397";
 			ctx.font = "bold 11px sans-serif";
 			ctx.textAlign = "center";
-			ctx.fillText(String(b.level), p.x + 17, p.y + 22);
+			ctx.fillText(b.upgradeEndsAt ? "⌛" : String(b.level), p.x + 17, p.y + 22);
 			ctx.restore();
 		}
 		return;
@@ -647,6 +666,7 @@ function drawCreatures() {
 	ctx.save();
 	const groups = new Map();
 	for (const c of state.creatures) {
+		if (state.adventure?.run?.party.some(u => u.id === c.id)) continue;
 		if (!c.position) continue;
 		const motion = travel.get(c.id);
 		if (motion) {
@@ -1050,7 +1070,7 @@ document.querySelectorAll("[data-tool]").forEach((btn) => {
 			buildDialog.close();
 			mapViewport.focus({ preventScroll: true });
 		}
-		guidedTool = null;
+		pendingBuild = null;
 		if (walkOrder) {
 			walkOrder = null;
 			renderCreatures();
@@ -1098,18 +1118,38 @@ function openColonyUpgrade() {
 element("level").onclick = openColonyUpgrade;
 
 function colonyUnlock(target) {
-	if (target === 2) return "Libera estruturas N2. Pesquise Logística para melhorar o laboratório e evoluir criaturas até N2.";
-	if (target === 3) return "Libera estruturas N3 e refino eficiente. Laboratório N3 exige Engenharia. Criaturas N3 exigem Logística e laboratório N2.";
-	return "O XP excedente fica para o próximo nível.";
+	if (target === 2) return "Libera estruturas N2. Pesquise Logística para evoluir criaturas até N2.";
+	if (target === 3) return "Libera estruturas N3 e refino eficiente. Criaturas N3 exigem Logística e laboratório N2.";
+	return "Aumenta os limites de construção. O XP excedente fica para o próximo nível.";
 }
 
+function durationText(seconds) {
+	const minutes = Math.floor(seconds / 60);
+	const rest = seconds % 60;
+	return [minutes && `${minutes} min`, rest && `${rest} s`].filter(Boolean).join(" ");
+}
 function renderColonyUpgrade(center) {
 	const offer = state.progression?.colonyUpgrade;
 	element("colony-upgrade").hidden = !center || !offer;
 	if (!center || !offer) return;
-	const { cost, target, requiredXp } = offer;
+	const { cost, target, requiredXp, endsAt, seconds } = offer;
+	const button = element("colony-confirm");
+	button.hidden = element("colony-cost").hidden = element("colony-price-label").hidden = !!endsAt;
+	if (endsAt) {
+		element("colony-target").textContent = `Evoluindo para N${target}`;
+		element("colony-unlock").textContent = `Conclusão às ${clockTime(endsAt)}. XP e materiais já descontados.`;
+		element("colony-xp").textContent = "";
+		button.disabled = true;
+		return;
+	}
 	element("colony-target").textContent = `Colônia N${state.level} → N${target}`;
-	element("colony-unlock").textContent = colonyUnlock(target);
+	const { deposits, depositLevel, capacity } = offer.basis;
+	const needsStorage = Object.values(cost).some((amount) => amount > state.capacity);
+	element("colony-unlock").textContent = [
+		`Base de cálculo · Centro + ${deposits} ${deposits === 1 ? "depósito" : "depósitos"} N${depositLevel} (${capacity}).`,
+		needsStorage && "Construa ou melhore depósitos para armazenar o custo.",
+		`Duração · ${durationText(seconds)}. ${colonyUnlock(target)}`,
+	].filter(Boolean).join(" ");
 	element("colony-xp").textContent = `XP acumulado · ${state.xp} / ${requiredXp}`;
 	const items = Object.entries(cost).map(([key, amount]) => {
 		const [fallback, label] = resourceLabels[key];
@@ -1122,28 +1162,21 @@ function renderColonyUpgrade(center) {
 		return item;
 	});
 	element("colony-cost").replaceChildren(...items);
-	const button = element("colony-confirm");
 	const short = Object.entries(cost).some(([key, amount]) => state.resources[key] < amount);
 	button.disabled = state.xp < requiredXp || short;
-	button.textContent = state.xp < requiredXp ? "XP insuficiente" : short ? "Materiais insuficientes" : "Evoluir colônia";
+	button.textContent = needsStorage ? "Capacidade insuficiente" : state.xp < requiredXp ? "XP insuficiente" : short ? "Materiais insuficientes" : "Evoluir colônia";
 	button.onclick = () => {
 		if (!synced || button.disabled || !buildingMenu.open) return;
 		const materials = Object.entries(cost).map(([key, amount]) => `${resourceLabels[key][1]} · ${amount}`).join("\n");
 		confirmAction(`Evoluir colônia para N${target}`, `XP · ${requiredXp}\n${materials}`,
-			"O XP excedente será mantido.", "Evoluir", () => {
+			`Duração · ${durationText(seconds)}. O XP excedente será mantido.`, "Evoluir", () => {
 				if (!buildingMenu.open || button.disabled || state.level + 1 !== target) return;
+				if (Object.entries(cost).some(([key, amount]) => state.progression.colonyUpgrade.cost[key] !== amount))
+					return notice("O custo mudou. Confira a nova oferta no Centro.");
 				buildingMenu.close();
 				sendAction({ type: "levelUp", target });
 			});
 	};
-}
-
-function upgradeRequirements(b) {
-	if (!b.upgrade) return "";
-	return [
-		b.level >= state.level && `Exige colônia N${b.level + 1}`,
-		b.missingResearch && `Pesquise ${b.missingResearch}`,
-	].filter(Boolean).join(" · ");
 }
 
 function buildingLevelLabel(b) {
@@ -1154,8 +1187,12 @@ function renderSelection() {
 	buildButton.title = tool === "select" ? "Construir" : `Construir · ${buildingNames[tool]}`;
 	buildButton.setAttribute("aria-label", buildButton.title);
 	for (const [type, cost] of Object.entries(state.costs)) {
-		document.querySelector(`[data-tool="${type}"] small`).textContent =
-			price(cost);
+		const option = document.querySelector(`[data-tool="${type}"]`);
+		const quota = state.buildingQuotas?.[type];
+		option.disabled = !!quota && quota.count >= quota.limit;
+		option.querySelector("small").textContent = quota
+			? `${quota.count}/${quota.limit} · ${option.disabled ? "Limite atingido" : price(cost)}`
+			: price(cost);
 	}
 	const building =
 		selected &&
@@ -1213,6 +1250,7 @@ const buildingNames = {
 	incubadora: "Incubadora",
 	cabana: "Cabana",
 	torre: "Torre",
+	posto: "Posto de Exploração",
 };
 let menuTarget;
 function buildingScreen(b) {
@@ -1265,6 +1303,7 @@ const guide = element("guide");
 const guideButton = element("open-guide");
 guideButton.onclick = () => guide.showModal();
 const expeditionDialog = element("expedition");
+const wild = explorationPanel(sendAction, confirmAction);
 function openExpedition() {
 	if (!state?.expedition) return;
 	expeditionDialog.showModal();
@@ -1279,6 +1318,63 @@ friendsButton.onclick = () => {
 	friendsDialog.scrollTop = 0;
 };
 const rankingDialog = element("ranking");
+const fishAlbum = element("fish-album");
+let fishing;
+function updateFish(config, previous) {
+	if (config) fishing = config;
+	if (!fishing) return;
+	element("open-fish").hidden = false;
+	const caught = state.progress.fish;
+	if (previous?.id === state.id && (previous.progress.fish === caught ||
+		JSON.stringify(previous.progress.fish) === JSON.stringify(caught))) return;
+	const found = fishing.fish.filter(({ id }) => caught[id]);
+	const key = `minimun.fish.${state.id}`;
+	let seen = previous?.id === state.id ? Object.keys(previous.progress.fish) : [];
+	try {
+		if (!previous) seen = JSON.parse(localStorage.getItem(key) ?? "[]");
+		if (!Array.isArray(seen)) seen = [];
+		if (found.length !== seen.length)
+			localStorage.setItem(key, JSON.stringify(found.map(({ id }) => id)));
+	} catch { /* A coleção permanece no servidor mesmo sem armazenamento local. */ }
+	const fresh = found.filter(({ id }) => !seen.includes(id));
+	if (fresh.length) notice(`Descoberta na coleção de peixes · ${fresh.map(f => f.name).join(", ")}`);
+	if (fishAlbum.open) renderFish();
+}
+element("open-fish").onclick = () => {
+	renderFish();
+	fishAlbum.showModal();
+	fishAlbum.scrollTop = 0;
+};
+function renderFish() {
+	const caught = state.progress.fish;
+	element("fish-total").textContent = `${Object.keys(caught).length}/${fishing.fish.length}`;
+	element("fish-info").textContent = `Cada coleta de água tem ${fishing.encounterPercent}% de chance de trazer um peixe. Repetidos também ficam na coleção.`;
+	element("fish-grid").replaceChildren(...fishing.fish.map((item, i) => {
+		const entry = caught[item.id];
+		const card = document.createElement("article");
+		card.dataset.rarity = item.rarity;
+		const art = document.createElement("span");
+		art.className = entry ? "fish-art" : "fish-art unseen";
+		// As divisórias da folha de 1254 px variam alguns pixels por linha.
+		const row = Math.floor(i / 4);
+		const col = i % 4;
+		const edges = [[0,315,630,926,1254], [0,315,628,936,1254],
+			[0,327,620,930,1254], [0,325,619,925,1254]][row];
+		const width = edges[col + 1] - edges[col];
+		art.style.backgroundSize = `${125400 / width}% auto`;
+		art.style.backgroundPosition = `${edges[col] * 100 / (1254 - width)}% ${row * 100 / 3}%`;
+		const name = document.createElement("strong");
+		name.textContent = entry ? `${item.name} ×${entry.count}` : `#${i + 1} · ???`;
+		const rank = document.createElement("b");
+		rank.textContent = item.rarity;
+		const habitat = document.createElement("span");
+		habitat.textContent = !item.spring ? "Só no lago" : !item.lake ? "Só na fonte" : "Lago e fonte";
+		const date = document.createElement("small");
+		date.textContent = entry ? `1ª vez · ${new Date(entry.firstAt).toLocaleDateString("pt-BR")}` : "Não encontrado";
+		card.append(art, name, rank, habitat, date);
+		return card;
+	}));
+}
 const researchDialog = element("research-dialog");
 function openResearch() {
 	if (!state?.progression) return;
@@ -1311,6 +1407,74 @@ function openCreatures() {
 }
 element("open-creatures").onclick = openCreatures;
 const evolutionDialog = element("evolution-dialog");
+const affinityTip = element("affinity-tip");
+let affinityAnchor;
+function hideAffinity() {
+	affinityTip.hidden = true;
+	affinityAnchor = null;
+}
+function showAffinity(button, c, name) {
+	affinityAnchor = button;
+	const title = document.createElement("strong");
+	title.textContent = name;
+	affinityTip.replaceChildren(title, affinityBadges(c, true));
+	affinityTip.hidden = false;
+	const rect = button.getBoundingClientRect();
+	const width = affinityTip.offsetWidth;
+	const height = affinityTip.offsetHeight;
+	const left = rect.right + 8 + width <= innerWidth - 8
+		? rect.right + 8 : rect.left - width - 8;
+	const top = left >= 8 ? rect.top :
+		rect.bottom + height + 16 <= innerHeight ? rect.bottom + 8 : rect.top - height - 8;
+	affinityTip.style.left = `${Math.max(8, left)}px`;
+	affinityTip.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`;
+}
+function affinityButton(c, name) {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = "affinity-button";
+	const materials = c.affinities ?? [];
+	const effect = materials.length && canHaul(c)
+		? `Bônus de ${state.genetics.affinityBonusPercent}% por lote.`
+		: materials.length ? "Pode transmitir aos descendentes." : "";
+	button.setAttribute("aria-label", `Afinidades de ${name}. ${affinitySummary(c)}. ${effect}`);
+	for (const key of materials.slice(0, 2))
+		button.append(badge("icons", key, 20) ?? resourceLabels[key][0]);
+	if (materials.length > 2) button.append(`+${materials.length - 2}`);
+	if (!materials.length) {
+		button.classList.add("empty");
+		button.textContent = "−";
+	}
+	button.onpointerenter = (event) => {
+		if (event.pointerType === "mouse") showAffinity(button, c, name);
+	};
+	button.onpointerleave = (event) => {
+		if (event.pointerType === "mouse" && affinityAnchor === button) hideAffinity();
+	};
+	button.onfocus = () => {
+		if (button.matches(":focus-visible")) showAffinity(button, c, name);
+	};
+	button.onblur = () => {
+		if (affinityAnchor === button) hideAffinity();
+	};
+	// updateRows can reuse a card and transfer its click handler.
+	button.onclick = (event) => {
+		if (affinityAnchor === event.currentTarget) hideAffinity();
+		else showAffinity(event.currentTarget, c, name);
+	};
+	return button;
+}
+evolutionDialog.addEventListener("pointerdown", (event) => {
+	if (!affinityAnchor?.contains(event.target)) hideAffinity();
+});
+evolutionDialog.addEventListener("cancel", (event) => {
+	if (!affinityAnchor) return;
+	event.preventDefault();
+	hideAffinity();
+});
+evolutionDialog.addEventListener("scroll", hideAffinity);
+evolutionDialog.addEventListener("close", hideAffinity);
+window.addEventListener("resize", hideAffinity);
 function openEvolution() {
 	if (!synced || !state?.progression) return;
 	renderEvolution(state.progression);
@@ -1346,7 +1510,10 @@ function evolutionCard(c, index, stage) {
 	button.textContent = "Evoluir";
 	button.setAttribute("aria-label", `Evoluir ${name} para o nível ${stage.target}. Custo de ${price(stage.cost)}`);
 	button.onclick = () => sendAction({ type: "evolve", creature: c.id, target: stage.target });
-	card.append(badge("creatures", c.species, 56) ?? "🐞", title, info, levels, cost, button);
+	const portrait = document.createElement("div");
+	portrait.className = "evolution-portrait";
+	portrait.append(affinityButton(c, name), badge("creatures", c.species, 56) ?? "🐞");
+	card.append(portrait, title, info, levels, cost, button);
 	return card;
 }
 function renderEvolution(view) {
@@ -1373,9 +1540,10 @@ function renderEvolution(view) {
 		else reason = `Materiais insuficientes. Custo para N${nextStage.target} · ${price(nextStage.cost)}.`;
 	}
 	const hint = element("evolution-hint");
-	const message = cards.length ? "Escolha uma criatura para evoluir. O custo aparece em cada card." : reason;
+	const message = cards.length ? "Toque ou passe o cursor nos ícones à esquerda para ver as afinidades. O sinal − indica uma criatura sem afinidades." : reason;
 	if (hint.textContent !== message) hint.textContent = message;
 	updateRows(element("evolution-grid"), ...cards);
+	if (affinityAnchor && !affinityAnchor.isConnected) hideAffinity();
 }
 function openBuildingMenu(b, screen, confirming = false) {
 	if (!synced || buildingMenu.open) return;
@@ -1428,6 +1596,9 @@ function openBuildingMenu(b, screen, confirming = false) {
 		case "incubadora":
 			link("Incubar ovo", openIncubation, true);
 			break;
+		case "posto":
+			link("Explorar", openExpedition);
+			break;
 		case "torre":
 			link("Preparar defesa", openExpedition);
 			break;
@@ -1469,6 +1640,7 @@ function refreshBuildingMenu(b) {
 		laboratorio:
 			"Permite pesquisar tecnologias e evoluir a criatura selecionada.",
 		cabana: `Cabana ${occupiedCabin(b) ? "ocupada (1/1)" : "livre (0/1)"}. Recuperação de ${state.rest?.cabin} de energia a cada 10 s.`,
+		posto: "Permite explorar com até três guerreiros. N2 amplia a mochila, N3 a visão, N4 traz uma poção e N5 acrescenta eventos.",
 		torre:
 			"Protege a colônia contra o enxame. A defesa usa a torre de maior nível.",
 		ninho: b.type === "ninho" ? nestStatus(b) : "",
@@ -1500,17 +1672,19 @@ function refreshBuildingMenu(b) {
 	const short = Object.entries(b.upgrade ?? {})
 		.filter(([k, v]) => v > state.resources[k])
 		.map(([k, v]) => `${v - state.resources[k]} ${k}`);
-	const locked = upgradeRequirements(b);
-	upgrade.disabled = busy || !b.upgrade || !!locked || short.length > 0;
-	upgrade.querySelector("small").textContent = b.upgrade
-		? (locked ? `${locked} · ` : "") + price(b.upgrade) + (short.length ? ` · Faltam ${short.join(", ")}` : "")
+	const locked = b.level >= state.level ? `Exige colônia N${b.level + 1}` : "";
+	upgrade.disabled = !!b.upgradeEndsAt || busy || !b.upgrade || !!locked || short.length > 0;
+	upgrade.querySelector("small").textContent = b.upgradeEndsAt
+		? `Em melhoria até ${clockTime(b.upgradeEndsAt)}`
+		: b.upgrade
+		? [locked, durationText(b.upgradeSeconds), price(b.upgrade), short.length && `Faltam ${short.join(", ")}`].filter(Boolean).join(" · ")
 		: "Nível máximo";
 	const move = element("building-move"),
 		remove = element("building-remove");
 	move.hidden = remove.hidden = fixed;
-	move.disabled = busy;
+	move.disabled = busy || !!b.upgradeEndsAt;
 	remove.disabled = element("building-accept").disabled =
-		busy || fixed || !!b.removalReason;
+		busy || !!b.upgradeEndsAt || fixed || !!b.removalReason;
 	remove.querySelector("small").textContent = b.removalReason ?? "";
 	if (remove.disabled && !element("building-confirm").hidden)
 		setDemolition(false);
@@ -1549,6 +1723,7 @@ for (const dialog of [
 	friendsDialog,
 	expeditionDialog,
 	rankingDialog,
+	fishAlbum,
 	researchDialog,
 	evolutionDialog,
 	missionsDialog,
@@ -1642,7 +1817,7 @@ function affinityBadges(c, detailed) {
 	line.className = "material-affinities";
 	const title = document.createElement("strong");
 	title.textContent = c.affinities?.length
-		? `Afinidades · +${state.genetics.affinityBonusPercent}%`
+		? canHaul(c) ? `Afinidades · +${state.genetics.affinityBonusPercent}%` : "Afinidades"
 		: "Sem afinidades";
 	line.append(title);
 	for (const key of c.affinities ?? []) {
@@ -1677,6 +1852,22 @@ function attributes(c, stats, detailed = false, combatOnly = false) {
 	group.append(statItem("energy", "Energia", c.maxEnergy ?? c.energy,
 		detailed || c.energy !== c.maxEnergy ? balance : "", c.maxEnergy ? energyBonus : 0));
 	if (detailed) {
+		if (stats?.critical) add("attack", "Crítico", `${stats.critical}%`, "Dano dobrado após defesa");
+		if (stats?.dodge) add("armor", "Esquiva", `${stats.dodge}%`, "Evita todo o golpe");
+		if (canHaul(c)) add("time", "Carga base", c.baseLoad, c.worker ? "Por coleta" : "Por transporte");
+		if (c.worker) {
+			add("time", "Coleta", `${c.collectionSeconds.toLocaleString("pt-BR")} s`, "Por ciclo de coleta ou mineração");
+			add("time", "Mineração", c.miningLoad, "Cristais por viagem");
+			if (c.worker.saveEvery) add("time", "Economia", `1 em ${c.worker.saveEvery}`, "Gastos de energia poupados");
+		}
+		if (c.breeder) {
+			const x = c.breeder;
+			if (x.pollen) add("genes", "Fertilidade", `−${x.pollen}`, "Pólen por ovo");
+			if (x.generation) add("time", "Geração", `−${x.generation}%`, "Tempo no ninho");
+			if (x.mutation) add("genes", "Mutação", `+${x.mutation} p.p.`, "Por gene");
+			if (x.inheritance) add("genes", "Herança", `+${x.inheritance} p.p.`, "Por atributo individual");
+			if (x.rarity) add("genes", "Raridade", `+${x.rarity}%`, "Bônus relativo para ovos acima de comum");
+		}
 		add("time", "Tempo", c.taskReduction ? `−${c.taskReduction}%` : "0%", "Redução por raridade");
 		const bonus = c.energyByGene;
 		const genes = c.genes;
@@ -1966,7 +2157,7 @@ function renderCreatures() {
 	);
 	if (canWork) {
 		const rule = state.transportRules[active.role];
-		info.textContent = `Depósito → centro · até ${rule.amount} unidades por viagem${active.transportLoad ? ` ou ${active.transportLoad} com afinidade` : ""} · ${active.loadingSeconds.toLocaleString("pt-BR")} s para carregar.`;
+		info.textContent = `Depósito → centro · até ${active.transportAmount ?? rule.amount} unidades por viagem${active.transportLoad ? ` ou ${active.transportLoad} com afinidade` : ""} · ${active.loadingSeconds.toLocaleString("pt-BR")} s para carregar.`;
 		task.value = assignedTask(active);
 	} else task.selectedIndex = -1;
 }
@@ -2174,12 +2365,12 @@ function chanceRow(icon, name, chance, detail) {
 	row.append(icon ?? "", label, value, caption);
 	return row;
 }
-function renderEggOdds(a, b, rules) {
+function renderEggOdds(a, b, rules, perks) {
 	const tiers = [a, b].reduce(
 		(total, c) => total + rules.eggRanks.indexOf(speciesData[c.species].rarity),
 		0,
 	);
-	const weights = rules.eggWeights[tiers];
+	const weights = pairWeights(rules.eggWeights[tiers], perks);
 	const rows = document.createDocumentFragment();
 	for (const rarity of rules.eggRanks) {
 		if (!weights[rarity]) continue;
@@ -2231,9 +2422,13 @@ function renderEggOdds(a, b, rules) {
 	const mutation = document.createElement("div");
 	mutation.className = "chance-mutation";
 	const value = document.createElement("b");
-	value.textContent = percent.format(rules.mutation / rules.scale);
+	value.textContent = percent.format(pairMutation(rules.mutation,rules.scale,perks) / rules.scale);
 	mutation.append("Mutação de elemento ou forma por gene", value);
 	rows.append(mutation);
+	const inheritance = document.createElement("p");
+	inheritance.className = "chance-note";
+	inheritance.textContent = `Herança por atributo individual: ${Math.min(100,state.genetics.inheritancePercent+perks.inheritance)}%. Vale o maior bônus de cada atributo entre os pais.`;
+	rows.append(inheritance);
 	const heading = document.createElement("h3");
 	heading.textContent = "Afinidades de material";
 	rows.append(heading);
@@ -2273,7 +2468,8 @@ function showChances(nest) {
 		!busy &&
 		distinct &&
 		(!rules.breeder || [a.role, b.role].includes(rules.breeder));
-	if (canBreed) renderEggOdds(a, b, rules);
+	const perks = pairBonus(a.breeder, b.breeder);
+	if (canBreed) renderEggOdds(a, b, rules, perks);
 	else
 		element("odds").textContent = !distinct
 			? "Selecione dois indivíduos diferentes."
@@ -2289,10 +2485,10 @@ function showChances(nest) {
 			(c) => rules.generationSeconds[speciesData[c.species].rarity],
 		);
 		const discount = rules.nestDiscountPercent[nest.level - 1];
-		hint = `Geração em ${Math.ceil(((seconds[0] + seconds[1]) * (100 - discount)) / 200)} s · Redução de ${discount}%. O reprodutor fica no ninho até o fim.`;
+		hint = `Geração em ${Math.ceil(pairTime(seconds[0], seconds[1], discount, perks) / 1000)} s · Desconto do ninho ${discount}% · Reprodutor ${perks.generation}%. O reprodutor fica no ninho até o fim.`;
 	}
 	element("generation").textContent = hint;
-	element("breed").textContent = `Gerar ovo · ${price(rules.eggCost)}`;
+	element("breed").textContent = `Gerar ovo · ${price(pairCost(rules.eggCost, perks))}`;
 }
 let selectedEggId = null;
 const inventory = element("egg-inventory");
@@ -2504,9 +2700,11 @@ function renderProgression() {
 		missionsDialog.close();
 	}
 	const bar = element("level-progress");
-	const ready = view?.colonyUpgrade && state.xp >= view.requiredXp;
+	const offer = view?.colonyUpgrade;
+	const ready = offer && !offer.endsAt && state.xp >= view.requiredXp &&
+		Object.entries(offer.cost).every(([key, amount]) => state.resources[key] >= amount);
 	element("level").classList.toggle("ready", !!ready);
-	element("level").textContent = ready ? `Nível ${state.level} · Evoluir` : `Nível ${state.level}`;
+	element("level").textContent = offer?.endsAt ? `Nível ${state.level} · Em evolução` : ready ? `Nível ${state.level} · Evoluir` : `Nível ${state.level}`;
 	element("level-xp").textContent = view ? `${state.xp} / ${view.requiredXp} XP` : `${state.xp} XP`;
 	bar.hidden = !view;
 	if (!view) return;
@@ -2550,7 +2748,7 @@ function renderProgression() {
 	cards.push(
 		progressCard(
 			"refine",
-			`Refino · +${recipe.amount} cristal`,
+			`Refino · +${recipe.amount} ${recipe.amount === 1 ? "cristal" : "cristais"}`,
 			price(recipe.cost),
 			recipe.space ? "Refinar" : "Estoque cheio",
 			recipe.space,
@@ -2569,28 +2767,42 @@ function renderProgression() {
 		),
 	);
 	updateRows(element("projects"), ...cards, ...completed);
-	const missions = [view.weekly, ...view.objectives].filter(Boolean).sort(
+	const missions = [view.daily, view.weekly, ...view.objectives].filter(Boolean).sort(
 		(a, b) => missionOrder(a) - missionOrder(b),
 	);
 	updateRows(
 		element("goals"),
-		...missions.map((g) =>
-			progressCard(
+		...missions.map((g) => {
+			const pendingRefine = g === view.daily && !g.completed;
+			return progressCard(
 				g.id,
 				g.title,
-				g === view.weekly
+				g === view.daily
+					? [
+						`Refine ${g.crystals} cristais em Pesquisa e evolução.`,
+						`Cristais refinados: ${g.refined}/${g.crystals} · +${g.seals} selo`,
+						"Renova às 00h (Brasília). Não conta para a Patrulha.",
+					].join("\n")
+					: g === view.weekly
 					? [
 						`Vença ${g.encounters} encontros diferentes por dia em ${g.days} dias da semana. Treinos contam.`,
 						`Dias concluídos: ${g.daysDone}/${g.days}${g.completed ? "" : ` · Hoje: ${Math.min(g.today.length, g.encounters)}/${g.encounters}`}`,
-						`+${g.seals} selo · +${g.xp} XP`,
+						`+${g.seals} selos · +${g.xp} XP`,
 						"Renova segunda às 00h (Brasília).",
 					].join("\n")
 					: `+${g.xp} XP`,
-				g.claimed ? "Recebido" : g.completed ? "Receber" : "Em andamento",
-				g.completed && !g.claimed,
-				() => sendAction({ type: "claim", goal: g.id }),
-			),
-		),
+				pendingRefine ? "Ver refino" : g.claimed ? "Recebido" : g.completed ? "Receber" : "Em andamento",
+				pendingRefine || (g.completed && !g.claimed),
+				() => {
+					if (!pendingRefine) return sendAction({ type: "claim", goal: g.id });
+					missionsDialog.close();
+					openResearch();
+					const row = element("projects").querySelector('[data-row="refine"]');
+					row.scrollIntoView({ block: "center" });
+					row.querySelector("button").focus({ preventScroll: true });
+				},
+			);
+		}),
 	);
 }
 
@@ -3193,12 +3405,21 @@ function setupChatPanel() {
 	const room = element("chat-room");
 	const toggle = element("chat-toggle");
 	const lines = element("chat-lines");
-	let minimized = true;
+	const preference = "minimun.chat.desktopMinimized";
+	let mobileMinimized = true;
+	let desktopMinimized = false;
+	try {
+		desktopMinimized = localStorage.getItem(preference) === "true";
+	} catch {
+		// Keep the default when storage is disabled.
+	}
+	toggle.hidden = false;
 	function update() {
-		const compact = mobile.matches && minimized;
-		toggle.hidden = !mobile.matches;
+		const compact = mobile.matches ? mobileMinimized : desktopMinimized;
 		toggle.setAttribute("aria-expanded", String(!compact));
-		toggle.setAttribute("aria-label", compact ? "Abrir chat geral" : "Minimizar chat geral");
+		toggle.title = compact ? "Abrir chat geral" : "Minimizar chat geral";
+		toggle.setAttribute("aria-label", compact && toggle.classList.contains("unread")
+			? "Abrir chat geral com novas mensagens" : toggle.title);
 		room.classList.toggle("minimized", compact);
 		if (!compact) {
 			toggle.classList.remove("unread");
@@ -3206,13 +3427,21 @@ function setupChatPanel() {
 		}
 	}
 	toggle.onclick = () => {
-		minimized = !minimized;
+		if (mobile.matches) mobileMinimized = !mobileMinimized;
+		else {
+			desktopMinimized = !desktopMinimized;
+			try {
+				localStorage.setItem(preference, String(desktopMinimized));
+			} catch {
+				// Keep the current setting for this page.
+			}
+		}
 		update();
 	};
 	mobile.addEventListener("change", update);
 	update();
 	return () => {
-		minimized = true;
+		mobileMinimized = true;
 		toggle.classList.remove("unread");
 		update();
 	};
@@ -3425,9 +3654,11 @@ function setupSound() {
 	return { signal };
 }
 
-let guidedTool = null;
+let pendingBuild = null;
 function buildAt(tile) {
-	sendAction({ type: "build", x: tile.x, y: tile.y, building: tool });
+	if (!synced || pendingBuild || tool === "select") return;
+	const action = { type: "build", x: tile.x, y: tile.y, building: tool };
+	if (sendAction(action)) pendingBuild = { ...action, command: state.nextCommand };
 }
 mapViewport.addEventListener("keydown", (event) => {
 	if (!state || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -3557,7 +3788,6 @@ function renderGuide(view) {
 			() => {
 				guide.close();
 				document.querySelector(`[data-tool="${goal.building}"]`).click();
-				guidedTool = goal.building;
 				mapViewport.focus({ preventScroll: true });
 				mapViewport.scrollIntoView({ block: "center" });
 			},

@@ -1,7 +1,7 @@
 import { accountRequest } from "../dist/shared/src/protocol.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { act, newPlayer } from "../dist/server/src/game.js";
+import { act, newPlayer, settle } from "../dist/server/src/game.js";
 import { battle, expedition, team } from "../dist/server/src/combat.js";
 import { individualBonuses } from "../dist/server/src/config/individual.config.js";
 
@@ -90,7 +90,8 @@ test("chaves dos biomas e torre controlam rotas e defesa", () => {
 	assert.ok(fight("siege").ok);
 	const damage = p.combat.last.rounds[0].received;
 	p.level = 2;
-	assert.ok(act(p, { type: "upgrade", x: 0, y: 0 }).ok);
+	assert.ok(act(p, { type: "upgrade", x: 0, y: 0 }, 0).ok);
+	settle(p, 120000, 120000);
 	assert.ok(fight("siege").ok);
 	assert.equal(p.combat.last.rounds[0].received, damage - 2);
 	assert.ok(act(p, { type: "remove", x: 0, y: 0 }).ok);

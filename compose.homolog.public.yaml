@@ -1,0 +1,31 @@
+services:
+  game:
+    environment:
+      HOMOLOG_LAN_IP: ${HOMOLOG_LAN_IP:?IPv4 da interface}
+      HOMOLOG_PUBLIC_IP: ${HOMOLOG_PUBLIC_IP:?IPv4 externo}
+  gateway:
+    image: haproxy:3.2-alpine
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      LAN_HOST: "${HOMOLOG_LAN_IP}:3002"
+      PUBLIC_HOST: "${HOMOLOG_PUBLIC_IP}:3002"
+    ports:
+      - "${HOMOLOG_LAN_IP}:3002:3002"
+    volumes:
+      - ./config/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    secrets:
+      - game_tls
+    depends_on:
+      game:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
+secrets:
+  game_tls:
+    file: ./.homolog/docker-secrets/game.pem

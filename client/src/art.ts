@@ -1,4 +1,4 @@
-import { appearances, creatureSkin, sheets, spriteFrame } from "./sprites.js";
+import { appearances, buildingSheet, creatureSkin, sheets, spriteFrame } from "./sprites.js";
 type Sheet = keyof typeof sheets;
 const images = new Map<Sheet, HTMLImageElement>();
 
@@ -45,6 +45,7 @@ export function paint(
 	width: number,
 	height = width,
 ) {
+	if (sheet === "colony") sheet = buildingSheet(id);
 	const image = images.get(sheet);
 	if (!image) return false;
 	const rect = frame(sheet, id);
@@ -65,6 +66,7 @@ export function paint(
 
 // CSS reuses the same decoded sheets for panels without creating a canvas per row.
 export function badge(sheet: Sheet, id: string, size = 24) {
+	if (sheet === "colony") sheet = buildingSheet(id);
 	const image = images.get(sheet);
 	const rect = frame(sheet, id);
 	if (!image || !rect) return null;

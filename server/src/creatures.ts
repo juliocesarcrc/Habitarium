@@ -5,31 +5,8 @@ import { baseEnergy, energyBonus } from "./config/energy.config.js";
 import { SPECIES, type Genome, type Species } from "./catalog.js";
 import { randomUUID } from "node:crypto";
 
-export const traits = {
-	cargol: { speed: 2, load: 6 },
-	bronzim: { speed: 2, load: 6 },
-	brotim: { speed: 2, load: 6 },
-	folina: { speed: 2, load: 6 },
-	trevol: { speed: 2, load: 6 },
-	azurim: { speed: 2, load: 6 },
-	zafiro: { speed: 2, load: 6 },
-	folhacero: { speed: 2, load: 6 },
-	marol: { speed: 2, load: 6 },
-	bjorn: { speed: 2, load: 6 },
-	violeta: { speed: 2, load: 6 },
-	noctis: { speed: 2, load: 6 },
-	nebul: { speed: 2, load: 6 },
-	solario: { speed: 2, load: 6 },
-	aurora: { speed: 2, load: 6 },
-	aureol: { speed: 2, load: 6 },
-	lumifox: { speed: 2, load: 6 },
-	mossling: { speed: 1, load: 8 },
-	aquafin: { speed: 2, load: 5 },
-	embercub: { speed: 2, load: 7 },
-	crystowl: { speed: 2, load: 8 },
-	amethyst: { speed: 2, load: 9 },
-	starwhisp: { speed: 3, load: 10 },
-};
+import { speciesStats as traits } from "./config/species.config.js";
+export { traits };
 
 export type Role = "carregador" | "trabalhador" | "reprodutor" | "guerreiro";
 export type Resource = "madeira" | "pedra" | "agua" | "polen" | "cristal";
@@ -52,9 +29,10 @@ export type Creature = {
 	species: Species;
 	genes: Genome;
 	ivs?: IVs;
+	energySpent?: number;
 	affinities: Resource[];
 	origin?: {
-		method: "breed" | "fuse" | "admin";
+		method: "breed" | "fuse" | "admin" | "explore";
 		version: number;
 		parents: [string, string] | [];
 		parentSpecies?: [Species, Species];
@@ -71,7 +49,6 @@ export type Creature = {
 	gatherAt?: { x: number; y: number };
 	destination?: { x: number; y: number };
 	trail?: { x: number; y: number }[];
-	approachTicks?: number;
 	miningTicks?: number;
 	mineOrder?: number;
 	transport?: boolean;
@@ -146,9 +123,13 @@ export function individual(
 export function restoreCreatures(creatures: Creature[]) {
 	let changed = false;
 	for (const [index, c] of creatures.entries()) {
+		if ("approachTicks" in c) {
+			delete c.approachTicks;
+			changed = true;
+		}
 		// Preserve pre-v9 haulers as dedicated creatures of the same rarity.
 		if (c.role === "carregador" && fixedRoles[c.species] === "trabalhador") {
-			c.species = SPECIES[c.species].rarity === "Épica" ? "nebul" : "cargol";
+			c.species = SPECIES[c.species].rarity === "Épica" ? "Nebul" : "Cargol";
 			changed = true;
 		}
 		if (c.role !== fixedRoles[c.species]) {

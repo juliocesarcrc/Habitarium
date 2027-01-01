@@ -5,7 +5,8 @@
   "description": "Protótipo multiplayer de gerenciamento de colônia isométrica",
   "scripts": {
     "build": "tsc",
-    "start": "npm run build && node --env-file-if-exists=.env dist/server/src/server.js",
+    "start": "npm run build && node --env-file-if-exists=.env dist/server/src/server.js --local-only",
+    "dev:lan": "npm run build && node --env-file-if-exists=.env dist/server/src/server.js",
     "dev": "npm start",
     "lint": "biome lint server/src shared/src client/src tests scripts",
     "homolog:setup": "npm run build && node scripts/homolog.mjs setup",
@@ -18,6 +19,8 @@
     "homolog:admin": "node scripts/homolog.mjs admin",
     "homolog:docker:config": "node scripts/homolog.mjs docker-config",
     "homolog:docker": "node scripts/docker.mjs up",
+    "homolog:docker:lan": "node scripts/docker.mjs up lan",
+    "homolog:docker:public": "node scripts/docker.mjs up public",
     "homolog:docker:admin": "node scripts/docker.mjs admin",
     "homolog:docker:stop": "node scripts/docker.mjs stop",
     "homolog:docker:validate": "node scripts/docker.mjs validate",

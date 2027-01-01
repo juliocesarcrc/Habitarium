@@ -142,7 +142,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		"UPDATE colonies SET state=jsonb_set(state-'sites','{mine}', $1::jsonb) WHERE id=$2",
 		[JSON.stringify({ ...bob.player.mine, x: 9, y: 9 }), bob.player.id],
 	);
-	const [house, nest, lab] = freePlots(alice.player, bob.player);
+	const [house, nest, lab, depot] = freePlots(alice.player, bob.player);
 	const build = {
 		type: "action",
 		action: { type: "build", building: "casa", ...house },
@@ -438,7 +438,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		assert.equal(beforeRestart.resources.agua, 70);
 		assert.equal(
 			beforeRestart.resources.polen,
-			sync.player.resources.polen - 25,
+			sync.player.resources.polen - 24, // Aquafin poupa 1 de pólen na geração do ovo.
 		);
 		assert.ok(!("genes" in beforeRestart.eggs[0]));
 		await restoredClient({ type: "logout" }, "logout");
@@ -485,6 +485,7 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		for (const action of [
 			{ type: "claim", goal: "shelter" },
 			{ type: "claim", goal: "lab" },
+			{ type: "build", building: "deposito", ...depot },
 			{ type: "levelUp", target: 2 },
 			{ type: "research", project: "logistics" },
 			{ type: "evolve", creature: first.id, target: 2 },
@@ -494,6 +495,8 @@ test("contas, isolamento, revogação e persistência após reinício", {
 				team: [first.id, born.creatures[2].id, breeder.id],
 			},
 		]) {
+			if (action.type === "levelUp")
+				await db.query("UPDATE inventory SET quantity=CASE WHEN resource='cristal' THEN 92 ELSE 300 END WHERE colony_id=$1", [target]);
 			const request = { type: "action", action };
 			const race = await Promise.all([
 				reconnectAlice(request, "race"),
@@ -504,6 +507,12 @@ test("contas, isolamento, revogação e persistência após reinício", {
 				"state",
 			], JSON.stringify({ action, message: race[0].message, balance: born.resources }));
 			assert.deepEqual(race[0].player, race[1].player);
+			if (action.type === "levelUp") {
+				const pending = (await (await client())(restart, "welcome")).player;
+				assert.equal(pending.level, 1);
+				assert.ok(pending.progression.colonyUpgrade.endsAt);
+				await db.query("UPDATE colonies SET state=jsonb_set(state,'{buildings,0,upgradeEndsAt}','1') WHERE id=$1", [target]);
+			}
 		}
 		const persisted = (await (await client())(restart, "welcome")).player;
 		assert.deepEqual(persisted.progress.claimed, ["shelter", "lab"]);
@@ -565,11 +574,28 @@ test("contas, isolamento, revogação e persistência após reinício", {
 		);
 		const claim = { type: "action", action: { type: "claim", goal: week.id } };
 		const rewarded = (await reconnectAlice(claim, "state")).player;
-		assert.equal(rewarded.exchange.seals, resumedMiner.exchange.seals + 1);
+		assert.equal(rewarded.exchange.seals, resumedMiner.exchange.seals + 5);
 		assert.equal((await reconnectAlice(claim)).code, "DENIED");
 		assert.equal((await db.query(
-			"SELECT 1 FROM seal_ledger WHERE colony_id=$1 AND kind='weekly' AND reference=$2 AND delta=1",
+			"SELECT 1 FROM seal_ledger WHERE colony_id=$1 AND kind='weekly' AND reference=$2 AND delta=5",
 			[target, week.id],
+		)).rowCount, 1);
+		await db.query(
+			"UPDATE colonies SET state=jsonb_set(state,'{progress,daily}',$2::jsonb) WHERE id=$1",
+			[target, { day: Number(rewarded.progression.daily.id.split("_")[1]), refined: 29, claimed: false }],
+		);
+		const refined = (await reconnectAlice({ type: "action", action: { type: "refine" } }, "state")).player;
+		assert.equal(refined.progression.daily.refined, 30);
+		assert.equal(refined.progression.daily.completed, true);
+		assert.deepEqual(refined.progression.weekly, rewarded.progression.weekly);
+		const daily = { type: "action", action: { type: "claim", goal: refined.progression.daily.id } };
+		const paid = (await reconnectAlice(daily, "state")).player;
+		assert.equal(paid.exchange.seals, rewarded.exchange.seals + 1);
+		assert.equal((await reconnectAlice(daily)).code, "DENIED");
+		assert.equal((await (await client())(restart, "welcome")).player.progression.daily.claimed, true);
+		assert.equal((await db.query(
+			"SELECT 1 FROM seal_ledger WHERE colony_id=$1 AND kind='daily' AND reference=$2 AND delta=1",
+			[target, daily.action.goal],
 		)).rowCount, 1);
 		await testEggTrade(client, db);
 		await testFriendships(client, db, restartServer);

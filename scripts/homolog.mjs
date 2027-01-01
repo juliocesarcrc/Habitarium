@@ -118,7 +118,7 @@ async function setup() {
 			GRANT USAGE ON SCHEMA public TO homolog_app;
 			GRANT SELECT, INSERT, UPDATE ON accounts, sessions, colonies, inventory TO homolog_app;
 			GRANT SELECT, INSERT ON seal_ledger, player_reports, admin_events TO homolog_app;
-			GRANT SELECT ON administrators, admin_role_history, schema_migrations TO homolog_app;
+			GRANT SELECT ON administrators, admin_role_history, schema_migrations, seal_discrepancies TO homolog_app;
 			GRANT SELECT, INSERT, DELETE ON admin_sessions TO homolog_app;
 			-- SELECT FOR SHARE requires UPDATE permission on at least one column.
 			GRANT UPDATE (granted_at) ON administrators TO homolog_app;
@@ -184,6 +184,8 @@ async function check() {
 			FROM pg_roles WHERE rolname=current_user`);
 		if (role.name !== database || role.privileged) throw Error("Banco ou permissões inválidas.");
 		await db.query("SELECT id FROM colonies LIMIT 0");
+		// The administrative dashboard reads this view on every login.
+		await db.query("SELECT 1 FROM seal_discrepancies LIMIT 0");
 	} finally {
 		await db.end();
 	}

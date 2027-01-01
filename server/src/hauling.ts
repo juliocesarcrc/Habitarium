@@ -5,7 +5,7 @@ import { neighbors, type navigation } from "./navigation.js";
 import {
 	accepts,
 	loadingTime,
-	transportRules,
+	transportAmount,
 	transportSpace,
 	unloadStepsLeft,
 } from "./workTiming.js";
@@ -112,7 +112,7 @@ export function logistics(
 		const amount = Math.min(
 			stock,
 			transportSpace(p, resource, limit),
-			affinityLoad(c, resource, transportRules[c.role === "carregador" ? "carregador" : "trabalhador"].amount),
+			affinityLoad(c, resource, transportAmount(c)),
 		);
 		if (amount === stock) delete b.stock[resource];
 		else b.stock[resource] = stock - amount;

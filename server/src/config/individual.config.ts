@@ -5,7 +5,7 @@ export const individualBonuses = {
 	hp: { chance: 70, max: 4 },
 	attack: { chance: 45, max: 2 },
 	armor: { chance: 25, max: 1 },
-	speed: { chance: 10, max: 1 },
+	speed: { chance: 10, max: 4 },
 	energy: { chance: 50, max: 1 },
 };
 

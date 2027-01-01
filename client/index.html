@@ -117,6 +117,9 @@
             </svg>
             <span id="friend-badge" hidden></span>
           </button>
+          <button type="button" id="open-fish" class="map-shortcut" aria-label="Coleção de peixes" title="Coleção de peixes" aria-haspopup="dialog" aria-controls="fish-album" hidden>
+            <span class="fish-art" aria-hidden="true"></span>
+          </button>
           <button type="button" id="open-ranking" class="map-shortcut" aria-label="Ranking de colônias" title="Ranking de colônias" aria-haspopup="dialog" aria-controls="ranking" hidden>
             <svg aria-hidden="true" width="29" height="29" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
               <path fill="none" stroke-width="9" d="M18 14H6Q5 32 23 32M46 14H58Q59 32 41 32"/>
@@ -310,16 +313,53 @@
   </dialog>
   <dialog id="expedition" aria-labelledby="expedition-title">
     <header><h2 id="expedition-title">Exploração e defesa</h2><form method="dialog"><button aria-label="Fechar exploração e defesa">×</button></form></header>
-    <p>Escolha até três criaturas. A primeira da lista recebe os ataques. Derrotas não causam perdas.</p>
+    <section id="wild-setup" hidden>
+      <h3>Exploração livre</h3><p id="wild-info"></p><div id="wild-roster"></div>
+      <button id="wild-start" class="primary">Partir</button>
+      <button id="wild-unpack" hidden>Recolher prêmios</button>
+      <p id="wild-report" role="status"></p>
+    </section>
+    <h3>Encontros e defesa</h3>
+    <p>Escolha até três criaturas. A primeira da lista recebe os ataques. Derrotas nestes encontros não causam perdas.</p>
     <fieldset id="squad"></fieldset>
     <p id="treasures"></p>
     <div class="goals" id="paths"></div>
     <details id="battle-log" hidden><summary></summary><ol></ol></details>
   </dialog>
+  <dialog id="wild" aria-labelledby="wild-title">
+    <header><strong id="wild-title"></strong><button id="wild-out" aria-label="Afastar">−</button><button id="wild-center" title="Centralizar na equipe">◎ 100%</button><button id="wild-in" aria-label="Aproximar">+</button><form method="dialog"><button aria-label="Ver colônia">×</button></form></header>
+    <div id="wild-area">
+      <canvas id="wild-map" aria-label="Toque para andar ou atacar. Arraste para olhar ao redor."></canvas>
+      <canvas id="wild-mini" width="120" height="120" aria-label="Minimapa"></canvas>
+      <div id="wild-log" role="status"></div>
+    </div>
+    <section>
+      <div id="wild-party"></div>
+      <div id="wild-actions">
+        <select id="wild-mode" aria-label="Comportamento">
+          <option value="defensive">Defensivo</option><option value="aggressive">Agressivo</option>
+          <option value="careful">Cauteloso</option><option value="manual">Manual</option>
+        </select>
+        <button id="wild-skill">Habilidade</button><button id="wild-potion">Poção</button>
+        <button id="wild-loot">Abrir baú</button><button id="wild-camp">Voltar ao acampamento</button>
+        <button id="wild-exit">Guardar e sair</button><button id="wild-abandon">Abandonar</button>
+      </div>
+      <div id="wild-bag"></div>
+      <small>Toque para selecionar, andar ou atacar. Arraste o mapa ou toque no minimapa. ⚠ indica perigo. Fechar mantém a expedição ativa.</small>
+    </section>
+  </dialog>
   <dialog id="evolution-dialog" aria-labelledby="evolution-title">
     <header><h2 id="evolution-title">Evoluir criaturas</h2><form method="dialog"><button aria-label="Fechar evolução">×</button></form></header>
     <p id="evolution-hint" class="muted" role="status"></p>
     <div id="evolution-grid" class="build-grid"></div>
+    <div id="affinity-tip" role="tooltip" hidden></div>
+  </dialog>
+  <dialog id="fish-album" aria-labelledby="fish-title">
+    <header><h2 id="fish-title">Peixinhos de Minimun</h2><strong id="fish-total"></strong>
+      <form method="dialog"><button aria-label="Fechar coleção">×</button></form>
+    </header>
+    <p id="fish-info"></p>
+    <div id="fish-grid"></div>
   </dialog>
   <dialog id="ranking" aria-labelledby="ranking-title">
     <header><h2 id="ranking-title">Ranking de colônias</h2><form method="dialog"><button aria-label="Fechar ranking">×</button></form></header>
@@ -349,6 +389,7 @@
       <button data-tool="incubadora">◇ Incubadora <small></small></button>
       <button data-tool="cabana">☾ Cabana <small></small></button>
       <button data-tool="torre">♜ Torre <small></small></button>
+      <button data-tool="posto">⚑ Posto de Exploração <small></small></button>
     </div>
     <button class="active" data-tool="select">⌖ Selecionar · sair do modo de construção</button>
     <section id="expansion" hidden aria-labelledby="expansion-title">
@@ -410,7 +451,7 @@
     </header>
     <div id="market-status" role="status"></div>
     <strong id="seals"></strong>
-    <p class="muted">Ganhe selos na primeira vitória de cada encontro e na Patrulha da semana. Treinos contam para a missão.</p>
+    <p class="muted">Ganhe selos na primeira vitória de cada encontro, no Refino diário e na Patrulha da semana. Treinos contam apenas para a Patrulha.</p>
     <div id="market-list"></div>
     <div class="market-nav"><button id="market-prev">Anterior</button><button id="market-reload">Atualizar</button><button id="market-next">Próxima</button></div>
     <details id="sell-panel"><summary>Vender um ovo</summary>
@@ -497,7 +538,7 @@
         <strong id="colony-target"></strong>
         <p id="colony-unlock"></p>
         <small id="colony-xp"></small>
-        <small>Custo / disponível</small>
+        <small id="colony-price-label">Custo / disponível</small>
         <ul id="colony-cost"></ul>
         <button id="colony-confirm" type="button">Evoluir colônia</button>
       </section>

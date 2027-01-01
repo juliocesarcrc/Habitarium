@@ -1,5 +1,5 @@
 import { motionMs } from "../../shared/src/protocol.js";
-import type { Creature, Resource } from "./creatures.js";
+import { traits, type Creature, type Resource } from "./creatures.js";
 import type { Player } from "./game.js";
 import { mining } from "./config/mining.config.js";
 import { depositBonus, capacity } from "./economy.js";
@@ -12,11 +12,15 @@ export function precision(p: Player) {
 	return !Number.isInteger(p.workPhase) ||
 		p.creatures.some(
 			(c) =>
-				SPECIES[c.species].rarity !== "Comum" &&
+				(SPECIES[c.species].rarity !== "Comum" ||
+					!!traits[c.species].worker?.gather) &&
 				(c.role === "trabalhador" || c.role === "carregador"),
 		) ||
 		p.eggs.some(
-			(e) => e.readyAt !== null && SPECIES[e.species].rarity !== "Comum",
+			(e) =>
+				e.readyAt !== null &&
+				(SPECIES[e.species].rarity !== "Comum" ||
+					!!traits[e.species].worker?.gather),
 		)
 		? substeps
 		: 1;
@@ -24,19 +28,29 @@ export function precision(p: Player) {
 export const stepsPerCycle = 10;
 
 export function collectionSteps(c: Creature) {
-	return taskSeconds(
+	const seconds = taskSeconds(
 		Math.max(
 			1,
 			stepsPerCycle - (c.level - 1) * bonuses.collectionStepsPerLevel,
 		),
 		SPECIES[c.species].rarity,
 	);
+	const reduction = traits[c.species].worker?.gather ?? 0;
+	return Math.max(1, Math.round((seconds * (100 - reduction)) / 10)) / 10;
 }
 
 export const transportRules = {
 	carregador: { amount: 12, seconds: [3, 2, 1] },
 	trabalhador: { amount: 6, seconds: [10, 8, 6] },
 };
+export function transportAmount(c: Creature) {
+	return c.role === "carregador"
+		? traits[c.species].load
+		: transportRules.trabalhador.amount;
+}
+export function miningAmount(c: Creature) {
+	return mining.load + (traits[c.species].worker?.mining ?? 0);
+}
 export function loadingTime(c: Creature) {
 	const { seconds } =
 		transportRules[c.role === "carregador" ? "carregador" : "trabalhador"];
@@ -54,7 +68,11 @@ export function transportSpace(p: Player, resource: Resource, limit: number) {
 }
 
 export function canReturnLoad(p: Player, c: Creature, limit: number) {
-	if (!c.transport || !c.cargo?.fromDepot || p.resources[c.cargo.resource] < limit)
+	if (
+		!c.transport ||
+		!c.cargo?.fromDepot ||
+		p.resources[c.cargo.resource] < limit
+	)
 		return false;
 	return p.buildings.some(
 		(b) =>
@@ -119,11 +137,10 @@ export function workLeftMs(p: Player, c: Creature) {
 			: undefined;
 	}
 	if (!["gathering", "mining"].includes(c.activity) || !c.energy) return;
-	const approach = c.approachTicks ?? 0;
-	let cycles = Math.max(1, approach);
+	let cycles = 1;
 	if (c.activity === "mining") {
 		if (!p.mine?.stock) return;
-		cycles = approach + mining.extractionCycles - (c.miningTicks ?? 0);
+		cycles = mining.extractionCycles - (c.miningTicks ?? 0);
 	}
 	const interval = Math.round(collectionSteps(c) * motionMs);
 	return cycles * interval - (Math.round(p.workPhase * motionMs) % interval);

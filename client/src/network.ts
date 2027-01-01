@@ -106,8 +106,9 @@ export function connect(receive: (data: unknown) => void) {
 	let ready = false,
 		accounts = false;
 	function send(data: object) {
-		if (socket.readyState === WebSocket.OPEN)
-			socket.send(JSON.stringify({ v, ...data }));
+		if (socket.readyState !== WebSocket.OPEN) return false;
+		socket.send(JSON.stringify({ v, ...data }));
+		return true;
 	}
 	const mail = mailControls(send);
 	form.onsubmit = (event) => {
@@ -271,8 +272,9 @@ export function connect(receive: (data: unknown) => void) {
 			if (ready && accounts) send({ type: "permission", target, allow });
 		},
 		sendAction(action: Action) {
-			if (ready) send({ type: "action", commandId, action });
-			else receive({ message: "Sem conexão." });
+			if (ready && send({ type: "action", commandId, action })) return true;
+			receive({ message: "Sem conexão." });
+			return false;
 		},
 	};
 }

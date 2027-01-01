@@ -6,12 +6,37 @@ export const refining = {
 	level: 3,
 };
 export const xp = { level: 100, build: 10, upgrade: 5 };
-// Custo por nível atual. N1 → N2 paga uma vez, N2 → N3 paga o dobro.
-export const colonyLevelCost = {
-	madeira: 10, pedra: 10, agua: 5, polen: 5, cristal: 1,
+// Percentual da capacidade do Centro com todos os depósitos permitidos no nível máximo disponível e Engenharia, se pesquisada.
+export const colonyCostPercent = {
+	madeira: 80, pedra: 80, agua: 80, polen: 80, cristal: 30,
 } satisfies Record<import("../creatures.js").Resource, number>;
-if (Object.values(colonyLevelCost).some((v) => !Number.isSafeInteger(v) || v <= 0))
-	throw Error("Custo inválido de evolução da colônia.");
+if (Object.values(colonyCostPercent).some((v) => !Number.isSafeInteger(v) || v <= 0 || v > 100))
+	throw Error("Percentual inválido de evolução da colônia.");
+
+// Quantidade no N1 e acréscimo para cada nível seguinte do Centro.
+export const buildingLimits = {
+	casa: { initial: 2, perLevel: 2 },
+	deposito: { initial: 1, perLevel: 1 },
+	laboratorio: { initial: 1, perLevel: 1 },
+	torre: { initial: 1, perLevel: 1 },
+	posto: { initial: 1, perLevel: 0 },
+	ninho: { initial: 2, perLevel: 1 },
+	incubadora: { initial: 2, perLevel: 1 },
+	cabana: { initial: 2, perLevel: 2 },
+} satisfies Record<keyof typeof import("../economy.js").costs, { initial: number; perLevel: number }>;
+
+// Segundos para N2. Multiplique pelo nível atual para os próximos níveis.
+//Tempo para evoluir estruturas
+export const upgradeSeconds = {
+	posto: 60,
+	centro: 120, casa: 30, deposito: 60, laboratorio: 90, torre: 60, ninho: 45,
+};
+for (const { initial, perLevel } of Object.values(buildingLimits))
+	if (!Number.isSafeInteger(initial) || initial < 1 || !Number.isSafeInteger(perLevel) || perLevel < 0)
+		throw Error("Limite de construção inválido.");
+for (const seconds of Object.values(upgradeSeconds))
+	if (!Number.isSafeInteger(seconds) || seconds < 1)
+		throw Error("Tempo de melhoria inválido.");
 
 export const unlocks = [
 	{ level: 2, title: "Estruturas N2 e evolução de criaturas com Logística" },
@@ -34,11 +59,17 @@ export const goals = [
 	},
 ];
 
+export const dailyMission = {
+	title: "Refino diário",
+	crystals: 30,
+	seals: 1,
+};
+
 export const weeklyMission = {
 	title: "Patrulha da semana",
 	days: 3,
 	encounters: 2,
-	seals: 1,
+	seals: 5,
 	xp: 75,
 };
 
@@ -55,7 +86,7 @@ export const fairs = [
 export const research = {
 	logistics: {
 		title: "Logística",
-		description: "+1 unidade por viagem. Libera evolução de criaturas e laboratório N2",
+		description: "+1 unidade por viagem. Libera evolução de criaturas",
 		level: 2,
 		lab: 1,
 		cost: { madeira: 10, polen: 10, agua: 10 },
@@ -63,17 +94,12 @@ export const research = {
 	},
 	engineering: {
 		title: "Engenharia",
-		description: "+50 de capacidade por nível de depósito. Libera laboratório N3",
+		description: "+50 de capacidade por nível de depósito",
 		level: 3,
 		lab: 2,
 		cost: { madeira: 50, pedra: 40, agua: 25 },
 		xp: 30,
 	},
-};
-// Pesquisa exigida para alcançar cada nível do laboratório.
-export const laboratoryResearch: Partial<Record<number, keyof typeof research>> = {
-	2: "logistics",
-	3: "engineering",
 };
 
 export const evolutionRoles: import("../creatures.js").Role[] = [

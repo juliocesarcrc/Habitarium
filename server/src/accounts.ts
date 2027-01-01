@@ -1,11 +1,12 @@
 import { eggMarket } from "./config/reproduction.config.js";
-import { weeklyMission } from "./config/progression.config.js";
+import { dailyMission, weeklyMission } from "./config/progression.config.js";
 import { restoreExchange, exchangeEggs, expireListings, legacyListingMs } from "./eggExchange.js";
 import { emptySocial, changeSocial, notify } from "./social.js";
 import type { SocialCommand, Deal } from "../../shared/src/protocol.js";
 import { createMine, generateLandscape, sources } from "./world.js";
 import { initialCombat } from "./combat.js";
 import { initialProgress } from "./progression.js";
+import { initialAdventure } from "./exploration.js";
 import { navigation } from "./navigation.js";
 import { restoreCreatures } from "./creatures.js";
 import {
@@ -167,7 +168,7 @@ export async function authenticate(
 async function postSeals(
 	db: PoolClient,
 	colony: string,
-	kind: "expansion" | "victory" | "weekly" | "purchase" | "sale",
+	kind: "exploration" | "expansion" | "victory" | "daily" | "weekly" | "purchase" | "sale",
 	reference: string,
 	delta: number,
 ) {
@@ -226,7 +227,9 @@ FOR UPDATE OF s,c`,
 			nextCommand: 1,
 			eggs: [],
 			nests: [],
+			adventure: initialAdventure(),
 			...data,
+			fishingSeed: data.fishingSeed ?? randomBytes(16).toString("hex"),
 			sites: data.sites ?? sources,
 			exchange: restoreExchange(data.exchange, data.combat?.cleared),
 			mine:
@@ -272,6 +275,8 @@ FOR UPDATE OF s,c`,
 		const beforeMotion = JSON.stringify(player.creatures);
 		const nestCount = player.nests.length;
 		const eggCount = player.eggs.length;
+		const upgradeDue = player.buildings.some((b) => b.upgradeEndsAt !== undefined && b.upgradeEndsAt <= now);
+		const fieldTick = player.adventure.run?.tick;
 		const producedAt = settle(player, previous, now);
 		let message: string | undefined;
 		if (action) {
@@ -279,8 +284,12 @@ FOR UPDATE OF s,c`,
 			if (!result.ok) throw new Refusal("DENIED", { cause: result.message });
 			message = result.message;
 			if (player.exchange.seals !== initialSeals) {
-				if (action.type === "battle" && player.combat.last?.won)
+				if (action.type === "field" && action.order === "exit" && player.adventure.receipt)
+					await postSeals(db, row.id, "exploration", action.run, player.exchange.seals - initialSeals);
+				else if (action.type === "battle" && player.combat.last?.won)
 					await postSeals(db, row.id, "victory", action.encounter, eggMarket.firstWins[action.encounter]);
+				else if (action.type === "claim" && action.goal.startsWith("refine_"))
+					await postSeals(db, row.id, "daily", action.goal, dailyMission.seals);
 				else if (action.type === "claim" && action.goal.startsWith("patrol_"))
 					await postSeals(db, row.id, "weekly", action.goal, weeklyMission.seals);
 				else if (action.type === "expand")
@@ -289,6 +298,8 @@ FOR UPDATE OF s,c`,
 			}
 		}
 		if (
+			fieldTick !== player.adventure.run?.tick ||
+			upgradeDue ||
 			listingsChanged ||
 			data.exchange?.listings === undefined ||
 			(!data.mine && player.mine) ||

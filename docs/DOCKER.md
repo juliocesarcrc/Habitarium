@@ -12,7 +12,9 @@ Set-Location 'C:\Users\Newalle\Documents\Projetos\habitarium_evolution_mvp'
 
 | Objetivo | Comando |
 | --- | --- |
-| Iniciar ou atualizar a partir dos arquivos locais | `npm.cmd run homolog:docker` |
+| Iniciar ou atualizar só neste computador | `npm.cmd run homolog:docker` |
+| Iniciar ou atualizar para a rede privada | `npm.cmd run homolog:docker:lan` |
+| Iniciar ou atualizar o teste com acesso externo | `npm.cmd run homolog:docker:public` |
 | Verificar o jogo em execução | `npm.cmd run homolog:check -- docker` |
 | Monitorar continuamente pelo terminal | `npm.cmd run homolog:docker:monitor` |
 | Validar o Compose sem subir serviços | `npm.cmd run homolog:docker:validate` |
@@ -34,13 +36,35 @@ O primeiro início baixa imagens e dependências. O projeto gera credenciais em 
 
 Abra [o jogo](http://127.0.0.1:3002) e cadastre uma conta. Use sempre o mesmo endereço no navegador para manter a sessão.
 
+## Troca de local
+
+Antes de sair, encerre a homologação com `npm.cmd run homolog:docker:stop` e interrompa o desenvolvimento em rede no terminal com Ctrl + C. Um serviço em execução mantém sua configuração quando o computador troca de rede. Para desligar um teste externo, desative também o encaminhamento no roteador.
+
+Em outro local, execute `npm.cmd start` para desenvolvimento ou `npm.cmd run homolog:docker` para homologação. Ambos usam o próprio computador mesmo que a nova rede atribua um IP igual ao anterior. O modo local do Docker dispensa o gateway, o certificado e os IPs salvos. A troca de modo preserva o volume do banco. Ao voltar, escolha o comando de rede desejado. Confira os endereços e a validade do certificado antes de usar o modo público.
+
+Em outro computador, instale as dependências e prepare o banco desse computador. O Git não transporta o volume PostgreSQL, os arquivos de credenciais nem os certificados. A primeira montagem ou uma atualização pode precisar de internet para baixar dependências.
+
 ## Acesso pela rede local
 
-Em `.env.homolog.docker`, defina `HOMOLOG_LAN_IP=10.1.1.196` usando o IPv4 privado atual do computador. Execute `npm.cmd run homolog:docker`. O inicializador valida a interface e carrega `compose.homolog.lan.yaml` para publicar a porta 3002 também nesse endereço. Em outro dispositivo da rede, abra `http://10.1.1.196:3002`. O computador continua aceitando `127.0.0.1`. O acesso usa HTTP e WS sem criptografia. Use somente em rede confiável, com contas de teste.
+Em `.env.homolog.docker`, defina `HOMOLOG_LAN_IP` usando o IPv4 privado atual do computador. Execute `npm.cmd run homolog:docker:lan`. O inicializador valida a interface e carrega `compose.homolog.lan.yaml` para publicar a porta 3002 também nesse endereço. Em outro dispositivo da rede, abra `http://IP_PRIVADO:3002`. O computador continua aceitando `127.0.0.1`. O acesso usa HTTP e WS sem criptografia. Use somente em rede confiável, com contas de teste.
 
 O painel, o Mailpit e o PostgreSQL ficam fora dessa publicação. Pelo celular, use **Esqueci minha senha** com um endereço de teste já confirmado. Abra a mensagem no Mailpit do computador que executa o Docker e conclua a troca nesse computador. O cadastro e a confirmação do e-mail também usam o acesso local. Não encaminhe as portas no roteador.
 
-Se o IP mudar, atualize a variável, reinicie pelo comando npm e confira as regras de entrada do Windows. Limite a liberação ao processo do Docker Desktop, TCP 3002, perfil privado, IP local e sub-rede de origem. Se o jogo abrir só no computador, confira também se o Wi-Fi está isolado da Ethernet. Para voltar ao modo local, remova a variável e execute novamente `npm.cmd run homolog:docker`.
+Se o IP mudar, atualize a variável e confira as regras de entrada do Windows antes de iniciar em rede. Limite a liberação ao processo do Docker Desktop, TCP 3002, perfil privado, IP local e sub-rede de origem. Para voltar ao modo local, execute `npm.cmd run homolog:docker` sem editar os arquivos.
+
+## Teste externo pelo IPv4 público
+
+Com `HOMOLOG_PUBLIC_IP` e `HOMOLOG_LAN_IP` preenchidos em `.env.homolog.docker`, o comando `npm.cmd run homolog:docker:public` seleciona `compose.homolog.public.yaml`. O HAProxy recebe a porta 3002 na interface privada. O endereço público usa `https://IP_PUBLICO:3002` e WSS. A origem HTTP do endereço privado permanece disponível para a LAN. O gateway filtra o cabeçalho Host, bloqueia as rotas administrativas e de saúde e redireciona a navegação HTTP pelo IP público para HTTPS. A filtragem de Host não autentica o dispositivo de origem.
+
+Use uma única regra de encaminhamento TCP, da porta externa 3002 para a porta 3002 do computador. Desative o encaminhamento de 3000. Preserve 3003, 8025 e o PostgreSQL fora da internet. O modo externo da aplicação não oferece recuperação pelo Mailpit. O cadastro de contas de teste continua disponível.
+
+O gateway lê o certificado e a chave em `.homolog/docker-secrets/game.pem`. O teste local usa apenas o certificado público em `.homolog/game.crt`. O certificado de teste é autoassinado e precisa ser conferido por um canal confiável. Não divulgue o arquivo PEM. Substitua os dois arquivos antes do vencimento ou se o IP mudar, atualize o IPv4 configurado e recrie o gateway. Para consultar a validade e a impressão digital, execute
+
+```powershell
+& 'C:\Program Files\Git\usr\bin\openssl.exe' x509 -in .homolog/game.crt -noout -dates -fingerprint -sha256
+```
+
+Para encerrar o acesso externo, desative o encaminhamento no roteador e a regra de entrada `Minimun-Homolog-IP-3002` no Windows, se existir. Execute `npm.cmd run homolog:docker:stop` ou inicie em modo local. Pode manter os endereços salvos.
 
 ## E-mail e recuperação de senha
 
@@ -72,7 +96,7 @@ Se a pasta de segredos existir e o arquivo original estiver ausente, ou se uma s
 
 1. Salve os arquivos modificados na pasta do projeto. Se a atualização estiver em outro repositório ou computador, traga a versão desejada para essa pasta primeiro.
 2. Avise quem estiver jogando sobre a possível desconexão. Faça uma cópia do banco antes de mudanças de esquema.
-3. Se as dependências mudaram, execute `npm.cmd ci`. Em seguida, execute `npm.cmd run homolog:docker`.
+3. Se as dependências mudaram, execute `npm.cmd ci`. Em seguida, execute o comando de início correspondente ao modo de acesso desejado.
 4. Aguarde a confirmação de PostgreSQL e WebSocket disponíveis. Recarregue a página com **Ctrl + F5**.
 
 O comando recompila a imagem com os arquivos locais, inclusive alterações salvas sem commit. O Compose reaproveita o volume e aplica migrações pendentes. Apenas reiniciar o contêiner mantém o código da imagem anterior. Evite editar arquivos dentro do contêiner.

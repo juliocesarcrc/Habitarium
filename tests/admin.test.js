@@ -108,9 +108,9 @@ test("administração local, créditos únicos, presentes, moderação e revoga�
 	const credit = cmd("seals", { quantity: 15 });
 	await post("action", credit);
 	await post("action", credit, 409);
-	const gift = { quantity: 1, species: "bjorn" };
+	const gift = { quantity: 1, species: "Bjorn" };
 	await post("action", cmd("egg", gift));
-	await post("action", cmd("creature", { ...gift, species: "folhacero" }));
+	await post("action", cmd("creature", { ...gift, species: "Folhacero" }));
 	await post("action", cmd("egg", { ...gift, quantity: 2 }), 409);
 	const view = await post("data", search);
 	assert.deepEqual(view.catalog.map((s) => s.id).sort(), Object.keys(SPECIES).sort());
@@ -137,7 +137,7 @@ test("administração local, créditos únicos, presentes, moderação e revoga�
 	const { state } = (
 		await db.query("SELECT state FROM colonies WHERE id=$1", [colony])
 	).rows[0];
-	assert.equal(state.creatures.at(-1).species, "folhacero");
+	assert.equal(state.creatures.at(-1).species, "Folhacero");
 	assert.equal(state.eggs[0].rarity, "Rara");
 	assert.ok(state.creatures.at(-1).ivs);
 	const eggIVs = structuredClone(state.eggs[0].ivs);

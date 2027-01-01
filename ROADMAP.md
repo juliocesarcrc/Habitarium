@@ -272,6 +272,9 @@ Dependências: F10.
   - [x] Documentar a operação do Docker e disponibilizar comandos de administração específicos para o banco de homologação em contêiner.
   - [x] Separar o painel administrativo da homologação Docker na porta local 3003.
   - [x] Habilitar publicação opcional do jogo na rede privada com validação de endereço e origem WebSocket.
+  - [x] Configurar gateway de teste por IPv4 público com HTTPS e WSS na porta 3002.
+  - [x] Validar em rede externa independente. O usuário confirmou acesso via 5G.
+  - [ ] Substituir o certificado de teste por um certificado público e automatizar a renovação antes do beta.
   - [x] Monitorar jogo, servidor, prontidão, painel e WebSocket fora dos contêineres com avisos locais de queda e recuperação.
   - [x] Isolar as credenciais da homologação Docker em arquivos somente leitura por serviço e detectar divergências.
   - [x] Permitir cadastro e confirmação de e-mail e recuperação de senha no Docker com caixa local.
@@ -1263,6 +1266,112 @@ O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruç�
 
 - [x] Removido o preenchimento lateral com desfoque de 10 px identificado na captura do usuário. O cenário panorâmico cobre a área do jogo em uma camada contínua. Mantidos o fundo vertical e o tamanho da grade.
 - [x] Build e lint passaram. Capturas no Edge em 1440 × 738, 1280 × 860 e 390 × 844. Na resolução enviada, a mata cobre as duas laterais sem faixas. Zoom de 150% verificado em modo convidado.
+
+#### 31/12/2026 — F11.01, acesso de teste pelo IPv4 público
+
+- [x] A pedido do usuário, habilitado acesso pelo IP público na homologação Docker. HAProxy, certificado autoassinado de teste com validade até 30/01/2027 e validação de origem HTTPS para WSS. Preservados os acessos locais. Porta de desenvolvimento fora do gateway.
+- [x] Build, lint e verificação do Compose passaram. Confirmados HTTP 200 por HTTPS e conexão WSS pelo IP público a partir da própria rede. Testes internos confirmaram recusa de origem divergente, bloqueio das rotas administrativas e de saúde no gateway e indisponibilidade do Mailpit na interface pública. Sem validação a partir de outra rede.
+
+- O Windows informou cancelamento da elevação para criar a regra externa TCP 3002. O usuário confirmou em seguida que o jogo funcionou via 5G. Nenhuma regra adicional foi criada nessa verificação.
+
+#### 31/12/2026 — Desenvolvimento em redes diferentes
+
+- [x] A pedido do usuário, as configurações de acesso externo são temporárias. Os comandos padrão de desenvolvimento e Docker usam somente loopback. LAN e IP público exigem comandos explícitos. O modo local ignora endereços e certificados externos. A parada da homologação também encerra o gateway do projeto mesmo fora da rede original.
+- [x] Build, lint e dois testes de seleção de rede passaram. Verificadas as portas geradas pelo Compose nos três modos e a escuta do desenvolvimento em loopback com IP salvo. Parada testada em projeto Docker descartável, sem portas publicadas. A homologação ativa foi preservada. Sem deslocamento físico para outra rede, alteração do roteador ou emissão de certificado público.
+
+#### 31/12/2026 — Abertura do painel administrativo em homologação
+
+- [x] O erro PostgreSQL 42501 ao carregar o painel foi causado pela falta de leitura da visão `seal_discrepancies`. Concedido SELECT ao papel da aplicação no Docker. O provisionamento aplica a permissão e a inicialização confere a leitura.
+- [x] Consulta de totais executada com sucesso como `homolog_app`. Lint, build e inicialização da imagem em contêiner temporário passaram. Sem acesso à senha do jogador ou teste autenticado na conta pessoal.
+
+### 31/12/2026 — Construção única por seleção
+
+- [x] A pedido do usuário, estendido o retorno automático à seleção do tutorial para toda construção confirmada pelo servidor. Bloqueados envios repetidos durante a espera. Uma recusa permite tentar outro terreno.
+- [x] Build TypeScript e lint dos dois arquivos alterados passaram. Em colônia temporária no Edge, Enter duplo enviou um único pedido por tentativa. Terreno ocupado manteve a ferramenta, a casa construída desativou o modo e o Enter seguinte não enviou nova obra.
+
+### 31/12/2026 — Atributos por espécie e especializações
+
+- [x] Centralizados os 23 perfis em `server/src/config/species.config.ts`. Vida obrigatória nas quatro classes. Coleta, mineração, economia de energia, capacidade de transporte, crítico e esquiva aplicados pelo servidor.
+- [x] Reprodução v17. Fertilidade reduz pólen e o melhor bônus de cada atributo do par modifica geração, mutação, herança individual e pesos acima de comum. Mantidos os resultados já sorteados e as regras de fusão. Ficha e ninho atualizados.
+- [x] 95 testes direcionados passaram, incluindo os novos casos de vida, combate, mineração e reprodução. Lint, typecheck e build passaram. No Edge, Aquafin com parceiro comum em ninho N1 mostrou 10 de água, 9 de pólen e 60 s. Desenvolvimento reiniciado e homologação Docker atualizada com validação interna HTTP, HTTPS e WebSocket.
+- [ ] Etapa futura solicitada pelo usuário. Definir longevidade, envelhecimento e morte por velhice ou invasão em todas as classes. Por enquanto os pontos de vida são restaurados a cada expedição e nenhuma criatura morre permanentemente.
+
+### 31/12/2026 — Identificadores das espécies
+
+- [x] As 23 espécies usam o nome do jogo sem acentos e com inicial maiúscula. Validação no catálogo, configuração, interface, administração e testes atualizados. Preservados os arquivos de imagem e o histórico de auditoria.
+- [x] Migração 007 aplicada em desenvolvimento e homologação Docker. Conferidas 8 e 99 referências respectivamente, sem IDs inválidos em criaturas, linhagens, ovos, ninhos e descobertas. Duas execuções em tabela temporária mantiveram a mesma revisão após a primeira conversão.
+- [x] 102 testes direcionados passaram, incluindo administração e imagens. Lint, typecheck e build passaram. Servidores reiniciados.
+
+### 31/12/2026 — Afinidades no painel de evolução
+
+- [x] Incluídos ícones à esquerda dos retratos, com lista de materiais e explicação do bônus por lote ou da transmissão aos descendentes. O percentual vem do servidor. O botão de consulta é independente da ação de evoluir.
+- [x] Build e lint do cliente passaram. No Edge, testados cursor, teclado, Escape e toque emulado a 360 × 740 com zero, uma e cinco afinidades. A dica permaneceu dentro da tela. Sem teste em aparelho físico.
+
+### 31/12/2026 — Independência das melhorias do laboratório
+
+- [x] A pedido do usuário, substituída a regra anterior que exigia Logística para melhorar o laboratório ao N2 e Engenharia ao N3. O servidor verifica nível da colônia, custo e limite da estrutura. As pesquisas mantêm seus pré-requisitos e benefícios. Atualizados os textos de progressão e os controles de melhoria.
+- [x] Lint, build TypeScript e 11 testes de progressão passaram. Verificados N2 e N3 sem pesquisas, cobrança exata, recusa sem gasto por nível ou saldo insuficiente, pesquisas posteriores e progressão inicial até Engenharia. Sem alteração de dados salvos.
+
+### 31/12/2026 — Minimizar o chat no desktop
+
+- [x] Habilitado o botão de recolher e reabrir no desktop. O painel inicia aberto e lembra a preferência no navegador, separada da tela móvel. Mantidos o rascunho ao recolher e o indicador de mensagens novas.
+- [x] Build e lint do cliente passaram. No Edge com chat exibido em sessão temporária, verificados clique, Enter, rascunho, recarga e início recolhido ao mudar para largura de celular. Sem envio de mensagens.
+
+### 31/12/2026 — Espera excessiva após caminhar até uma fonte
+
+- [x] Removido o acúmulo de ciclos por deslocamento na simulação e no contador. O carregamento de salvamentos descarta o campo antigo `approachTicks`. Mantidos o ciclo por espécie e nível, a fila da mina, os custos de energia e o descanso.
+- [x] O trajeto de 26 s do Musguito deixou de gerar 234 s de espera e passou a indicar 4 s até a coleta. Simulado um salvamento com espera de 300 s, corrigida para 10 s. Conferidas extração após trajeto longo, entrega, estoque e equivalência online e offline. Atualizados testes que dependiam da espera extra. Passaram 111 testes direcionados, lint e build TypeScript.
+
+### 31/12/2026 — Refino diário e Patrulha da semana
+
+- [x] Um refino bem-sucedido libera o resgate de 1 selo até a meia-noite de Brasília. Atalho Ver refino no pergaminho. A Patrulha mantém a contagem exclusiva de vitórias e paga 5 selos e 75 XP. Resgates semanais já pagos permanecem encerrados.
+- [x] Migração 008 aplicada em desenvolvimento e homologação Docker. Crédito diário único no registro de selos, validado junto ao estado da colônia. Simulação de mercado atualizada com 5 selos semanais, sem incluir as diárias.
+- [x] Passaram 13 testes de progressão e economia, 2 de integração PostgreSQL, lint, typecheck e build. Corrigida a expectativa antiga de pólen do Aquafin no teste de contas. No Edge, verificados o atalho, o refino e o resgate sem mudança na Patrulha.
+
+### 31/12/2026 — Meta de 30 cristais no Refino diário
+
+- [x] A meta configurável em `dailyMission.crystals` substitui o refino único. O servidor soma os cristais produzidos, preserva as diárias concluídas pela regra anterior e mantém o resgate único de 1 selo separado da Patrulha.
+- [x] Passaram 13 testes de progressão e 2 de integração PostgreSQL, lint, typecheck e build. Verificados o bloqueio com 29 cristais, 15 refinos eficientes, virada do dia, persistência e contador de 0/30 para 1/30 no Edge. Desenvolvimento e homologação Docker atualizados.
+
+### 31/12/2026 — Centro, limites de construção e prazos
+
+- [x] Centro cobra 80% da capacidade por recurso comum e 30% para cristais, sem selos. Mantido o XP. Depósitos e Engenharia afetam a capacidade. Limites por tipo e nível no servidor e no menu, com preservação dos excedentes antigos.
+- [x] Valores iniciais em `progression.config.ts`. Incluído o Centro nos prazos. Materiais e XP exigidos são descontados ao iniciar. Nível, benefícios e XP da melhoria entram ao concluir. Prazos persistidos no JSON da colônia e processados na simulação offline. Obras independentes podem ocorrer em paralelo.
+- [x] Passaram 113 testes de simulação e 2 de integração PostgreSQL, build, lint e typecheck. Verificados reconexão, concorrência, limites, custo com Engenharia e avanço até Engenharia sem injetar recursos. No Edge, conferidos o custo com capacidade 200 e o bloqueio do segundo depósito no N1.
+
+### 31/12/2026 — Base de custo do Centro pelo limite de depósitos
+
+- [x] O custo considera o Centro e todos os depósitos permitidos pelo nível atual, no maior nível disponível até N3. Inclui Engenharia quando pesquisada. Mantidos 80% dos recursos comuns, 30% dos cristais e nenhum selo. A capacidade real segue os depósitos concluídos. O painel mostra a base e avisa quando o estoque não comporta o custo.
+- [x] N1 para N2 usa base 300 e N2 para N3 usa 600. Conferidos os valores antes e após construir depósitos, avanço até Engenharia sem injetar recursos e aviso no Edge. Passaram 15 testes de progressão, 2 de integração PostgreSQL, lint, typecheck e build.
+
+### 31/12/2026 — Afinidade na última extração de cristal
+
+- [x] O servidor calcula a afinidade sobre a carga base disponível. Um cristal restante rende dois com afinidade e espaço no centro. A mina desconta até o saldo disponível, sem ficar negativa.
+- [x] Passaram 54 testes de criaturas e espécies, lint e build TypeScript. Cobertos disputa pela última unidade, entrega após retomada, mina vazia, ausência de afinidade e estoque cheio ou com uma vaga.
+
+### 31/12/2026 — Coleção de peixes
+
+- [x] Por prioridade do usuário, adicionados os 16 peixes aprovados. Cada carga de água coletada dá uma tentativa de 1%, inclusive no progresso offline. O servidor distingue a fonte das margens e aplica os pesos de `server/src/config/fishing.config.ts`. Vitória e Luar são exclusivos do lago, Gota e Opala da fonte.
+- [x] Quantidade e primeira captura ficam no progresso JSON da colônia, sem migração SQL. O álbum lateral mostra silhuetas, cores, habitat, raridade, repetidos e progresso. Descobertas geram aviso. Os peixes não ocupam depósito nem concedem bônus.
+- [x] Passaram 52 testes de pesca e criaturas, lint, build TypeScript, verificação de sintaxe e teste do álbum com DOM simulado. Alinhado o relógio do teste de mineração porque a realocação automática para água pode registrar uma captura.
+- [x] Atualizada a homologação Docker após confirmar que o contêiner anterior não entregava o botão e retornava 404 para a imagem. Reconstruída a imagem e recriado apenas o jogo. Serviço saudável, catálogo com 16 espécies e chance de 1%. HTML, JavaScript, CSS e PNG verificados com HTTP 200 na porta 3002 local e pelo gateway da LAN.
+- [ ] Conferir visualmente em desktop e celular e validar a persistência em PostgreSQL na homologação.
+
+### 01/01/2027 — Exploração livre
+
+- [x] A pedido do usuário, a exploração livre ganhou prioridade. Os encontros de F08 continuam disponíveis. O Posto de Exploração custa 40 madeiras e 25 pedras, tem limite de um por colônia e melhora até N5. São três saídas diárias por colônia, com virada às 00h de Brasília.
+- [x] Mapas isométricos gerados pelo servidor com sete biomas, trilha garantida, rio, atalhos, minimapa, névoa, patrulhas, armadilhas e eventos. Seleção individual ou coletiva de um a três guerreiros, quatro comportamentos, habilidades manuais e recuperação de cinco minutos para caídos. A simulação não acumula horas de combate durante a desconexão.
+- [x] O Centro na partida determina tamanho, dificuldade e pesos até N10. Há chance de ovos de todas as raridades e selos desde N1. Mímico só paga após a vitória. Abrir o baú permite continuar. Todos os sobreviventes devem voltar ao acampamento para guardar a mochila. Abandono preserva 50% dos materiais e derrota 25%, sem ovos ou selos. Excedentes podem ser recolhidos depois. Ajustes em `server/src/config/exploration*.ts`.
+- [x] Passaram 30 testes de exploração, jogo, progressão e combate, além do teste PostgreSQL isolado de retomada e retorno simultâneo, lint, typecheck e build. Edge com dados fictícios verificou seleção e desenho do mapa em desktop e janela de 390 px. Migração 009 aplicada na homologação Docker, jogo saudável, zero divergências de selos. HTML, CSS e módulos HTTP 200 na porta 3002 local e na LAN.
+- [ ] Avaliar duração, dificuldade e frequência de recompensas em partidas completas com jogadores. Validar gestos em aparelho físico. Cenário, ícones e animações de combate ainda são provisórios.
+
+### 01/01/2027 — Movimento e gráficos da exploração livre
+
+- [x] A equipe percorre até duas casas por segundo e uma sob chuva. O servidor verifica cada casa, interrompe o avanço diante de inimigos e processa armadilhas e eventos intermediários. A frequência de combate foi mantida. O cliente anima o trajeto confirmado, inclusive nas curvas, com os quadros de caminhada dos guerreiros.
+- [x] Seleção direta no mapa, câmera acompanhando a unidade, arraste, zoom de 65% a 200% por botões, roda e pinça, minimapa navegável com indicação da área visível. Caminho e destino destacados, chuva e opção de movimento reduzido pelo sistema.
+- [x] Nova folha provisória `client/assets/field.png` com 16 sprites de inimigos, baú, posto e eventos. Terreno, água, vegetação e obstáculos reaproveitam as artes da colônia com variações por bioma.
+- [x] Build TypeScript, lint e 13 testes de exploração e sprites passaram. Verificados no Edge com partida fictícia o desenho e o zoom no desktop e em janela de 390 px. Pinça e desempenho em telefone físico ainda não validados.
+- [x] Atualizado somente o jogo em homologação Docker. Contêiner saudável e arquivos de movimento, exploração e sprites conferidos na porta 3002 local e pela LAN. Sem migração nesta atualização.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

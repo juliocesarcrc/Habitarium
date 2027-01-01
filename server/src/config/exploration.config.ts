@@ -1,0 +1,22 @@
+export const exploration = {
+	daily: 3,
+	tickMs: 1000,
+	stepsPerTick: 2,
+	injuryMs: 300000,
+	cooldown: 10,
+	postCost: { madeira: 40, pedra: 25 },
+	vision: 4,
+	sizes: [20, 24, 28, 32, 36, 40, 44, 48, 52, 56],
+	enemies: [
+		[4, 7],
+		[6, 9],
+		[8, 12],
+		[10, 15],
+		[12, 18],
+		[15, 22],
+		[18, 26],
+		[21, 30],
+		[24, 35],
+		[28, 40],
+	],
+};

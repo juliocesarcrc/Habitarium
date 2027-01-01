@@ -1,4 +1,6 @@
 import { affinityLoad } from "./affinities.js";
+import { motionMs } from "../../shared/src/protocol.js";
+import { collectWater } from "./fishing.js";
 import { rest } from "./config/energy.config.js";
 import type { Player } from "./game.js";
 import { logistics } from "./hauling.js";
@@ -15,12 +17,13 @@ import {
 	precision,
 	substeps,
 	collectionSteps,
+	miningAmount,
 	unloadStepsLeft,
 	stepsPerCycle,
 } from "./workTiming.js";
 export { stepsPerCycle };
 export function simulate(p: Player, cycles: number) {
-	advance(p, cycles * stepsPerCycle);
+	advance(p, cycles * stepsPerCycle, p.lastAction + p.workPhase * motionMs);
 }
 
 function workRoutes(p: Player) {
@@ -92,7 +95,7 @@ function hasMineTurn(p: Player, order: number, limit: number) {
 	let reserved = 0;
 	for (const other of p.creatures) {
 		if (other.mineOrder !== undefined && other.mineOrder < order)
-			reserved += affinityLoad(other, "cristal", mining.load);
+			reserved += affinityLoad(other, "cristal", miningAmount(other));
 		if (reserved >= stock || reserved >= space) return false;
 	}
 	return true;
@@ -106,7 +109,7 @@ export function redirectFullWorkers(
 	limit = capacity(p),
 ) {
 	for (const c of p.creatures) {
-		if (c.activity === "nesting") continue;
+		if (c.activity === "nesting" || p.adventure.run?.party.some(u => u.id === c.id)) continue;
 		discardFullCargo(p, c, limit);
 		if (p.resources.cristal >= limit) delete c.mineOrder;
 		if (c.cargo || c.role !== "trabalhador" || !c.task) continue;
@@ -136,11 +139,16 @@ function recoverEnergy(c: Creature) {
 }
 
 function spendEnergy(c: Creature) {
+	const every = traits[c.species].worker?.saveEvery;
+	if (every) {
+		c.energySpent = ((c.energySpent ?? 0) + 1) % every;
+		if (!c.energySpent) return;
+	}
 	c.energy--;
 	if (c.energy === 0) c.activity = "resting";
 }
 
-export function advance(p: Player, steps: number) {
+export function advance(p: Player, steps: number, from = Date.now() - steps * motionMs) {
 	const routes = workRoutes(p);
 	const { route, spawn, goals, storage, sites, paths, minePath } = routes;
 	const cabins = p.buildings.filter((b) => b.type === "cabana");
@@ -201,7 +209,7 @@ export function advance(p: Player, steps: number) {
 		}
 		if ((i === 0 && !phase) || work) redirectFullWorkers(p, routes, limit);
 		for (const c of p.creatures) {
-			if (c.activity === "nesting") continue;
+			if (c.activity === "nesting" || p.adventure.run?.party.some(u => u.id === c.id)) continue;
 			// Sleep takes priority over delivery, including fractional pickup phases.
 			if (c.energy === 0 || c.activity === "resting") {
 				c.activity = "resting";
@@ -331,7 +339,6 @@ export function advance(p: Player, steps: number) {
 				c.position = move.position;
 				c.trail = move.trail;
 				c.activity = c.cargo ? "carrying" : "walking";
-				if (!c.cargo) c.approachTicks = (c.approachTicks ?? 0) + 1;
 			}
 			if (move.arrived) {
 				c.activity = c.cargo
@@ -343,14 +350,8 @@ export function advance(p: Player, steps: number) {
 						: "gathering";
 				if (c.cargo) continue;
 			}
-			if (!collectionTick || c.cargo) continue;
-			// Retain the existing source approach cadence without charging energy.
-			if (c.approachTicks) {
-				if (--c.approachTicks) continue;
-				delete c.approachTicks;
-				if (resource === "cristal") continue;
-			}
-			if (!move.arrived) continue;
+			// Travel already elapsed during movement. Only work at a reached source.
+			if (!collectionTick || c.cargo || !move.arrived) continue;
 			// All crystal sites use the same colony reserve and extraction timer.
 			if (resource === "cristal" && mine) {
 				if (!mine.stock) {
@@ -360,8 +361,10 @@ export function advance(p: Player, steps: number) {
 				c.miningTicks = (c.miningTicks ?? 0) + 1;
 				c.activity = "mining";
 				if (c.miningTicks >= mining.extractionCycles) {
-					const amount = Math.min(affinityLoad(c, "cristal", mining.load), mine.stock, mineSpace(p, limit));
-					mine.stock -= amount;
+					// A partial final load still earns affinity. Only debit available crystals.
+					const base = Math.min(miningAmount(c), mine.stock);
+					const amount = Math.min(affinityLoad(c, "cristal", base), mineSpace(p, limit));
+					mine.stock -= Math.min(amount, mine.stock);
 					delete c.mineOrder;
 					queueMiner(p, c);
 					c.cargo = { resource, amount, ...(phase ? { phase } : {}) };
@@ -372,6 +375,11 @@ export function advance(p: Player, steps: number) {
 				continue;
 			}
 			if (!c.cargo) {
+				if (resource === "agua") {
+					const spring = sourcesFor(p).some((s) =>
+						s.resource === "agua" && s.x === c.position.x && s.y === c.position.y);
+					collectWater(p, c.id, spring ? "spring" : "lake", from + (i + 1) * motionMs / units);
+				}
 				c.cargo = {
 					...(phase ? { phase } : {}),
 					resource,

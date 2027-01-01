@@ -1,5 +1,6 @@
 import {adminApi, adminHost} from "./admin.js";
 import { snapshotPlayer } from "./world.js";
+import { fish, encounterPercent } from "./config/fishing.config.js";
 import { pool } from "./accounts.js";
 import { attachAccounts } from "./accountSockets.js";
 import { randomUUID } from "node:crypto";
@@ -23,6 +24,8 @@ const files = new Map(
 		"/admin/page.js": "dist/client/src/admin.js",
 		"/style.css": "client/style.css",
 		"/game.js": "dist/client/src/game.js",
+		"/exploration.js": "dist/client/src/exploration.js",
+		"/fieldMotion.js": "dist/client/src/fieldMotion.js",
 		"/camera.js": "dist/client/src/camera.js",
 		"/landscape.js": "dist/client/src/landscape.js",
 		"/art.js": "dist/client/src/art.js",
@@ -36,15 +39,21 @@ const files = new Map(
 		"/assets/bosque-dos-pequenos.mp3": "client/assets/bosque-dos-pequenos.mp3",
 		"/assets/icons.png": "client/assets/icons.png",
 		"/assets/eggs.png": "client/assets/eggs.png",
+		"/assets/fish.png": "client/assets/fish.png",
+		"/assets/field.png": "client/assets/field.png",
 		"/assets/terrain.svg": "client/assets/terrain.svg",
 		"/network.js": "dist/client/src/network.js",
 		"/shared/src/sync.js": "dist/shared/src/sync.js",
+		"/shared/src/pair.js": "dist/shared/src/pair.js",
 		"/shared/src/version.js": "dist/shared/src/version.js",
 	}),
 );
 const stage = process.env.MINIMUN_STAGE;
 const container = stage === "docker";
 const dockerIP = container ? process.env.HOMOLOG_LAN_IP : undefined;
+const publicIP = container ? process.env.HOMOLOG_PUBLIC_IP : undefined;
+if (publicIP && (!dockerIP || !isIPv4(publicIP) || publicIP === dockerIP || publicIP.startsWith("127.")))
+	throw Error("HOMOLOG_PUBLIC_IP inválido");
 if (dockerIP && (!isIPv4(dockerIP) || !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(dockerIP)))
 	throw Error("HOMOLOG_LAN_IP inválido");
 if (stage && (!["local", "docker"].includes(stage) || !pool ||
@@ -137,7 +146,7 @@ const port = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(port) || port < 0 || port > 65535)
 	throw Error("PORT inválida");
 // LAN access is opt-in and limited to one directly connected private subnet.
-const lanIP = process.env.LAN_IP?.trim();
+const lanIP = process.argv.includes("--local-only") ? undefined : process.env.LAN_IP?.trim();
 const lan = new BlockList();
 const adapter = Object.values(networkInterfaces())
 	.flat()
@@ -177,6 +186,8 @@ const wss = new WebSocketServer({
 	maxPayload,
 	verifyClient: ({ req }: { req: import("node:http").IncomingMessage }) => {
 		const host = req.headers.host;
+		if (publicIP && host === `${publicIP}:3002`)
+			return req.headers.origin === `https://${host}`;
 		const { localAddress, localPort } = req.socket;
 		const suffix = localPort === 80 ? "" : `:${localPort}`;
 		const names = container || localAddress === "127.0.0.1"
@@ -216,6 +227,7 @@ function snapshot(s: Session) {
 			player: snapshotPlayer(s.player),
 			world: world(),
 			species: SPECIES,
+			fishing: { fish, encounterPercent },
 		});
 }
 function broadcast() {

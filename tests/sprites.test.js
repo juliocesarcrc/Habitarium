@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	sheets,
+	buildingSheet,
 	mapArt,
 	appearances,
 	creatureSkin,
@@ -10,7 +11,7 @@ import {
 } from "../dist/client/src/sprites.js";
 import { loadArt, paint } from "../dist/client/src/art.js";
 import { sampleTrail, pickCreature } from "../dist/client/src/camera.js";
-import { SPECIES, rules } from "../dist/server/src/catalog.js";
+import { SPECIES, rules, historicalSpecies } from "../dist/server/src/catalog.js";
 import { costs } from "../dist/server/src/economy.js";
 import { sources, terrainFor } from "../dist/server/src/world.js";
 import { rarities } from "../dist/shared/src/protocol.js";
@@ -56,7 +57,7 @@ test("carrega as folhas em lote, isola falhas e reutiliza os recortes", async (t
 	const ctx = { drawImage: t.mock.fn() };
 	assert.equal(paint(ctx, "terrain", "grass", 0, 0, 32), false);
 	assert.equal(paint(ctx, "icons", "agua", 0, 0, 32), false);
-	assert.equal(paint(ctx, "creatures", "bjorn", 0, 0, 32), true);
+	assert.equal(paint(ctx, "creatures", "Bjorn", 0, 0, 32), true);
 	assert.equal(ctx.drawImage.mock.callCount(), 1);
 	const rect = spriteFrame("walking", "bjorn-0");
 	assert.ok(Object.isFrozen(rect));
@@ -71,7 +72,8 @@ test("catálogo de aparências cobre as espécies e impede variantes de outra cl
 	for (const [id, entry] of Object.entries(appearances)) {
 		assert.equal(entry.role, rules.fixedRoles[id]);
 		assert.equal(entry.rarity, SPECIES[id].rarity);
-		assert.deepEqual(png(`creatures/${id}`), [192, 192]);
+		const portrait = [...historicalSpecies].find(([, current]) => current === id)?.[0];
+		assert.deepEqual(png(`creatures/${portrait}`), [192, 192]);
 		for (const skin of entry.skins) {
 			assert.ok(!seen.has(skin));
 			seen.add(skin);
@@ -118,7 +120,7 @@ test("folhas de sprites cobrem o mapa, as fontes e as raridades com quadros dist
 	for (const tile of new Set(terrainFor({ buildings: [] }).flat()))
 		assert.ok(spriteFrame("terrain", tile));
 	for (const id of ["centro", ...Object.keys(costs)])
-		assert.ok(spriteFrame("colony", id));
+		assert.ok(spriteFrame(buildingSheet(id), id));
 	for (const id of ["cristal", ...sources.map((s) => s.resource)]) {
 		assert.ok(spriteFrame("colony", id));
 		assert.ok(spriteFrame("icons", id));

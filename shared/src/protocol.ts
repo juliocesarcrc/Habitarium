@@ -13,6 +13,14 @@ export const motionMs = 1000;
 // Each colony's actual boundary is checked against its own terrain.
 const coordinate = z.int().min(0);
 const action = z.discriminatedUnion("type", [
+	z.strictObject({ type: z.literal("explore"), team: z.array(z.uuid()).min(1).max(3) }),
+	z.strictObject({ type: z.literal("unpack") }),
+	z.strictObject({
+		type: z.literal("field"), run: z.uuid(), unit: z.uuid().optional(),
+		order: z.enum(["move","target","skill","camp","loot","exit","abandon","potion","mode"]),
+		at: z.int().min(0).max(3135).optional(),
+		mode: z.enum(["defensive","aggressive","careful","manual"]).optional(),
+	}),
 	z.strictObject({
 		type: z.literal("expand"),
 		step: z.int().positive(),
@@ -83,6 +91,7 @@ const action = z.discriminatedUnion("type", [
 			"deposito",
 			"laboratorio",
 			"torre",
+			"posto",
 			"ninho",
 			"incubadora",
 			"cabana",

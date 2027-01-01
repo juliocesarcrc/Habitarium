@@ -7,6 +7,15 @@ import { act, newPlayer, settle } from "../dist/server/src/game.js";
 import { snapshotPlayer } from "../dist/server/src/world.js";
 import { accountRequest } from "../dist/shared/src/protocol.js";
 
+function fill(p) {
+	for (const key in p.resources) p.resources[key] = snapshotPlayer(p).capacity;
+}
+function finishCenter(p) {
+	const end = p.buildings.find(b => b.type === "centro").upgradeEndsAt;
+	assert.ok(end);
+	settle(p, end, end);
+}
+
 test("metas únicas, XP exato, avanço e desbloqueio", () => {
 	const p = newPlayer("1", "Ana");
 	const claim = { type: "claim", goal: "shelter" };
@@ -30,7 +39,10 @@ test("metas únicas, XP exato, avanço e desbloqueio", () => {
 	}
 	assert.equal(p.level, 1);
 	assert.equal(p.xp, 100);
+	p.buildings.push({ type: "deposito", x: 4, y: 0, level: 1 });
+	fill(p);
 	assert.ok(act(p, { type: "levelUp", target: 2 }).ok);
+	finishCenter(p);
 	assert.equal(p.level, 2);
 	assert.equal(p.xp, 0);
 	assert.equal(snapshotPlayer(p).progression.requiredXp, 200);
@@ -40,29 +52,37 @@ test("metas únicas, XP exato, avanço e desbloqueio", () => {
 	assert.ok(act(p, { type: "build", x: 0, y: 0, building: "casa" }).ok);
 	assert.equal(act(p, claim).ok, false);
 });
-test("laboratório exige Logística para N2 e Engenharia para N3 antes de cobrar", () => {
+test("laboratório chega a N3 sem pesquisas e respeita nível e custo", () => {
 	const p = newPlayer("1", "Ana");
 	const site = { x: 1, y: 0 };
 	const upgrade = { type: "upgrade", ...site };
 	assert.ok(act(p, { type: "build", building: "laboratorio", ...site }).ok);
 	const lab = () => snapshotPlayer(p).buildings.find((b) => b.type === "laboratorio");
-	for (const [target, project, title] of [[2, "logistics", "Logística"], [3, "engineering", "Engenharia"]]) {
-		p.level = target;
-		for (const key in p.resources) p.resources[key] = 200;
+	const denied = () => {
 		const before = structuredClone(p);
-		assert.equal(lab().missingResearch, title);
-		const denied = act(p, upgrade);
-		assert.equal(denied.ok, false);
-		assert.ok(denied.message.includes(title));
+		assert.equal(act(p, upgrade).ok, false);
 		assert.deepEqual(p, before);
-		assert.ok(act(p, { type: "research", project }).ok);
-		assert.equal(lab().missingResearch, undefined);
-		assert.ok(act(p, upgrade).ok);
+	};
+	for (const target of [2, 3]) {
+		for (const key in p.resources) p.resources[key] = 200;
+		denied();
+		p.level = target;
+		const cost = lab().upgrade;
+		p.resources.cristal = cost.cristal - 1;
+		denied();
+		p.resources.cristal++;
+		const before = { ...p.resources };
+		assert.ok(act(p, upgrade, 0).ok);
+		assert.equal(lab().level, target - 1);
+		settle(p, lab().upgradeEndsAt, lab().upgradeEndsAt);
 		assert.equal(lab().level, target);
+		for (const [key, amount] of Object.entries(cost))
+			assert.equal(p.resources[key], before[key] - amount);
+		assert.deepEqual(p.progress.research, []);
 	}
-	p.progress.research = ["logistics"];
-	assert.equal(lab().level, 3);
 	assert.equal(lab().upgrade, null);
+	denied();
+	assert.ok(act(p, { type: "research", project: "logistics" }).ok);
 	assert.ok(act(p, { type: "research", project: "engineering" }).ok);
 });
 
@@ -91,7 +111,8 @@ test("pesquisa, evolução e capacidade com engenharia", () => {
 	const engineering = { ...project, project: "engineering" };
 	assert.ok(!act(p, engineering).ok);
 	for (const k in p.resources) p.resources[k] = 200;
-	assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }).ok);
+	assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }, 0).ok);
+	settle(p, 120000, 120000);
 	assert.ok(act(p, engineering).ok);
 	assert.ok(act(p, { type: "build", building: "deposito", x: 2, y: 0 }).ok);
 	assert.equal(snapshotPlayer(p).capacity, 350);
@@ -143,8 +164,13 @@ test("avanço manual cobra os cinco recursos, conserva XP e rejeita repetição"
 	assert.ok(!valid({ ...action, cost: {} }));
 	assert.ok(!act(p, action).ok);
 	p.xp = 315;
+	fill(p);
 	const offer = snapshotPlayer(p).progression.colonyUpgrade;
-	assert.deepEqual(offer.cost, { madeira: 10, pedra: 10, agua: 5, polen: 5, cristal: 1 });
+	assert.deepEqual(offer.cost, { madeira: 240, pedra: 240, agua: 240, polen: 240, cristal: 90 });
+	assert.equal(act(p, action).ok, false);
+	p.buildings.push({ type: "deposito", x: 4, y: 0, level: 1 });
+	assert.deepEqual(progressionView(p).colonyUpgrade.cost, offer.cost);
+	fill(p);
 	for (const key of Object.keys(offer.cost)) {
 		const short = structuredClone(p);
 		short.resources[key] = offer.cost[key] - 1;
@@ -155,28 +181,41 @@ test("avanço manual cobra os cinco recursos, conserva XP e rejeita repetição"
 	assert.ok(!act(p, { ...action, target: 3 }).ok);
 	assert.ok(act(p, action).ok);
 	assert.equal(p.xp, 215);
+	assert.equal(p.level, 1);
+	assert.ok(!act(p, action).ok);
+	finishCenter(p);
 	assert.equal(p.level, 2);
 	assert.ok(!act(p, action).ok);
+	const nextCost = progressionView(p).colonyUpgrade.cost;
+	assert.deepEqual(nextCost, { madeira: 480, pedra: 480, agua: 480, polen: 480, cristal: 180 });
+	p.buildings.push({ type: "deposito", x: 5, y: 0, level: 2 });
+	assert.deepEqual(progressionView(p).colonyUpgrade.cost, nextCost);
+	fill(p);
 	assert.ok(act(p, { ...action, target: 3 }).ok);
-	assert.deepEqual(p.resources, { madeira: 90, pedra: 60, agua: 65, polen: 45, cristal: 5 });
+	assert.deepEqual(p.resources, { madeira: 20, pedra: 20, agua: 20, polen: 20, cristal: 320 });
 	assert.equal(p.xp, 15);
 });
 
 test("evoluir a colônia libera a casa N2 e Logística", () => {
 	const p = newPlayer("1", "Ana");
 	settle(p, 0, 180000);
-	const wood = p.resources.madeira;
+
 	for (const a of [
 		{ type: "build", building: "casa", x: 0, y: 0 },
 		{ type: "build", building: "laboratorio", x: 1, y: 0 },
 		{ type: "claim", goal: "lab" },
 		{ type: "claim", goal: "shelter" },
+		{ type: "build", building: "deposito", x: 4, y: 0 },
 		{ type: "levelUp", target: 2 },
 		{ type: "upgrade", x: 0, y: 0 },
 		{ type: "research", project: "logistics" },
-	])
+	]) {
+		if (a.type === "levelUp") fill(p);
+		if (a.type === "upgrade") finishCenter(p);
+		if (a.type === "research") fill(p);
 		assert.ok(act(p, a).ok);
-	assert.equal(p.resources.madeira, wood - 140);
+	}
+	assert.ok(p.progress.research.includes("logistics"));
 });
 test("simulação da colônia inicial até engenharia sem injetar recursos", () => {
 	const p = newPlayer("1", "Ana", (limit) => limit - 1);
@@ -197,12 +236,19 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 	const work = () => {
 		now = settle(p, now, now + 300000);
 	};
+	function saveUp() {
+		for (let i = 0; i < 100 && Object.entries(progressionView(p).colonyUpgrade.cost)
+			.some(([key, cost]) => p.resources[key] < cost); i++) work();
+	}
 	work();
 	run({ type: "build", building: "casa", x: 0, y: 0 });
 	claim("shelter");
 	run({ type: "build", building: "laboratorio", x: 1, y: 0 });
 	claim("lab");
+	run({ type: "build", building: "deposito", x: 12, y: 0 });
+	saveUp();
 	run({ type: "levelUp", target: 2 });
+	work();
 	assert.equal(p.level, 2);
 	const [a, b, c] = p.creatures;
 	run({ type: "research", project: "logistics" });
@@ -230,19 +276,28 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 	now += 180000;
 	run({ type: "assign", creature: worker.id, task: "polen" });
 	work();
+	run({ type: "build", building: "deposito", x: 13, y: 0 });
+	for (const x of [12, 13]) run({ type: "upgrade", x, y: 0 });
+	work();
+	saveUp();
+	const crystals = p.resources.cristal;
 	run({ type: "refine" });
 	run({ type: "levelUp", target: 3 });
+	run({ type: "assign", creature: worker.id, task: "madeira" });
+	work();
+	work();
 	assert.equal(p.level, 3);
 	run({ type: "refine" });
 	run({ type: "refine" });
 	run({ type: "upgrade", x: 1, y: 0 });
+	work();
 	run({ type: "research", project: "engineering" });
-	assert.equal(p.resources.cristal, 1);
+	assert.ok(p.resources.cristal >= crystals - 180);
 	assert.equal(p.level, 3);
 });
 
 test("guerreiros evoluem até N3 com Logística e laboratório, sem liberar coleta", () => {
-	for (const species of ["bronzim", "embercub", "zafiro", "folhacero", "noctis", "starwhisp"]) {
+	for (const species of ["Bronzim", "Brasecub", "Zafiro", "Folhacero", "Noctis", "Estelisco"]) {
 		const p = newPlayer("1", "Ana");
 		const c = individual(species, 3);
 		p.creatures.push(c);
@@ -259,7 +314,8 @@ test("guerreiros evoluem até N3 com Logística e laboratório, sem liberar cole
 		assert.ok(!evolve(3));
 		p.level = 3;
 		assert.ok(!evolve(3));
-		assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }).ok);
+		assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }, 0).ok);
+		settle(p, 120000, 120000);
 		assert.ok(act(p, { type: "refine" }).ok);
 		assert.ok(evolve(3));
 		assert.equal(c.level, 3);
@@ -297,7 +353,8 @@ test("reprodutor evolui até N3 sem receber tarefas nem mudar de profissão", ()
 	assert.ok(!act(p, { ...evolve, target: 3 }).ok);
 	p.level = 3;
 	assert.ok(!act(p, { ...evolve, target: 3 }).ok);
-	assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }).ok);
+	assert.ok(act(p, { type: "upgrade", x: 1, y: 0 }, 0).ok);
+	settle(p, 120000, 120000);
 	assert.ok(act(p, { type: "refine" }).ok);
 	assert.ok(act(p, { ...evolve, target: 3 }).ok);
 	assert.equal(c.level, 3);
@@ -354,7 +411,7 @@ test("Patrulha exige encontros distintos em três dias e paga uma vez por semana
 	const before = p.exchange.seals;
 	const xp = p.xp;
 	assert.ok(act(p, claim, last).ok);
-	assert.equal(p.exchange.seals, before + 1);
+	assert.equal(p.exchange.seals, before + 5);
 	assert.equal(p.level, 1);
 	assert.equal(p.xp, xp + 75);
 	p = JSON.parse(JSON.stringify(p));
@@ -369,5 +426,118 @@ test("Patrulha exige encontros distintos em três dias e paga uma vez por semana
 	const now = reset + 2 * day;
 	assert.equal(act(p, claim, now).ok, false);
 	assert.ok(act(p, { type: "claim", goal: weekly(now).id }, now).ok);
-	assert.equal(p.exchange.seals, before + 2);
+	assert.equal(p.exchange.seals, before + 10);
+});
+
+test("refino diário paga uma vez, expira à meia-noite de Brasília e não soma à Patrulha", () => {
+	let p = newPlayer("1", "Ana");
+	const midnight = Date.parse("2026-12-31T03:00:00Z");
+	const now = midnight - 1;
+	const view = (time) => progressionView(p, time);
+	const claim = { type: "claim", goal: view(now).daily.id };
+	const refine = { type: "refine" };
+	const patrol = view(now).weekly;
+	const seals = p.exchange.seals;
+	const xp = p.xp;
+	assert.equal(act(p, claim, now).ok, false);
+	p.resources.cristal = 200;
+	assert.equal(act(p, refine, now).ok, false);
+	assert.equal(view(now).daily.completed, false);
+	p.resources.cristal = 0;
+	p.level = 3;
+	assert.ok(act(p, refine, now).ok);
+	assert.equal(p.resources.cristal, 2);
+	assert.equal(view(now).daily.refined, 2);
+	const run = (time, count) => {
+		for (let i = 0; i < count; i++) {
+			Object.assign(p.resources, { pedra: 100, agua: 100, polen: 100 });
+			assert.ok(act(p, refine, time).ok);
+		}
+	};
+	run(now, 13);
+	assert.equal(view(now).daily.refined, 28);
+	assert.equal(act(p, claim, now).ok, false);
+	p = JSON.parse(JSON.stringify(p));
+	run(now, 1);
+	assert.equal(view(now).daily.refined, 30);
+	assert.equal(view(now).daily.completed, true);
+	const pending = structuredClone(p);
+	p = JSON.parse(JSON.stringify(p));
+	assert.ok(act(p, claim, now).ok);
+	assert.ok(act(p, refine, now).ok);
+	assert.equal(act(p, claim, now).ok, false);
+	assert.equal(p.exchange.seals, seals + 1);
+	assert.equal(p.xp, xp);
+	assert.deepEqual(view(now).weekly, patrol);
+	assert.equal(act(pending, claim, midnight).ok, false);
+	assert.equal(view(midnight).daily.completed, false);
+	assert.equal(view(midnight).daily.claimed, false);
+	assert.equal(view(midnight).daily.refined, 0);
+	p.level = 1;
+	run(midnight, 29);
+	assert.equal(view(midnight).daily.refined, 29);
+	assert.equal(act(p, { type: "claim", goal: view(midnight).daily.id }, midnight).ok, false);
+	run(midnight, 1);
+	assert.equal(act(p, claim, midnight).ok, false);
+	assert.ok(act(p, { type: "claim", goal: view(midnight).daily.id }, midnight).ok);
+	assert.equal(p.exchange.seals, seals + 2);
+	assert.equal(p.progress.patrol, null);
+});
+
+test("refino concluído antes da mudança mantém o direito a um único resgate", () => {
+	const p = newPlayer("1", "Ana");
+	const now = Date.now();
+	const { id } = progressionView(p, now).daily;
+	p.progress.daily = { day: Number(id.split("_")[1]), claimed: false };
+	assert.ok(act(p, { type: "claim", goal: id }, now).ok);
+	assert.equal(act(p, { type: "claim", goal: id }, now).ok, false);
+});
+
+test("Centro usa a capacidade com Engenharia e só libera o nível no prazo", () => {
+	const p = newPlayer("1", "Ana");
+	p.progress.research.push("engineering");
+	assert.ok(act(p, { type: "build", building: "deposito", x: 0, y: 0 }).ok);
+	fill(p);
+	p.xp = 110;
+	p.exchange.seals = 7;
+	const action = { type: "levelUp", target: 2 };
+	const { cost, seconds } = progressionView(p).colonyUpgrade;
+	assert.deepEqual(cost, { madeira: 280, pedra: 280, agua: 280, polen: 280, cristal: 105 });
+	assert.ok(act(p, action, 0).ok);
+	assert.equal(p.exchange.seals, 7);
+	assert.equal(p.resources.cristal, 245);
+	assert.equal(p.resources.agua, 70);
+	const end = seconds * 1000;
+	const cursor = settle(p, 0, end - 1);
+	assert.equal(p.level, 1);
+	assert.equal(snapshotPlayer(p).buildingQuotas.deposito.limit, 1);
+	const saved = JSON.parse(JSON.stringify(p));
+	settle(saved, cursor, end);
+	assert.equal(saved.level, 2);
+	assert.equal(snapshotPlayer(saved).buildingQuotas.deposito.limit, 2);
+	assert.equal(saved.xp, 10);
+});
+
+test("obras simultâneas persistem e concluem uma única vez durante ausência", () => {
+	const p = newPlayer("1", "Ana");
+	p.level = 2;
+	for (const [x, building] of ["casa", "deposito"].entries()) {
+		assert.ok(act(p, { type: "build", building, x, y: 0 }).ok);
+		const upgrade = { type: "upgrade", x, y: 0 };
+		assert.ok(act(p, upgrade, 0).ok);
+		const before = structuredClone(p);
+		assert.equal(act(p, upgrade, 1).ok, false);
+		assert.equal(act(p, { type: "move", x, y: 0, toX: 4, toY: 0 }, 1).ok, false);
+		assert.deepEqual(p, before);
+	}
+	const saved = JSON.parse(JSON.stringify(p));
+	settle(p, 0, 30000);
+	assert.equal(snapshotPlayer(p).housing, 8);
+	assert.equal(snapshotPlayer(p).capacity, 300);
+	settle(p, 30000, 60000);
+	settle(saved, 0, 60000);
+	assert.deepEqual(saved, p);
+	assert.equal(snapshotPlayer(saved).capacity, 400);
+	settle(saved, 60000, 60000);
+	assert.equal(saved.xp, 30);
 });

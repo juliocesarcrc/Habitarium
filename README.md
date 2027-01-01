@@ -19,7 +19,7 @@ Para testar o multiplayer local, abra o endereço em duas abas ou em dois navega
 
 ## Acesso pela rede local
 
-Por padrão, o jogo só aceita conexões neste computador. Para testar em uma rede confiável, defina `LAN_IP` no `.env` com o IPv4 privado da interface ativa do servidor (consulte `ipconfig`). Reinicie com `npm start` e abra o endereço exibido em **Rede local** no outro dispositivo. A porta padrão é 3000. Use o IP indicado, inclusive para o WebSocket.
+`npm start` e `npm run dev` aceitam conexões apenas neste computador, mesmo com um IP antigo no `.env`. Para testar em uma rede confiável, defina `LAN_IP` com o IPv4 privado da interface ativa (consulte `ipconfig`) e execute `npm run dev:lan`. Abra o endereço exibido em **Rede local** no outro dispositivo. A porta padrão é 3000.
 
 O processo aceita a interface configurada e clientes da mesma sub-rede IPv4, além do acesso pelo próprio computador. Se o IP mudar, atualize o arquivo e reinicie. Com `LAN_IP` vazio ou indisponível, o jogo volta ao acesso exclusivo pelo próprio computador. HTTP e WebSocket estão sem TLS. Use apenas em rede confiável, sem encaminhar a porta para a internet.
 
@@ -41,7 +41,7 @@ A colônia tem mapa isométrico procedural, sete construções disponíveis e ci
 | Convergência | Compare resultados e chances antes de confirmar uma **Fusão**. |
 | Mochila | Confira os ovos e seus estados. Só é possível excluir ovos **Guardados**. |
 | Loja | Anuncie e compre ovos com selos no **Mercado de ovos**. |
-| Pergaminho | Resgate missões em **Progresso da colônia**, incluindo 1 selo e 75 XP da Patrulha da semana. |
+| Pergaminho | Resgate missões em **Progresso da colônia**, incluindo 1 selo do Refino diário e 5 selos mais 75 XP da Patrulha da semana. |
 | Duas pessoas, turquesa e dourada | Abra **Amigos** para gerenciar pedidos, amizades, visitas, bloqueados e notificações. O contador indica os pedidos recebidos. |
 | Troféu dourado | Consulte o **Ranking de colônias** ao entrar com uma conta. |
 | Elixir roxo | Abra **Pesquisa e evolução** para pesquisar, evoluir, refinar e trocar materiais na feira. |
@@ -61,7 +61,7 @@ Os ícones mostram vida, ataque, defesa, velocidade em casas por segundo, energi
 ## Menu das construções
 Clique com o botão direito sobre uma construção ou mantenha o dedo parado por pouco mais de meio segundo. Pelo teclado, selecione a célula com as setas e pressione Shift + F10. Use Esc ou clique fora para fechar.
 
-O menu mostra nível, informações, custos de melhoria e ações disponíveis. Para mover, escolha o destino na grama. A demolição exige confirmação e não devolve recursos. O centro é permanente. Os atalhos abrem os painéis de criaturas, estoque, pesquisa, evolução, reprodução, incubação ou defesa conforme a construção.
+O menu mostra nível, informações, custos de melhoria e ações disponíveis. A lista de construção indica a quantidade usada e o limite de cada tipo. A melhoria é paga ao iniciar e continua offline. Uma ampulheta identifica a obra e o menu informa o horário de conclusão. Para mover, escolha o destino na grama. A demolição exige confirmação e não devolve recursos. O centro é permanente. Os atalhos abrem os painéis de criaturas, estoque, pesquisa, evolução, reprodução, incubação ou defesa conforme a construção.
 
 ## Expandir o mapa
 
@@ -91,16 +91,16 @@ Clique no ícone de alto-falante no canto superior direito do mapa, abaixo dos m
 ## Primeiros passos
 A faixa inferior do mapa mostra o nível da colônia e o XP atual em relação à meta para o próximo nível. Clique no nível da barra de XP ou abra o menu do centro. Confira o custo e o saldo de cada material e confirme **Evoluir colônia**. O XP excedente fica para o próximo nível.
 
-Para chegar ao N2, reúna 100 XP, 10 madeiras, 10 pedras, 5 águas, 5 pólens e 1 cristal. Multiplique esses valores pelo nível atual para os avanços seguintes. A configuração fica em [progression.config.ts](server/src/config/progression.config.ts). Estruturas e criaturas podem ser melhoradas até o nível da colônia, respeitando os limites próprios e os requisitos de pesquisa.
+A evolução do Centro custa 100 XP por nível atual e 80% da capacidade total de madeira, pedra, água e pólen, mais 30% da capacidade de cristais. Não consome selos. O preço considera todos os depósitos permitidos pelo nível atual do Centro, no maior nível disponível (até N3), com o bônus de Engenharia quando pesquisado. Para N2, a base é 300 (Centro + 1 depósito N1), exigindo 240 de cada recurso comum e 90 cristais. Para N3, a base é 600 (Centro + 2 depósitos N2), exigindo 480 de cada recurso comum e 180 cristais. Construa e melhore depósitos até ter espaço para pagar. A configuração fica em [progression.config.ts](server/src/config/progression.config.ts). Estruturas e criaturas podem ser melhoradas até o nível da colônia, respeitando os limites próprios e os requisitos de pesquisa.
 
 Abra o pergaminho na lateral direita do mapa para consultar **Progresso da colônia**. Depois das missões em andamento, use **Receber** para resgatar XP nas concluídas. As já resgatadas ficam no fim da lista.
 
 Clique na bússola no canto superior esquerdo do mapa para abrir **Primeiros passos**. Use **Escolher terreno** e toque em uma célula livre de grama. Pelo teclado, use as setas com o mapa em foco e pressione **Enter** para construir ou **Esc** para cancelar. Resgate o XP da casa e do laboratório no guia, evolua a colônia para N2 e pesquise Logística. A janela pode ser fechada a qualquer momento. A bússola desaparece quando as quatro etapas estão concluídas.
 
 ## Como testar a progressão
-Construa uma casa e um laboratório e resgate as duas metas pelo pergaminho. Confirme a evolução no centro. Abra **Pesquisa e evolução** pelo elixir roxo na lateral direita do mapa ou pelo laboratório. No nível 2, pesquise Logística. No menu do laboratório, clique em **Evoluir criatura**. A grade mostra as criaturas disponíveis para evoluir agora, com retrato, nível atual, próximo nível e custos. Use **Evoluir** no card desejado. A evolução individual também continua disponível em **Pesquisa e evolução**. As pesquisas concluídas ficam no fim da lista. Ao selecionar um reprodutor ou guerreiro, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
+Construa uma casa e um laboratório e resgate as duas metas pelo pergaminho. Confirme a evolução no centro e aguarde a conclusão. Abra **Pesquisa e evolução** pelo elixir roxo na lateral direita do mapa ou pelo laboratório. No nível 2, pesquise Logística. No menu do laboratório, clique em **Evoluir criatura**. A grade mostra as criaturas disponíveis para evoluir agora, com retrato, nível atual, próximo nível e custos. Use **Evoluir** no card desejado. A evolução individual também continua disponível em **Pesquisa e evolução**. As pesquisas concluídas ficam no fim da lista. Ao selecionar um reprodutor ou guerreiro, o seletor de tarefas fica desabilitado. Selecione um trabalhador para voltar a atribuir tarefas.
 
-Para renovar cristais, atribua a coleta de água e use **Refinar**. A feira oferece uma troca por dia, renovada à meia-noite UTC. Com a colônia N2, pesquise Logística antes de melhorar o laboratório para N2. Com a colônia N3 e o laboratório N2, pesquise Engenharia antes de melhorar o laboratório para N3.
+Para renovar cristais, atribua a coleta de água e use **Refinar**. A feira oferece uma troca por dia, renovada à meia-noite UTC. Melhorar o laboratório requer nível de colônia e recursos suficientes.
 
 Edite `server/src/config/progression.config.ts` para ajustar custos, bônus, missões e XP. Preserve os IDs já usados em contas. Reinicie com `npm start` após editar. As regras de reprodução continuam separadas em `server/src/config/reproduction.config.ts`.
 
@@ -122,6 +122,8 @@ Construa uma torre para **Defender** a colônia contra o enxame. Cada nível da 
 As fases F09 e F10 estão concluídas. A F11 está em homologação local. A venda de selos por dinheiro real permanece desativada. Consulte o [roadmap](ROADMAP.md), o [documento de design](GDD.md) e o [contrato de arte e áudio](docs/recursos-visuais-e-audio.md).
 
 ### Homologação em Docker
+
+Para trabalhar em outro local, use `npm run homolog:docker`. Os IPs salvos e o certificado externo ficam reservados aos [modos de rede explícitos](docs/DOCKER.md#troca-de-local). O serviço em execução mantém o modo anterior até você pará-lo ou iniciá-lo em outro modo.
 
 Para testar a recuperação de senha, entre no jogo, clique em **E-mail** e confirme um endereço terminado em `.test` na [caixa local](http://127.0.0.1:8025/). Consulte o [passo a passo e os limites da caixa compartilhada](docs/DOCKER.md#e-mail-e-recuperação-de-senha).
 
@@ -248,7 +250,7 @@ Cada gene diferente do padrão da espécie acrescenta 1 ponto ao máximo. Um Bro
 
 ### Afinidades de material
 
-Cada criatura pode ter de zero a cinco afinidades. Consulte os ícones no menu da criatura ou no Bestiário. Cada material correspondente rende **50% a mais por lote**, arredondando para cima. Um trabalhador que coleta 6 de água passa a coletar 9 se tiver afinidade com água. Um carregador com essa afinidade leva até 18 de água e continua levando até 12 de madeira se não tiver afinidade com madeira. A mina fornece até 2 cristais por extração com afinidade, conforme a reserva e o espaço disponível.
+Cada criatura pode ter de zero a cinco afinidades. Consulte os ícones no menu da criatura ou no Bestiário. Cada material correspondente rende **50% a mais por lote**, arredondando para cima. Um trabalhador que coleta 6 de água passa a coletar 9 se tiver afinidade com água. Um carregador com essa afinidade leva até 18 de água e continua levando até 12 de madeira se não tiver afinidade com madeira. Se restar apenas 1 cristal na mina, a afinidade permite levar 2 quando há espaço no estoque. A reserva fica em zero e uma mina vazia não gera bônus.
 
 Nos ovos e nas fusões, cada afinidade de cada pai tem uma tentativa independente. Se os dois transmitirem a mesma afinidade, o bônus vale uma vez. Uma mutação pode acrescentar um material que nenhum dos dois possui. Nos ovos, a raridade do filho altera a herança e a mutação conforme a tabela. Nas fusões, a herança é de 75% por afinidade de cada pai, e a mutação segue a mesma tabela. Qualquer espécie pode ter qualquer combinação ou nascer sem afinidades.
 
@@ -411,7 +413,9 @@ Se o resultado for comum, dois pais comuns passam a espécie com chances iguais.
 
 Para abrir o **Mercado de ovos**, clique no ícone de loja abaixo da mochila, à direita do mapa. A janela reúne saldo, ofertas, anúncios próprios e últimas negociações. Para vender, abra **Vender um ovo**, selecione o ícone do ovo na grade e escolha o preço em Selos de Expedição e a duração. A numeração corresponde à da mochila. Em **Meus anúncios**, cada cartão mostra a raridade, o vencimento, o preço, a taxa, o valor líquido e o botão **Retirar anúncio**. A prévia informa a taxa e o líquido. Para incubar um ovo anunciado, primeiro retire o anúncio. Ovos em incubação e criaturas de qualquer profissão não podem ser negociados.
 
-**Patrulha da semana.** Em **Exploração e defesa**, vença dois encontros diferentes no mesmo dia, em três dias da semana. Os dias podem ser alternados. Vitórias em treino contam, inclusive nos mesmos encontros em dias diferentes. Com a equipe inicial, evoluir os dois trabalhadores para N2 ajuda a vencer o Bosque e o Pântano. Resgate **1 Selo de Expedição e 75 XP** no pergaminho **Progresso da colônia** antes da renovação de segunda-feira às 00h de Brasília. O progresso e a recompensa pendente expiram nessa hora.
+**Refino diário.** Refine 30 cristais em **Pesquisa e evolução**. Depois, abra o pergaminho **Progresso da colônia** e resgate **1 selo** antes da meia-noite de Brasília. O refino não soma vitórias ou dias à Patrulha. O botão **Ver refino** apenas leva à receita.
+
+**Patrulha da semana.** Em **Exploração e defesa**, vença dois encontros diferentes no mesmo dia, em três dias da semana. Os dias podem ser alternados. Vitórias em treino contam, inclusive nos mesmos encontros em dias diferentes. Com a equipe inicial, evoluir os dois trabalhadores para N2 ajuda a vencer o Bosque e o Pântano. Resgate **5 Selos de Expedição e 75 XP** no pergaminho **Progresso da colônia** antes da renovação de segunda-feira às 00h de Brasília. O progresso e a recompensa pendente expiram nessa hora.
 
 Cada primeira vitória rende selos uma única vez por colônia. Bosque rende 2, Pântano 3, Serra 5 e Defesa 4. Vitórias anteriores contam. Treinos não pagam selos diretamente. Também é possível receber selos vendendo ovos.
 

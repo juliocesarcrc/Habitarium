@@ -1,6 +1,7 @@
 import { rest } from "./config/energy.config.js";
+import { exploration } from "./config/exploration.config.js";
 import { reproduction, laboratoryCost } from "./config/reproduction.config.js";
-import { bonuses, laboratoryResearch, research } from "./config/progression.config.js";
+import { bonuses, buildingLimits, upgradeSeconds } from "./config/progression.config.js";
 export function depositBonus(p: Player) {
 	return (
 		storageBonus +
@@ -11,6 +12,7 @@ import type { Player } from "./game.js";
 type Balance = Player["resources"];
 type Amount = Partial<Balance>;
 export const costs = {
+	posto: exploration.postCost,
 	cabana: rest.cost,
 	casa: { madeira: 35, pedra: 10 },
 	deposito: { madeira: 25, pedra: 25 },
@@ -19,11 +21,36 @@ export const costs = {
 	ninho: reproduction.egg.nestCost,
 	incubadora: reproduction.egg.incubatorCost,
 };
+export function buildingQuota(p: Player, type: keyof typeof costs) {
+	const rule = buildingLimits[type];
+	return {
+		count: p.buildings.filter((b) => b.type === type).length,
+		limit: rule.initial + (p.level - 1) * rule.perLevel,
+	};
+}
+
+export function upgradeDuration(type: string, level: number) {
+	if (!Object.hasOwn(upgradeSeconds, type)) return 0;
+	return upgradeSeconds[type as keyof typeof upgradeSeconds] * level;
+}
+
+const centerCapacity = 200;
+
+export function colonyCostBasis(p: Player) {
+	const deposits = buildingQuota(p, "deposito").limit;
+	const depositLevel = Math.min(p.level, maxLevel);
+	return {
+		deposits,
+		depositLevel,
+		capacity: centerCapacity + deposits * depositLevel * depositBonus(p),
+	};
+}
+
 export function capacity(p: Player) {
 	return p.buildings.reduce(
 		(limit, b) =>
 			limit + (b.type === "deposito" ? depositBonus(p) * b.level : 0),
-		200,
+		centerCapacity,
 	);
 }
 export function pay(p: Player, cost: Amount) {
@@ -57,18 +84,13 @@ export function grant(p: Player, reward: Amount) {
 
 export const storageBonus = 100;
 export const maxLevel = 3;
-export function missingUpgradeResearch(p: Player, b: Player["buildings"][number]) {
-	if (b.type !== "laboratorio") return;
-	const project = laboratoryResearch[b.level + 1];
-	if (project && !p.progress.research.includes(project)) return research[project].title;
-}
 
 export function upgradeCost(b: Player["buildings"][number]): Amount | null {
 	if (
 		b.type === "incubadora" ||
 		b.type === "cabana" ||
 		!Object.hasOwn(costs, b.type) ||
-		b.level >= maxLevel
+		b.level >= (b.type === "posto" ? 5 : maxLevel)
 	)
 		return null;
 	return Object.fromEntries(
