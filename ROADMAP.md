@@ -1400,5 +1400,10 @@ O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruç�
 - [x] Ajustados o rodapé compacto, a orientação no formulário e docs/DOCKER.md. Edge com telas simuladas de 320, 390 e 430 px confirmou os botões na mesma linha. Formulário testado com envio simulado, sem alteração de conta. Sem teste em celular físico ou confirmação de mensagem real nesta rodada.
 - [x] Build e lint passaram. Homologação Docker atualizada e saudável. scripts/check-homolog.mjs verificou as permissões anunciadas por WebSocket na LAN e via gateway público testado internamente.
 
+### 01/01/2027 — Limite do Posto de Exploração no workflow checks
+
+- [x] Corrigida em tests/world.test.js a expectativa da execução 53238393176. O teste exige limite de um Posto no N1 e no N2 e verifica que recusar o segundo mantém a colônia intacta. As demais construções mantêm os testes de crescimento e preservação de excedentes. Nenhuma regra do jogo mudou.
+- [x] Lint, typecheck, build e npm test passaram localmente. Dois testes de rede bloqueados pelo sandbox com EACCES passaram ao repetir a suíte com acesso local. Resultado de 172 aprovações, seis testes de banco ignorados e nenhuma falha. A execução remota ainda depende do envio da correção ao GitHub.
+
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

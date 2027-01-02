@@ -85,7 +85,15 @@ test("limite por tipo depende do Centro e preserva excedentes sem cobrar", () =>
 		assert.deepEqual(q, saved);
 		q.level = 2;
 		for (const key in q.resources) q.resources[key] = 200;
-		assert.ok(act(q, next).ok);
+		if (building === "posto") {
+			assert.equal(limit, 1);
+			assert.equal(snapshotPlayer(q).buildingQuotas.posto.limit, 1);
+			const before = structuredClone(q);
+			assert.match(act(q, next).message, /Limite/);
+			assert.deepEqual(q, before);
+			continue;
+		}
+		assert.ok(act(q, next).ok, building);
 		q.level = 1;
 		assert.match(act(q, { ...next, x: 4 }).message, /Limite/);
 		assert.equal(snapshotPlayer(q).buildingQuotas[building].count, limit + 1);
