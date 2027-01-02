@@ -36,7 +36,7 @@ A colônia tem mapa isométrico procedural, sete construções disponíveis e ci
 | Bússola | Acompanhe **Primeiros passos**. A bússola desaparece ao concluir o tutorial. |
 | Alto-falante | Ajuste o volume da música e dos efeitos. |
 | Casa com sinal de mais | Abra **Construir**, consulte os custos e escolha uma estrutura. |
-| Besouro | Abra **Suas criaturas** para ordenar por número, classe ou raridade, consultar atributos, definir tarefas e conferir depósitos e mina. |
+| Besouro | Abra **Suas criaturas** para ordenar por número, classe ou raridade, consultar atributos, definir tarefas. |
 | Fichas de espécies | Consulte as espécies e suas classes no **Bestiário**. |
 | Convergência | Compare resultados e chances antes de confirmar uma **Fusão**. |
 | Mochila | Confira os ovos e seus estados. Só é possível excluir ovos **Guardados**. |
@@ -218,7 +218,7 @@ O limite de entrada por conexão é de 20 mensagens por segundo e 2 KiB por mens
 
 ## Trabalhadores e moradia
 
-Clique no ícone de besouro acima da fusão para abrir **Suas criaturas**. Em mapas estreitos, o besouro fica ao lado do alto-falante. Selecione um trabalhador e escolha uma tarefa. A janela também mostra os estoques dos depósitos e a situação da mina. Feche com **Esc**, **×** ou um clique externo. O círculo no mapa identifica o indivíduo selecionado. A colônia começa com um coletor de madeira, um de pedra e um reprodutor. Os pontos de coleta são renováveis.
+Clique no ícone de besouro acima da fusão para abrir **Suas criaturas**. Em mapas estreitos, o besouro fica ao lado do alto-falante. Selecione um trabalhador e escolha uma tarefa. A cor da raridade segue o Bestiário. Para conferir o estoque de um depósito, abra a estrutura no mapa. Feche com **Esc**, **×** ou um clique externo. O círculo no mapa identifica o indivíduo selecionado. A colônia começa com um coletor de madeira, um de pedra e um reprodutor. Os pontos de coleta são renováveis.
 
 O servidor sorteia quatro pontos de coleta uma única vez ao criar a colônia. As posições ficam salvas e não mudam ao entrar novamente, construir, esgotar a mina ou reiniciar o servidor. Colônias anteriores mantêm os pontos que já usavam.
 

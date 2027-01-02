@@ -2096,18 +2096,6 @@ function renderCreatures() {
 	)
 		walkOrder = null;
 	const active = state.creatures.find((c) => c.id === selectedCreatureId);
-	const mine = state.mine,
-		config = state.mining;
-	element("task").querySelector('[value="cristal"]').disabled = !mine;
-	element("mine-info").hidden = !mine;
-	if (mine) {
-		const regen =
-			mine.stock < config.capacity
-				? ` · +${config.regenerationAmount} em até ${(config.regenerationCycles - mine.elapsed) * 10}s`
-				: "";
-		element("mine-info").textContent =
-			`Minas de cristais · ${state.sources.filter(s => s.resource === "cristal").map(s => `(${s.x}, ${s.y})`).join(", ")} · Reserva da colônia ${mine.stock}/${config.capacity} cristais${regen} · Extração de até ${active?.miningLoad ?? config.load} por viagem${active?.collectionSeconds ? ` em ${(config.extractionCycles * active.collectionSeconds).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}s no N${active.level}, fora o trajeto` : ""}.`;
-	}
 	const list = element("creatures");
 	const summary = element("map-creature");
 	const stacked =
@@ -2137,7 +2125,11 @@ function renderCreatures() {
 				info = document.createElement("small");
 			const portrait = badge("creatures", c.species, 42);
 
-			label.textContent = `${speciesData[c.species].name} #${i + 1} · ${speciesData[c.species].rarity} · N${c.level}`;
+			const species = speciesData[c.species];
+			const rarity = document.createElement("span");
+			rarity.dataset.rarity = species.rarity;
+			rarity.textContent = species.rarity;
+			label.append(`${species.name} #${i + 1} · `, rarity, ` · N${c.level}`);
 			info.textContent = `${c.role} · ${activities[c.activity]}${c.cargo ? ` · ${c.cargo.amount} ${c.cargo.resource}` : c.task ? ` · ${c.task}` : ""}`;
 			if (waitingForMine(c)) info.append(" · Na fila da mina");
 			if (workClocks.has(c.id)) {
@@ -2182,30 +2174,12 @@ function renderCreatures() {
 	const task = element("task");
 	task.disabled = !canWork;
 
-	const info = element("transport-info");
-	info.hidden = !canWork;
 	for (const option of task.options)
 		if (option.value && option.value !== "transporte")
 			option.disabled =
-				active?.role === "carregador" || (option.value === "cristal" && !mine);
-	const depots = state.buildings.filter((b) => b.type === "deposito");
-	element("depot-info").hidden = !depots.length;
-	element("depot-info").replaceChildren(
-		...(depots.length && !state.creatures.some((c) => c.role === "carregador")
-			? ["Para obter um carregador, combine Lumifox e Aquafin no laboratório."]
-			: []),
-		...depots.map((b) => {
-			const row = document.createElement("div");
-			row.className = "depot-row";
-			row.append(`(${b.x}, ${b.y})`, depotStock(b));
-			return row;
-		}),
-	);
-	if (canWork) {
-		const rule = state.transportRules[active.role];
-		info.textContent = `Depósito → centro · até ${active.transportAmount ?? rule.amount} unidades por viagem${active.transportLoad ? ` ou ${active.transportLoad} com afinidade` : ""} · ${active.loadingSeconds.toLocaleString("pt-BR")} s para carregar.`;
-		task.value = assignedTask(active);
-	} else task.selectedIndex = -1;
+				active?.role === "carregador" || (option.value === "cristal" && !state.mine);
+	if (canWork) task.value = assignedTask(active);
+	else task.selectedIndex = -1;
 }
 element("task").onchange = (event) => {
 	if (event.target.disabled) return;

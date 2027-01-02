@@ -1421,5 +1421,10 @@ O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruç�
 - [x] Cada ficha exibe a raridade abaixo da classe, inclusive nas silhuetas. Texto e borda usam as cinco cores do álbum de peixes. A descrição acessível também inclui a raridade.
 - [x] Build e lint passaram. Edge em 390 e 1150 px confirmou os valores das 24 fichas, as cinco cores e as silhuetas com descobertas simuladas. Homologação Docker saudável, com JavaScript e CSS conferidos na porta 3002.
 
+### 02/01/2027 — Informações de Suas criaturas
+
+- [x] Removidos do painel os resumos de estoque dos depósitos, transporte e mina. Mantidos o estado individual, a escolha de tarefas e a consulta de estoque na estrutura. Somente o nome da raridade recebe a cor correspondente do bestiário.
+- [x] Build e lint passaram. No Edge com dados simulados em 320 e 1100 px, verificadas as cinco cores, a palavra Épica em roxo no Ametilo N3 e as opções de coleta e transporte por classe. Sem teste em telefone físico. Homologação Docker saudável e arquivos conferidos na porta 3002.
+
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.
