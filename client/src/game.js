@@ -1399,6 +1399,7 @@ const bestiaryDialog = element("bestiary-dialog");
 element("open-bestiary").onclick = () => {
 	renderBestiary();
 	bestiaryDialog.showModal();
+	bestiaryDialog.scrollTop = 0;
 };
 const workerPanel = element("worker-panel");
 function openCreatures() {
@@ -2054,6 +2055,39 @@ function depotStock(b) {
 	empty.textContent = "Depósito vazio";
 	return empty;
 }
+const creatureSort = element("creature-sort");
+const creatureSortKey = "minimun.creatures.order";
+try {
+	const saved = localStorage.getItem(creatureSortKey);
+	if ([...creatureSort.options].some((option) => option.value === saved))
+		creatureSort.value = saved;
+} catch {
+	// The selector also works when browser storage is blocked.
+}
+creatureSort.onchange = () => {
+	if (!state) return;
+	renderCreatures();
+	element("creatures").scrollTop = 0;
+	try {
+		localStorage.setItem(creatureSortKey, creatureSort.value);
+	} catch {
+		// Keep the selection for the current session.
+	}
+};
+
+function orderedCreatures() {
+	// Original indices identify both the displayed number and the combat stats.
+	const entries = [...state.creatures.entries()];
+	if (creatureSort.value === "role")
+		entries.sort(([, a], [, b]) => a.role.localeCompare(b.role, "pt-BR"));
+	else if (creatureSort.value === "rarity" && state.genetics) {
+		const ranks = state.genetics.rules.eggRanks;
+		const rank = (c) => ranks.indexOf(speciesData[c.species].rarity);
+		entries.sort(([, a], [, b]) => rank(b) - rank(a));
+	}
+	return entries;
+}
+
 function renderCreatures() {
 	if (creatureMenu.open) refreshCreatureMenu();
 	if (
@@ -2093,7 +2127,7 @@ function renderCreatures() {
 	);
 	updateRows(
 		list,
-		...state.creatures.map((c, i) => {
+		...orderedCreatures().map(([i, c]) => {
 			const row = existing.get(c.id) ?? document.createElement("button");
 			row.dataset.row = c.id;
 			row.className = "creature";
@@ -2650,34 +2684,26 @@ element("breed").onclick = () => {
 };
 
 function renderBestiary() {
-	element("discovery-count").textContent =
-		`Bestiário · ${state.discoveries.length}/${Object.keys(speciesData).length} espécies`;
-	const labels = new Map(
-		state.creatures.map((c, i) => [
-			c.id,
-			`#${i + 1} ${speciesData[c.species].name}`,
-		]),
-	);
+	const discovered = new Set(state.discoveries);
+	const catalog = Object.entries(speciesData);
+	element("discovery-count").textContent = `${discovered.size}/${catalog.length}`;
 	updateRows(
 		element("bestiary"),
-		...state.creatures.map((c) => {
-			const row = document.createElement("article"),
-				title = document.createElement("strong"),
-				info = document.createElement("p");
-			row.dataset.row = c.id;
-			title.textContent = `${labels.get(c.id)} · ${c.role} · ${speciesData[c.species].rarity}`;
-			info.textContent = `Elemento ${c.genes[0]} · Forma ${c.genes[1]}`;
-			title.prepend(badge("creatures", c.species, 36) ?? "");
-			row.append(title, info, affinityBadges(c, true));
-			if (c.origin) {
-				const o = c.origin;
-				const line = document.createElement("p");
-				const changes = o.mutations.map((i) => state.genetics.rules.loci[i]);
-				if (o.affinityMutation) changes.push(`afinidade com ${resourceLabels[o.affinityMutation][1]}`);
-				line.textContent = o.method === "admin" ? "Presente da administração" : `${o.method === "breed" ? "Ovo" : "Fusão"} · ${o.parents.map((id, i) => labels.get(id) ?? speciesData[o.parentSpecies?.[i]]?.name ?? "progenitor ausente").join(" + ")} · ${price(o.cost)} · ${changes.length ? `Mutação em ${changes.join(" e ")}` : "Sem mutação"}`;
-				row.append(line);
-			}
-			return row;
+		...catalog.map(([id, species]) => {
+			const card = document.createElement("article");
+			card.dataset.row = id;
+			card.dataset.rarity = species.rarity;
+			const known = discovered.has(id);
+			card.classList.toggle("unseen", !known);
+			const name = document.createElement("strong");
+			name.textContent = species.name;
+			const role = document.createElement("span");
+			role.textContent = state.genetics.rules.fixedRoles[id];
+			const rank = document.createElement("b");
+			rank.textContent = species.rarity;
+			card.setAttribute("aria-label", `${species.name}, ${role.textContent}, ${species.rarity}, ${known ? "descoberta" : "a descobrir"}`);
+			card.append(badge("creatures", id, 96) ?? "", name, role, rank);
+			return card;
 		}),
 	);
 }

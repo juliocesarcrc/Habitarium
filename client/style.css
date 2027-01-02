@@ -68,11 +68,6 @@ button.creature:disabled{cursor:default}
 button.creature[aria-pressed=true]{background:#e1f1e7;border-color:#347b59}
 button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 .side-card summary{font-weight:800;font-size:14px;cursor:pointer}
-#bestiary{max-height:65dvh;overflow:auto;overscroll-behavior:contain;font-size:14px}
-#bestiary strong{display:flex;align-items:center;gap:6px}
-#bestiary article:last-child{border-bottom:0}
-#bestiary article{padding:12px 0;border-bottom:1px solid #dce7e4}
-#bestiary p{margin:4px 0;color:#52675e;line-height:1.5}
 .map-xp{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;color:#fff;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
 .map-xp #level{border:0;background:transparent;cursor:pointer;font:inherit;padding:0;display:flex;align-items:center;gap:6px;color:#ffdf85;white-space:nowrap}
 .map-xp #level.ready{background:#ffdf85;color:#173c35;padding:4px 8px;border-radius:8px}
@@ -155,10 +150,10 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 :is(#incubate,#breed):disabled{background:#deebe4;color:#54675f}
 :is(#incubate,#breed):focus-visible{outline-color:white}
 #fusion-dialog{width:min(540px,94vw);color:inherit;font-size:14px}
-:is(#worker-panel,#egg-inventory,#egg-trades,#bestiary-dialog,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition){width:min(520px,94vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #c6ded4;border-radius:18px;padding:16px;background:#fff;color:#233f42;font-size:14px;box-shadow:0 12px 40px #183d3840}
-:is(#worker-panel,#egg-inventory,#egg-trades,#bestiary-dialog,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition) header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-:is(#worker-panel,#egg-inventory,#egg-trades,#bestiary-dialog,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition) h2{margin:0;font-size:18px}
-:is(#worker-panel,#egg-inventory,#egg-trades,#bestiary-dialog,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition) header button{border:none;background:#edf6f1;color:#284a3d;border-radius:10px;width:36px;height:36px;font-size:23px;cursor:pointer}
+:is(#worker-panel,#egg-inventory,#egg-trades,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition){width:min(520px,94vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #c6ded4;border-radius:18px;padding:16px;background:#fff;color:#233f42;font-size:14px;box-shadow:0 12px 40px #183d3840}
+:is(#worker-panel,#egg-inventory,#egg-trades,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition) header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+:is(#worker-panel,#egg-inventory,#egg-trades,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition) h2{margin:0;font-size:18px}
+:is(#worker-panel,#egg-inventory,#egg-trades,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition) header button{border:none;background:#edf6f1;color:#284a3d;border-radius:10px;width:36px;height:36px;font-size:23px;cursor:pointer}
 #egg-summary{margin:2px 0 14px;color:#536961;font-size:13px}
 #stored-egg,#trade-egg,#egg-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,78px),1fr));gap:7px;max-height:42dvh;overflow:auto}
 #trade-egg{max-height:min(210px,32dvh)}
@@ -185,7 +180,7 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 #confirm-delete-egg:disabled{background:#f1e4e4;color:#785757;cursor:default}
 #egg-nests,#egg-housing{margin:12px 0 0;font-size:13px;line-height:1.6}
 #egg-nests strong{display:block}
-:is(#worker-panel,#egg-inventory,#egg-trades,#bestiary-dialog,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition)::backdrop,#fusion-dialog::backdrop{background:#1237}
+:is(#worker-panel,#egg-inventory,#egg-trades,#guide,#build-dialog,#evolution-dialog,#missions-dialog,#social-panel,#ranking,#research-dialog,#expedition)::backdrop,#fusion-dialog::backdrop{background:#1237}
 .creature-picker{display:flex;align-items:center;gap:6px;margin-top:4px;padding:4px 8px;background:white;border:1px solid #bfd9cc;border-radius:9px}
 .creature-picker:focus-within{outline:2px solid #317b5a}
 .creature-picker .sprite{margin:0}
@@ -298,6 +293,9 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 #report-dialog::backdrop{background:#1237}
 .sprite{display:inline-block;flex:none;vertical-align:middle;background-repeat:no-repeat;margin-right:5px}
 #worker-panel h2{gap:10px}
+#worker-panel .creature-order{display:flex;align-items:center;gap:10px;margin-top:12px}
+#worker-panel .creature-order label{margin:0;white-space:nowrap;font-size:12px}
+#creature-sort{min-width:0;flex:1;cursor:pointer}
 #worker-panel .creature-list{max-height:44dvh;overflow:auto;margin:12px 0}
 #worker-panel .creature{font-weight:800}
 #worker-panel .creature small{display:block;font-size:12px;line-height:1.5;color:#536961;font-weight:600}
@@ -383,24 +381,27 @@ button.primary:disabled{opacity:.55;cursor:not-allowed}#odds{line-height:1.55}
 #open-bestiary{order:-2}
 #open-fish{order:-2}
 .fish-art{display:block;width:36px;aspect-ratio:1;background:url(/assets/fish.png) 0 0/400% 400% no-repeat}
-.fish-art.unseen{filter:brightness(0)}
-#fish-album{width:min(650px,95vw);max-height:90dvh;padding:0 14px 16px;border:2px solid #c6a963;border-radius:18px;background:#f8f6df;color:#173f40}
-#fish-album header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;margin:0 -14px;padding:8px 12px;background:#174746;color:white}
-#fish-title{font-size:clamp(15px,4vw,21px);margin:0 auto 0 0}
-#fish-total{color:#ffdf87}
-#fish-album button{width:36px;height:36px;padding:0;font-size:24px;color:#173f40;background:#fff5dc;border:0;border-radius:50%}
+#bestiary{margin-top:12px}
+#bestiary .sprite{margin:0}
+#bestiary-dialog::backdrop{background:#1237}
+.fish-art.unseen,#bestiary .unseen .sprite{filter:brightness(0)}
+:is(#fish-album,#bestiary-dialog){width:min(650px,95vw);max-height:90dvh;padding:0 14px 16px;border:2px solid #c6a963;border-radius:18px;background:#f8f6df;color:#173f40}
+:is(#fish-album,#bestiary-dialog) header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;margin:0 -14px;padding:8px 12px;background:#174746;color:white}
+#fish-title,#bestiary-title{font-size:clamp(15px,4vw,21px);margin:0 auto 0 0}
+#fish-total,#discovery-count{color:#ffdf87}
+:is(#fish-album,#bestiary-dialog) button{width:36px;height:36px;padding:0;font-size:24px;color:#173f40;background:#fff5dc;border:0;border-radius:50%}
 #fish-info{font-size:13px;line-height:1.4}
-#fish-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-#fish-grid article{--rank:#486365;display:grid;justify-items:center;align-content:start;gap:3px;padding:5px 2px 10px;border-radius:12px;background:linear-gradient(#d5efea,#fffdf3 65%);border:1px solid #bfdbce;border-bottom:3px solid var(--rank);font-size:12px;text-align:center;overflow-wrap:anywhere}
+:is(#fish-grid,#bestiary){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+:is(#fish-grid,#bestiary) article{--rank:#486365;display:grid;justify-items:center;align-content:start;gap:3px;padding:5px 2px 10px;border-radius:12px;background:linear-gradient(#d5efea,#fffdf3 65%);border:1px solid #bfdbce;border-bottom:3px solid var(--rank);font-size:12px;text-align:center;overflow-wrap:anywhere}
 #fish-grid .fish-art{width:min(100%,96px)}
-#fish-grid strong{font-size:14px}
-#fish-grid b{color:var(--rank)}
+:is(#fish-grid,#bestiary) strong{font-size:14px}
+:is(#fish-grid,#bestiary) b{color:var(--rank)}
 #fish-grid small{color:#45625e;font-size:11px}
-#fish-grid [data-rarity="Incomum"]{--rank:#197043}
-#fish-grid [data-rarity="Rara"]{--rank:#1562ae}
-#fish-grid [data-rarity="Épica"]{--rank:#823698}
-#fish-grid [data-rarity="Lendária"]{--rank:#a34607}
-@media(max-width:520px){#fish-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:is(#fish-grid,#bestiary) [data-rarity="Incomum"]{--rank:#197043}
+:is(#fish-grid,#bestiary) [data-rarity="Rara"]{--rank:#1562ae}
+:is(#fish-grid,#bestiary) [data-rarity="Épica"]{--rank:#823698}
+:is(#fish-grid,#bestiary) [data-rarity="Lendária"]{--rank:#a34607}
+@media(max-width:520px){:is(#fish-grid,#bestiary){grid-template-columns:repeat(2,minmax(0,1fr))}}
 #open-creatures{order:-1}
 #open-build{order:1}
 #open-research{order:2}

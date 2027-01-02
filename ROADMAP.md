@@ -1405,5 +1405,21 @@ O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruç�
 - [x] Corrigida em tests/world.test.js a expectativa da execução 53238393176. O teste exige limite de um Posto no N1 e no N2 e verifica que recusar o segundo mantém a colônia intacta. As demais construções mantêm os testes de crescimento e preservação de excedentes. Nenhuma regra do jogo mudou.
 - [x] Lint, typecheck, build e npm test passaram localmente. Dois testes de rede bloqueados pelo sandbox com EACCES passaram ao repetir a suíte com acesso local. Resultado de 172 aprovações, seis testes de banco ignorados e nenhuma falha. A execução remota ainda depende do envio da correção ao GitHub.
 
+### 02/01/2027 — Bestiário por espécie
+
+- [x] Bestiário no estilo do álbum de peixes, com uma ficha por espécie e contador de descobertas. Cada ficha exibe apenas retrato, nome e classe. Espécies ainda não obtidas têm silhueta preta e mantêm nome e classe visíveis.
+- [x] Reutilizado o histórico de descobertas da colônia, que preserva espécies consumidas em fusões e exclui ovos ainda não chocados. Sem migração. README atualizado.
+- [x] Compilação, lint e 39 testes de genética e sprites passaram. Edge com dados simulados mostrou 24 retratos, duas colunas em 390 px e quatro em 1150 px, sem transbordamento horizontal. A quarta descoberta atualizou a cor e o contador. Sem teste em telefone físico. Homologação Docker saudável com HTML, CSS e JavaScript conferidos na porta 3002.
+
+### 02/01/2027 — Ordenação de Suas criaturas
+
+- [x] Seletor por número original, classe em ordem alfabética ou raridade da lendária à comum. Empates preservam a ordem original. A preferência fica no navegador quando o armazenamento local está disponível. A lista mantém os números, os atributos e a seleção por indivíduo.
+- [x] Build e lint passaram. Edge com seis criaturas simuladas em 320 e 1100 px confirmou as três ordens, os empates, a seleção após atualizar a lista e a associação dos atributos. Sem teste em telefone físico. Homologação Docker saudável e seletor conferido na porta 3002.
+
+### 02/01/2027 — Raridade no bestiário
+
+- [x] Cada ficha exibe a raridade abaixo da classe, inclusive nas silhuetas. Texto e borda usam as cinco cores do álbum de peixes. A descrição acessível também inclui a raridade.
+- [x] Build e lint passaram. Edge em 390 e 1150 px confirmou os valores das 24 fichas, as cinco cores e as silhuetas com descobertas simuladas. Homologação Docker saudável, com JavaScript e CSS conferidos na porta 3002.
+
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

@@ -442,18 +442,27 @@
       <button class="primary" type="button" id="guide-action"></button>
     </div>
   </dialog>
-  <dialog id="bestiary-dialog" aria-labelledby="discovery-count">
+  <dialog id="bestiary-dialog" aria-labelledby="bestiary-title">
     <header>
-      <h2 id="discovery-count">Bestiário</h2>
+      <h2 id="bestiary-title">Bestiário</h2>
+      <strong id="discovery-count"></strong>
       <form method="dialog"><button aria-label="Fechar bestiário">×</button></form>
     </header>
-    <div id="bestiary" tabindex="0" role="region" aria-label="Criaturas descobertas"></div>
+    <div id="bestiary" tabindex="0" role="region" aria-label="Coleção de espécies"></div>
   </dialog>
   <dialog id="worker-panel" class="side-card" aria-labelledby="creatures-title">
     <header>
       <h2 id="creatures-title">Suas criaturas <span id="creature-count"></span></h2>
       <form method="dialog"><button aria-label="Fechar lista de criaturas">×</button></form>
     </header>
+    <div class="creature-order">
+      <label for="creature-sort">Ordenar por</label>
+      <select id="creature-sort">
+        <option value="number"># · Ordem original</option>
+        <option value="role">Classe · A a Z</option>
+        <option value="rarity">Raridade · Mais raras primeiro</option>
+      </select>
+    </div>
     <div id="creatures" class="creature-list"></div>
     <label for="task" id="task-label">Selecione um trabalhador</label>
     <select id="task" disabled>

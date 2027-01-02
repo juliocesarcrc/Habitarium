@@ -36,8 +36,8 @@ A colônia tem mapa isométrico procedural, sete construções disponíveis e ci
 | Bússola | Acompanhe **Primeiros passos**. A bússola desaparece ao concluir o tutorial. |
 | Alto-falante | Ajuste o volume da música e dos efeitos. |
 | Casa com sinal de mais | Abra **Construir**, consulte os custos e escolha uma estrutura. |
-| Besouro | Abra **Suas criaturas** para consultar atributos, definir tarefas e conferir depósitos e mina. |
-| Fichas de espécies | Consulte o **Bestiário** e a linhagem dos indivíduos. |
+| Besouro | Abra **Suas criaturas** para ordenar por número, classe ou raridade, consultar atributos, definir tarefas e conferir depósitos e mina. |
+| Fichas de espécies | Consulte as espécies e suas classes no **Bestiário**. |
 | Convergência | Compare resultados e chances antes de confirmar uma **Fusão**. |
 | Mochila | Confira os ovos e seus estados. Só é possível excluir ovos **Guardados**. |
 | Loja | Anuncie e compre ovos com selos no **Mercado de ovos**. |
@@ -250,7 +250,7 @@ Cada gene diferente do padrão da espécie acrescenta 1 ponto ao máximo. Um Bro
 
 ### Afinidades de material
 
-Cada criatura pode ter de zero a cinco afinidades. Consulte os ícones no menu da criatura ou no Bestiário. Cada material correspondente rende **50% a mais por lote**, arredondando para cima. Um trabalhador que coleta 6 de água passa a coletar 9 se tiver afinidade com água. Um carregador com essa afinidade leva até 18 de água e continua levando até 12 de madeira se não tiver afinidade com madeira. Se restar apenas 1 cristal na mina, a afinidade permite levar 2 quando há espaço no estoque. A reserva fica em zero e uma mina vazia não gera bônus.
+Cada criatura pode ter de zero a cinco afinidades. Consulte os ícones no menu da criatura. Cada material correspondente rende **50% a mais por lote**, arredondando para cima. Um trabalhador que coleta 6 de água passa a coletar 9 se tiver afinidade com água. Um carregador com essa afinidade leva até 18 de água e continua levando até 12 de madeira se não tiver afinidade com madeira. Se restar apenas 1 cristal na mina, a afinidade permite levar 2 quando há espaço no estoque. A reserva fica em zero e uma mina vazia não gera bônus.
 
 Nos ovos e nas fusões, cada afinidade de cada pai tem uma tentativa independente. Se os dois transmitirem a mesma afinidade, o bônus vale uma vez. Uma mutação pode acrescentar um material que nenhum dos dois possui. Nos ovos, a raridade do filho altera a herança e a mutação conforme a tabela. Nas fusões, a herança é de 75% por afinidade de cada pai, e a mutação segue a mesma tabela. Qualquer espécie pode ter qualquer combinação ou nascer sem afinidades.
 
@@ -368,7 +368,7 @@ Ao combinar Aquafin com um trabalhador comum, a chance de outro Aquafin é 41,99
 Dois pais comuns geram um ovo em 60 segundos no ninho N1, 51 no N2 e 42 no N3. Esses tempos antecedem a incubação. Estruturas ocupadas ficam bloqueadas para mudança, remoção e melhoria.
 
 - **Fusão** — construa um laboratório e selecione Lumifox e Musguito. Confira as chances exibidas antes de gastar 2 cristais e 15 de pólen. O resultado é imediato. O estoque de cristais ainda é limitado nesta etapa.
-- **Bestiário** — clique no ícone de fichas com uma pegada à direita do mapa para conferir espécies descobertas, genes, pais, custos e mutações dos descendentes. Os pais permanecem após a reprodução por ovo e são consumidos na fusão.
+- **Bestiário** — abra o ícone de fichas com uma pegada à direita do mapa. Cada espécie aparece uma vez, com nome, classe e raridade. A silhueta ganha cor quando você obtém a criatura pela primeira vez e continua colorida mesmo após uma fusão. Ovos ainda não chocados não revelam a espécie.
 
 ### Bjorn, carregador raro
 
