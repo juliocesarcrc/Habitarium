@@ -59,6 +59,13 @@ test("carrega as folhas em lote, isola falhas e reutiliza os recortes", async (t
 	assert.equal(paint(ctx, "icons", "agua", 0, 0, 32), false);
 	assert.equal(paint(ctx, "creatures", "Bjorn", 0, 0, 32), true);
 	assert.equal(ctx.drawImage.mock.callCount(), 1);
+	for (const [sheet, id] of [["creatures", "Bruce"], ...[0, 1, 2].map(i => ["walking", `bruce-${i}`])]) {
+		assert.equal(paint(ctx, sheet, id, 0, 0, 32), true);
+		const [image, x, y] = ctx.drawImage.mock.calls.at(-1).arguments;
+		assert.equal(image.src, "/assets/bruce.png");
+		const expected = spriteFrame("bruce", id.toLowerCase());
+		assert.deepEqual([x, y], [expected.x, expected.y]);
+	}
 	const rect = spriteFrame("walking", "bjorn-0");
 	assert.ok(Object.isFrozen(rect));
 	assert.equal(spriteFrame("walking", "bjorn-0"), rect);
@@ -73,24 +80,25 @@ test("catálogo de aparências cobre as espécies e impede variantes de outra cl
 		assert.equal(entry.role, rules.fixedRoles[id]);
 		assert.equal(entry.rarity, SPECIES[id].rarity);
 		const portrait = [...historicalSpecies].find(([, current]) => current === id)?.[0];
-		assert.deepEqual(png(`creatures/${portrait}`), [192, 192]);
+		if (id !== "Bruce") assert.deepEqual(png(`creatures/${portrait}`), [192, 192]);
 		for (const skin of entry.skins) {
 			assert.ok(!seen.has(skin));
 			seen.add(skin);
+			assert.equal(creatureSkin(id, skin), skin);
+			if (skin === "bruce") continue;
 			const row = sheets.creatures.ids.indexOf(skin);
 			for (const phase of [0, 1, 2]) {
 				const frame = spriteFrame("walking", `${skin}-${phase}`);
 				assert.equal(frame.x, phase * sheets.walking.width);
 				assert.equal(frame.y, row * sheets.walking.height);
 			}
-			assert.equal(creatureSkin(id, skin), skin);
 		}
-		for (const skin of [...sheets.creatures.ids, "inexistente"]) {
+		for (const skin of [...sheets.creatures.ids, "bruce", "inexistente"]) {
 			if (!entry.skins.includes(skin))
 				assert.equal(creatureSkin(id, skin), entry.skins[0]);
 		}
 	}
-	assert.deepEqual(seen, new Set(sheets.creatures.ids));
+	assert.deepEqual(seen, new Set([...sheets.creatures.ids, "bruce"]));
 });
 test("folhas de sprites cobrem o mapa, as fontes e as raridades com quadros distintos", () => {
 	for (const [name, sheet] of Object.entries(sheets)) {

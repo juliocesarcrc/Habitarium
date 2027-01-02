@@ -48,7 +48,7 @@ Em outro computador, instale as dependências e prepare o banco desse computador
 
 Em `.env.homolog.docker`, defina `HOMOLOG_LAN_IP` usando o IPv4 privado atual do computador. Execute `npm.cmd run homolog:docker:lan`. O inicializador valida a interface e carrega `compose.homolog.lan.yaml` para publicar a porta 3002 também nesse endereço. Em outro dispositivo da rede, abra `http://IP_PRIVADO:3002`. O computador continua aceitando `127.0.0.1`. O acesso usa HTTP e WS sem criptografia. Use somente em rede confiável, com contas de teste.
 
-O painel, o Mailpit e o PostgreSQL ficam fora dessa publicação. Pelo celular, use **Esqueci minha senha** com um endereço de teste já confirmado. Abra a mensagem no Mailpit do computador que executa o Docker e conclua a troca nesse computador. O cadastro e a confirmação do e-mail também usam o acesso local. Não encaminhe as portas no roteador.
+O painel, o Mailpit e o PostgreSQL ficam fora dessa publicação. Pelo celular na rede local, use **Esqueci minha senha** com um endereço de teste já confirmado. Abra a mensagem no Mailpit do computador que executa o Docker e conclua a troca nesse computador. Não encaminhe as portas no roteador.
 
 Se o IP mudar, atualize a variável e confira as regras de entrada do Windows antes de iniciar em rede. Limite a liberação ao processo do Docker Desktop, TCP 3002, perfil privado, IP local e sub-rede de origem. Para voltar ao modo local, execute `npm.cmd run homolog:docker` sem editar os arquivos.
 
@@ -70,9 +70,9 @@ Para encerrar o acesso externo, desative o encaminhamento no roteador e a regra 
 
 O [Mailpit](http://127.0.0.1:8025/) recebe as mensagens de teste do jogo. A caixa é **compartilhada por quem tem acesso ao computador**. Quem consegue ler uma mensagem de recuperação pode trocar a senha daquela conta, inclusive se for administrativa. Use contas de teste, senhas exclusivas e endereços fictícios terminados em `.test`. Mantenha a porta 8025 restrita ao computador. Nenhum e-mail é enviado pela internet.
 
-1. Entre no [jogo](http://127.0.0.1:3002/) com uma conta nova ou existente. Clique em **E-mail** ao lado de **Sair**.
+1. Entre no [jogo](http://127.0.0.1:3002/) com uma conta nova ou existente. Clique em **E-mail** ao lado de **Sair**. Também é possível solicitar o vínculo ou a troca pelo celular usando o endereço da rede local ou o IP público configurado na homologação Docker.
 2. Informe um endereço como `newalle@minimun.test` e a senha atual. Clique em **Enviar link**.
-3. Abra a caixa de testes, escolha a mensagem destinada ao endereço informado, abra o link e clique em **Confirmar e-mail**. Cada endereço confirmado pertence a uma única conta. Para trocar de endereço, repita esse procedimento. O anterior continua válido até a confirmação do novo.
+3. No computador que executa o Docker, abra a caixa de testes, escolha a mensagem destinada ao endereço informado, abra o link em até 15 minutos e clique em **Confirmar e-mail**. Cada endereço confirmado pertence a uma única conta. Para trocar de endereço, repita esse procedimento. O anterior continua válido até a confirmação do novo.
 4. Para recuperar o acesso, clique em **Esqueci minha senha** na tela de entrada. Informe o endereço já confirmado e abra a mensagem mais recente de redefinição no Mailpit.
 5. Digite a nova senha de 12 a 128 caracteres duas vezes e salve. Entre novamente com seu nome de usuário. A troca encerra sessões do jogo e da administração.
 

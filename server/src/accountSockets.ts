@@ -96,7 +96,9 @@ export function attachAccounts(wss: WebSocketServer) {
 		const mailEnabled = localMail && ["127.0.0.1:3002", "localhost:3002"].includes(req.headers.host ?? "");
 		const canRequestReset = mailEnabled || (localMail && !!process.env.HOMOLOG_LAN_IP &&
 			req.headers.host === `${process.env.HOMOLOG_LAN_IP}:3002`);
-		send(ws, { type: "mode", accounts: true, localMail: mailEnabled, canRequestReset });
+		const canSetEmail = canRequestReset || (localMail && !!process.env.HOMOLOG_PUBLIC_IP &&
+			req.headers.host === `${process.env.HOMOLOG_PUBLIC_IP}:3002`);
+		send(ws, { type: "mode", accounts: true, localMail: mailEnabled, canRequestReset, canSetEmail });
 		const inbox: ChatLine[] = [];
 		let page: number | undefined;
 		let seen = -1;
@@ -140,8 +142,9 @@ export function attachAccounts(wss: WebSocketServer) {
 				const current = clients.get(ws);
 				if (msg?.type === "setEmail" || msg?.type === "verifyEmail" ||
 					msg?.type === "forgotPassword" || msg?.type === "resetPassword") {
-					if (msg.type === "forgotPassword" ? !canRequestReset : !mailEnabled)
-						throw new Refusal("MAIL_OFF");
+					const allowed = msg.type === "setEmail" ? canSetEmail
+						: msg.type === "forgotPassword" ? canRequestReset : mailEnabled;
+					if (!allowed) throw new Refusal("MAIL_OFF");
 					const message = await recover(msg, req.socket.remoteAddress ?? "local", current?.token);
 					send(ws, { type: "mailResult", message, operation: msg.type });
 					return;

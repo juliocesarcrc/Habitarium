@@ -12,6 +12,7 @@ import {
 } from "./art.js";
 import { connect } from "./network.js";
 import { explorationPanel } from "./exploration.js";
+import { colonyTutorial } from "./tutorial.js";
 const effects = mapEffects(iso);
 const element = (id) => document.getElementById(id);
 const confirmation = element("confirm-action");
@@ -160,6 +161,7 @@ const {
 		draw();
 		renderSelection();
 		renderUI();
+		tutorial.update(state);
 	}
 	if (msg.type === "world") {
 		world = msg.world;
@@ -223,6 +225,7 @@ const {
 		if (pendingBuild) document.querySelector('[data-tool="select"]').click();
 		confirmation.close();
 		synced = false;
+		tutorial.reset();
 		workClocks.clear();
 		clearInterval(workTimer);
 		buildingMenu.close();
@@ -1301,7 +1304,10 @@ function positionMenu(dialog, { x, y }) {
 }
 const guide = element("guide");
 const guideButton = element("open-guide");
-guideButton.onclick = () => guide.showModal();
+const tutorial = colonyTutorial(sendAction, price, (building) => {
+	openBuildingMenu(building, buildingScreen(building));
+	element("building-info").open = true;
+});
 const expeditionDialog = element("expedition");
 const wild = explorationPanel(sendAction, confirmAction);
 function openExpedition() {
@@ -1614,16 +1620,19 @@ function occupiedCabin(b) {
 	return b.type === "cabana" && state.creatures.some((c) => sameTile(c.position, b));
 }
 function refreshBuildingMenu(b) {
+	const choosingParents = !element("nest-parents").hidden && b?.type === "ninho";
 	if (
 		!b ||
 		state.id !== menuTarget.owner ||
 		!sameTile(menuTarget, b) ||
 		menuTarget.type !== b.type ||
-		menuTarget.level !== b.level
+		(menuTarget.level !== b.level && !choosingParents)
 	) {
 		buildingMenu.close();
 		return;
 	}
+	// A completed nest upgrade changes the preview, not the selected pair.
+	menuTarget.level = b.level;
 	const job = facilityJob(b),
 		busy = !!job || occupiedCabin(b),
 		fixed = b.type === "centro";
@@ -1739,6 +1748,9 @@ for (const dialog of [
 	element("egg-trades"),
 ])
 	dialog.addEventListener("click", (e) => {
+		// The parent picker can extend beyond the dialog. Dismissing it must
+		// leave the pair open until the player uses Back, Close or Escape.
+		if (dialog === buildingMenu && !element("nest-parents").hidden) return;
 		const r = dialog.getBoundingClientRect();
 		if (
 			e.target === dialog &&
@@ -3728,7 +3740,7 @@ function renderGuide(view) {
 	}
 	const count =
 		Number(house.claimed) + Number(lab.claimed) + Number(state.level >= 2) + Number(research.done);
-	guideButton.hidden = count === 4;
+	guideButton.hidden = false;
 	const write = (id, value) => {
 		const node = element(id);
 		if (node.textContent !== value) node.textContent = value;

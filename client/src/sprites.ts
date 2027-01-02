@@ -54,6 +54,12 @@ const skinIds = [
 	"folhacero",
 ] as const;
 export const sheets = {
+	bruce: {
+		columns: 2,
+		width: 627,
+		height: 627,
+		ids: ["bruce", "bruce-0", "bruce-1", "bruce-2"],
+	},
 	field: {
 		columns: 4,
 		width: 313.5,
@@ -127,7 +133,7 @@ export const sheets = {
 	},
 } as const;
 
-type Skin = (typeof sheets.creatures.ids)[number];
+type Skin = "bruce" | (typeof sheets.creatures.ids)[number];
 type Appearance = {
 	role: Role;
 	rarity: Rarity;
@@ -143,6 +149,7 @@ export const appearances: Record<Species, Appearance> = {
 	Trevol: { role: "carregador", rarity: "Incomum", skins: ["trevol"] },
 	Azurim: { role: "trabalhador", rarity: "Rara", skins: ["azurim"] },
 	Zafiro: { role: "guerreiro", rarity: "Rara", skins: ["zafiro"] },
+	Bruce: { role: "guerreiro", rarity: "Rara", skins: ["bruce"] },
 	Folhacero: { role: "guerreiro", rarity: "Rara", skins: ["folhacero"] },
 	Marol: { role: "carregador", rarity: "Rara", skins: ["marol"] },
 	Bjorn: { role: "carregador", rarity: "Rara", skins: ["bjorn"] },

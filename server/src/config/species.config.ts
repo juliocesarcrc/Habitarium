@@ -84,6 +84,15 @@ export const speciesStats: Record<Species, Profile> = {
 		skill: "strike",
 		warrior: { critical: 10, dodge: 10 },
 	},
+	Bruce: {
+		speed: 2,
+		load: 6,
+		hp: 33,
+		attack: 8,
+		armor: 2,
+		skill: "shell",
+		warrior: { critical: 4, dodge: 12 },
+	},
 	Folhacero: {
 		speed: 2,
 		load: 6,

@@ -19,6 +19,7 @@ function mailControls(send: (data: object) => void) {
 	let link = /^#(verify|reset)=([a-f0-9]{64})$/.exec(location.hash);
 	if (link) history.replaceState(null, "", location.pathname + location.search);
 	let enabled = false;
+	let canSetEmail = false;
 	const titles = {
 		setEmail: "Cadastrar ou alterar e-mail",
 		forgotPassword: "Recuperar senha",
@@ -33,7 +34,9 @@ function mailControls(send: (data: object) => void) {
 		const email = type === "setEmail" || type === "forgotPassword";
 		const reset = type === "resetPassword";
 		element("#mail-title").textContent = titles[type];
-		element("#mail-help").textContent = !enabled && type === "forgotPassword"
+		element("#mail-help").textContent = !enabled && type === "setEmail"
+			? "Use um endereço de teste terminado em .test e a senha atual. Confirme o novo endereço em até 15 minutos no Mailpit do computador que executa o jogo. A caixa de testes é compartilhada."
+			: !enabled && type === "forgotPassword"
 			? "Informe o endereço .test já confirmado. Para concluir, abra o link no Mailpit do computador que executa o jogo."
 			: email
 			? "Use um endereço terminado em .test. A caixa local é compartilhada neste computador. Use apenas contas de teste."
@@ -73,13 +76,14 @@ function mailControls(send: (data: object) => void) {
 		password.value = confirm.value = "";
 	};
 	return {
-		mode(active: boolean, canRequestReset: boolean) {
+		mode(active: boolean, canRequestReset: boolean, allowSetEmail: boolean) {
 			enabled = active;
+			canSetEmail = enabled || allowSetEmail;
 			forgot.hidden = !canRequestReset && !enabled;
 			element("#mail-hint").hidden = !enabled;
 			if (enabled && link && !dialog.open) show(link[1] === "verify" ? "verifyEmail" : "resetPassword");
 		},
-		online() { settings.hidden = !enabled; },
+		online() { settings.hidden = !canSetEmail; },
 		respond(message: string, success = false) {
 			if (!dialog.open) return false;
 			result.textContent = message;
@@ -156,7 +160,7 @@ export function connect(receive: (data: unknown) => void) {
 			if (msg.type === "mode") {
 				accounts = msg.accounts;
 				if (!accounts) return guest();
-				mail.mode(msg.localMail === true, msg.canRequestReset === true);
+				mail.mode(msg.localMail === true, msg.canRequestReset === true, msg.canSetEmail === true);
 				const token = sessionStorage.getItem("account");
 				if (token) send({ type: "resume", token, incremental: true });
 				else {

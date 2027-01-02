@@ -251,7 +251,7 @@ Revisão da interface aprovada na F10.05. A F09.06 consolidou as dimensões e â
   - [x] Integrar Pesquisa e evolução ao mapa com o elixir roxo e colocar pesquisas concluídas no fim.
   - [x] Abrir Progresso da colônia pelo pergaminho no mapa e listar as missões concluídas ao final.
   - [x] Reunir as seis estruturas e seus custos no menu Construir na lateral direita do mapa, mantendo o posicionamento e o tutorial.
-  - [x] Mostrar a bússola de Primeiros passos no mapa somente enquanto houver etapas pendentes.
+  - [x] Mostrar a bússola de Primeiros passos no mapa. Com o tutorial de 01/01/2027 ela permanece disponível após concluir as metas.
   - [x] Guiar construção da casa e do laboratório, resgate de metas e pesquisa de Logística conforme o progresso real.
   - [x] Permitir seleção de célula e construção pelo teclado com foco visível, indicação de terreno e cancelamento.
   - [x] Abrir o menu contextual de construções por clique direito, toque prolongado e Shift + F10.
@@ -1372,6 +1372,33 @@ O [GDD](GDD.md) reúne as regras de jogo. O [README](README.md) reúne instruç�
 - [x] Nova folha provisória `client/assets/field.png` com 16 sprites de inimigos, baú, posto e eventos. Terreno, água, vegetação e obstáculos reaproveitam as artes da colônia com variações por bioma.
 - [x] Build TypeScript, lint e 13 testes de exploração e sprites passaram. Verificados no Edge com partida fictícia o desenho e o zoom no desktop e em janela de 390 px. Pinça e desempenho em telefone físico ainda não validados.
 - [x] Atualizado somente o jogo em homologação Docker. Contêiner saudável e arquivos de movimento, exploração e sprites conferidos na porta 3002 local e pela LAN. Sem migração nesta atualização.
+
+### 01/01/2027 — Tutorial interativo e guia da colônia
+
+- [x] Por solicitação do usuário, a bússola abre um guia permanente. Novas colônias começam com a apresentação. Contas anteriores acessam o guia quando quiserem. As quatro metas iniciais continuam disponíveis em aba própria.
+- [x] Seis capítulos com 34 lições, 33 atalhos e sete perguntas. Os assuntos incluem as nove estruturas, recursos, transporte, profissões, afinidades, evolução, expansão, genética, mercado, missões, peixes, combate, exploração, comunidade, áudio e recuperação de conta. Os atalhos abrem os painéis reais e destacam controles, sem executar compras ou construções.
+- [x] Custos e progresso usam os dados da colônia. Quando a estrutura existe, o atalho abre suas informações. A prática acompanha tarefas, construções e objetivos. Pausar ou concluir salva a posição no estado persistente da colônia. A navegação intermediária usa armazenamento local. Nenhuma migração SQL necessária.
+- [x] Build TypeScript, lint e três testes do tutorial passaram. PostgreSQL em esquema isolado validou criação, pausa, nova sessão, conclusão e compatibilidade com conta antiga. Edge com dados fictícios percorreu as lições, perguntas e atalhos em desktop e janela de 390 px. Não houve teste em telefone físico.
+- [x] Jogo atualizado em homologação Docker. Contêiner saudável e arquivos conferidos na porta 3002 local e pela LAN, considerando o prefixo de homologação no título do HTML.
+
+### 01/01/2027 — Bruce, Guardião Ancestral
+
+- [x] Incluído o bicho-pau da opção 4 como guerreiro raro no catálogo e nos sorteios de espécies. Genes de natureza e bicho-pau. Sem migração ou alteração das criaturas existentes.
+- [x] Definido perfil defensivo com Carapaça, 33 de vida, 8 de ataque base, 2 de armadura, 4% de crítico e 12% de esquiva para representar a camuflagem.
+- [x] Adicionada folha transparente própria em `client/assets/bruce.png` com repouso e três poses de caminhada para mapa, exploração e painéis.
+- [x] Passaram compilação TypeScript, lint e 73 testes de espécies, sprites, genética, progressão, exploração e combate. Após refatorar a seleção da folha, corrigido erro de compilação e repetidos build, lint e os cinco testes de sprites. Homologação saudável com classe e raridade confirmadas no contêiner e PNG servido com HTTP 200. Animação em partida ainda sem validação manual.
+
+### 01/01/2027 — Seleção de progenitores no ninho
+
+- [x] Reproduzido no Edge o fechamento simultâneo da lista e do modal por clique externo. Durante a escolha do casal, o fundo deixa de fechar o menu. Voltar, fechar e Escape continuam disponíveis. A conclusão de uma melhoria no mesmo ninho atualiza a prévia sem descartar o casal.
+- [x] Edge em cenário isolado com dados fictícios confirmou a seleção do segundo progenitor além dos limites do modal, a dispensa da lista, a passagem de N1 para N2 e o fechamento externo do menu comum. O clique direto na opção não reproduziu a falha original. Sem teste em telefone físico.
+- [x] Compilação, lint e 34 testes de genética passaram. Homologação saudável e correção conferida em /game.js na porta 3002.
+
+### 01/01/2027 — Vínculo de e-mail pelo celular
+
+- [x] Corrigida a restrição que ocultava E-mail fora do computador da homologação. O servidor permite solicitar cadastro e troca pelos endereços configurados da LAN e do gateway público mediante sessão e senha atual. A confirmação continua local pelo Mailpit, com endereço de teste e link válido por 15 minutos. Mantidas as restrições de recuperação de senha.
+- [x] Ajustados o rodapé compacto, a orientação no formulário e docs/DOCKER.md. Edge com telas simuladas de 320, 390 e 430 px confirmou os botões na mesma linha. Formulário testado com envio simulado, sem alteração de conta. Sem teste em celular físico ou confirmação de mensagem real nesta rodada.
+- [x] Build e lint passaram. Homologação Docker atualizada e saudável. scripts/check-homolog.mjs verificou as permissões anunciadas por WebSocket na LAN e via gateway público testado internamente.
 
 ## 9. Definição de pronto
 Uma tarefa está pronta quando a implementação atende aos critérios, testes aplicáveis passam, documentação está atualizada e não há regressões conhecidas. Se um teste não puder ser executado, registrar motivo e manter a verificação pendente. Versões são marcos, não datas prometidas.

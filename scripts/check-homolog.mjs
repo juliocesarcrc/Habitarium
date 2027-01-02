@@ -64,6 +64,7 @@ if (port === 3002) {
 				assert.equal(mode.accounts, true);
 				assert.equal(mode.localMail, false);
 				assert.equal(mode.canRequestReset, false);
+				assert.equal(mode.canSetEmail, true);
 			} finally {
 				client.close();
 			}
@@ -86,6 +87,7 @@ if (port === 3002) {
 			assert.equal(mode.accounts, true);
 			assert.equal(mode.localMail, false);
 			assert.equal(mode.canRequestReset, true);
+			assert.equal(mode.canSetEmail, true);
 			console.log(`Jogo na rede local em ${lan} com WebSocket disponível.`);
 		} finally {
 			client.close();

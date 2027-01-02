@@ -414,6 +414,7 @@ test("o resultado épico fica salvo e eclode como Ametilo após dez minutos", ()
 });
 test("ovos raros oferecem uma posição por espécie, incluindo Folhácero", () => {
 	const rare = Object.keys(SPECIES).filter((id) => SPECIES[id].rarity === "Rara");
+	assert.ok(rare.includes("Bruce"));
 	assert.ok(rare.includes("Folhacero"));
 	const weights = rules.eggWeights[0];
 	const results = rare.map((_, index) =>
@@ -704,6 +705,7 @@ test("classe por espécie em ovos antigos, novos e indivíduos salvos", () => {
 		Trevol: "carregador",
 		Azurim: "trabalhador",
 		Zafiro: "guerreiro",
+		Bruce: "guerreiro",
 		Folhacero: "guerreiro",
 		Marol: "carregador",
 		Bjorn: "carregador",

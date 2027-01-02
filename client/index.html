@@ -87,7 +87,7 @@
           <p id="compatibility" role="alert" hidden>Servidor desatualizado. Reinicie o servidor e recarregue a página.</p>
           <div class="map-description"><span id="map-creature" role="status"></span><span id="tile" role="status"></span><span id="map-keys">Use as setas para escolher uma célula, Enter para construir, Shift + F10 para abrir o menu e Esc para cancelar.</span></div>
           <div class="canvas-wrap" tabindex="0" role="group" aria-label="Mapa da colônia" aria-describedby="map-keys tile"><canvas id="world" width="960" height="650" aria-label="Mapa isométrico da colônia"></canvas></div>
-          <button type="button" id="open-guide" class="map-shortcut" aria-label="Primeiros passos" title="Primeiros passos" aria-haspopup="dialog" aria-controls="guide" hidden>
+          <button type="button" id="open-guide" class="map-shortcut" aria-label="Tutorial e metas iniciais" title="Tutorial e metas iniciais" aria-haspopup="dialog" aria-controls="guide" hidden>
             <svg width="30" height="30" viewBox="0 0 64 64" stroke="#39283b" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true">
               <circle cx="32" cy="9" r="6" fill="#ffcf59"/>
               <circle cx="32" cy="35" r="26" fill="#ffbd43"/>
@@ -406,10 +406,35 @@
   </dialog>
   <dialog id="guide" aria-labelledby="guide-heading">
     <header>
-      <h2 id="guide-heading">Primeiros passos <span id="guide-count"></span></h2>
-      <form method="dialog"><button aria-label="Fechar primeiros passos">×</button></form>
+      <h2 id="guide-heading">Guia da colônia</h2>
+      <form method="dialog"><button aria-label="Pausar e fechar o guia">×</button></form>
     </header>
-    <div class="guide-row">
+    <div class="tour-tabs">
+      <button id="tour-tab" aria-pressed="true">Tutorial</button>
+      <button id="goals-tab" aria-pressed="false">Metas iniciais <span id="guide-count"></span></button>
+    </div>
+    <section id="tour">
+      <label for="tour-index">Ir para um assunto</label>
+      <select id="tour-index"></select>
+      <progress id="tour-progress" aria-label="Posição no tutorial"></progress>
+      <div class="tour-heading"><div id="tour-icon" aria-hidden="true"></div>
+        <div aria-live="polite"><small id="tour-chapter"></small><h3 id="tour-title"></h3></div>
+      </div>
+      <p id="tour-text"></p>
+      <div class="tour-card">
+        <strong id="tour-task"></strong>
+        <p id="tour-state"></p>
+        <div id="tour-choices"></div>
+        <p id="tour-answer" role="status" hidden></p>
+        <button type="button" id="tour-show">Mostrar no jogo</button>
+      </div>
+      <footer>
+        <button id="tour-pause">Continuar depois</button>
+        <button id="tour-back">Voltar</button>
+        <button id="tour-next" class="primary">Próximo</button>
+      </footer>
+    </section>
+    <div class="guide-row" id="guide-goals" hidden>
       <div aria-live="polite" aria-atomic="true">
         <strong id="guide-title"></strong>
         <p id="guide-tip"></p>

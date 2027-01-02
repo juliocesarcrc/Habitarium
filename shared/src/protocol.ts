@@ -13,6 +13,11 @@ export const motionMs = 1000;
 // Each colony's actual boundary is checked against its own terrain.
 const coordinate = z.int().min(0);
 const action = z.discriminatedUnion("type", [
+	z.strictObject({
+		type: z.literal("tutorial"),
+		page: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
+		finished: z.boolean(),
+	}),
 	z.strictObject({ type: z.literal("explore"), team: z.array(z.uuid()).min(1).max(3) }),
 	z.strictObject({ type: z.literal("unpack") }),
 	z.strictObject({

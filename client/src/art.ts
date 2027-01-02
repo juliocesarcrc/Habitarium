@@ -28,12 +28,13 @@ export async function loadArt(redraw: () => void) {
 	redraw();
 }
 
-function frame(sheet: Sheet, id: string) {
-	if (sheet === "creatures") {
-		if (!Object.hasOwn(appearances, id)) return;
-		return spriteFrame(sheet, creatureSkin(id as keyof typeof appearances));
-	}
-	return spriteFrame(sheet, id);
+function source(sheet: Sheet, id: string) {
+	if (sheet === "colony") sheet = buildingSheet(id);
+	if (sheet === "creatures")
+		id = Object.hasOwn(appearances, id) ? creatureSkin(id as keyof typeof appearances) : "";
+	if ((sheet === "creatures" || sheet === "walking") && spriteFrame("bruce", id))
+		sheet = "bruce";
+	return { image: images.get(sheet), rect: spriteFrame(sheet, id) };
 }
 
 export function paint(
@@ -45,11 +46,8 @@ export function paint(
 	width: number,
 	height = width,
 ) {
-	if (sheet === "colony") sheet = buildingSheet(id);
-	const image = images.get(sheet);
-	if (!image) return false;
-	const rect = frame(sheet, id);
-	if (!rect) return false;
+	const { image, rect } = source(sheet, id);
+	if (!image || !rect) return false;
 	ctx.drawImage(
 		image,
 		rect.x,
@@ -66,9 +64,7 @@ export function paint(
 
 // CSS reuses the same decoded sheets for panels without creating a canvas per row.
 export function badge(sheet: Sheet, id: string, size = 24) {
-	if (sheet === "colony") sheet = buildingSheet(id);
-	const image = images.get(sheet);
-	const rect = frame(sheet, id);
+	const { image, rect } = source(sheet, id);
 	if (!image || !rect) return null;
 	const span = document.createElement("span");
 	span.className = "sprite";

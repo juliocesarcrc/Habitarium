@@ -297,7 +297,7 @@ test("simulação da colônia inicial até engenharia sem injetar recursos", () 
 });
 
 test("guerreiros evoluem até N3 com Logística e laboratório, sem liberar coleta", () => {
-	for (const species of ["Bronzim", "Brasecub", "Zafiro", "Folhacero", "Noctis", "Estelisco"]) {
+	for (const species of ["Bronzim", "Brasecub", "Zafiro", "Bruce", "Folhacero", "Noctis", "Estelisco"]) {
 		const p = newPlayer("1", "Ana");
 		const c = individual(species, 3);
 		p.creatures.push(c);

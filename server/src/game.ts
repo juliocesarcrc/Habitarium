@@ -75,6 +75,7 @@ export function newPlayer(id: string, name: string, roll: Roll = randomInt) {
 	const player = {
 		id,
 		nextCommand: 1,
+		tutorial: { page: "", finished: false } as { page: string; finished: boolean } | null,
 		expansions: [] as Patch[],
 		workPhase: 0,
 		fishingSeed: randomBytes(16).toString("hex"),
@@ -108,6 +109,11 @@ export function act(
 	now = Date.now(),
 	roll: Roll = randomInt,
 ): { ok: boolean; message: string | undefined } {
+	if (action.type === "tutorial") {
+		p.tutorial = { page: action.page, finished: action.finished };
+		p.nextCommand++;
+		return { ok: true, message: undefined };
+	}
 	expireListings(p.exchange, now);
 	let message: string | undefined;
 	const involved = "creature" in action ? [action.creature] :
